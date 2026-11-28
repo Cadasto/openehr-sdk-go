@@ -1029,7 +1029,7 @@ At the depth limit the engine **MUST** stop descending and report `max_depth` on
 A decoded document can reach either limit: a large one the visit limit, a deeply nested one the depth limit.
 Both limits are the `Limits` of *Surface*, with its defaults, and *Coverage* lists each path where one stopped the walk in `Coverage.Stopped`.
 `Limits.Issues` caps the issues a call keeps, not the walk, which runs on past the cap as it would without one.
-A capped call **MUST** return in `Issues` the first `Issues` issues the same call without a cap returns, in its order and with its values, and in `Result.Omitted` the number of the others; its `OK` and `Coverage` are those of the call without a cap.
+A capped call **MUST** return in `Result.Issues` the first `Limits.Issues` issues the same call without a cap returns, in its order and with its values, and in `Result.Omitted` the number of the others; its `OK` and `Coverage` are those of the call without a cap.
 The walk writes no path or detail for an issue it can tell lies past the cap, so the memory its issues take grows with the cap rather than with the document.
 
 #### Trials
