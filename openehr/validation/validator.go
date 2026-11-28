@@ -16,8 +16,10 @@ const (
 // built in Go that nests without end, or holds itself through a list that
 // shares its own backing array, stops the walk rather than running it
 // without end. A decoded document can reach either limit too: a large one
-// the visit limit, a deeply nested one the depth limit. A field that is
-// zero or negative stands for its default, so no setting turns a limit off.
+// the visit limit, a deeply nested one the depth limit. Depth or Nodes
+// zero or negative stands for its default, so no setting turns either off.
+// Issues caps the issues a call keeps rather than the walk, and is off by
+// default.
 type Limits struct {
 	// Depth is the nesting depth at which the walk stops descending. On a
 	// node that deep the walk still checks the node itself: its identity
@@ -52,10 +54,22 @@ type Limits struct {
 	// every node after it, and the presence and counts of the attributes not
 	// yet visited, so a defect only those checks would find is not reported.
 	Nodes int
+
+	// Issues is the most issues one call keeps in [Result.Issues]: the
+	// first ones in the walk's order, exactly those a call with no cap
+	// reports first. [Result.Omitted] counts the issues found past the cap.
+	// The walk itself runs on unchanged, so [Result.OK] and
+	// [Result.Coverage] are what a call with no cap returns. The walk writes
+	// no path and no detail for an issue it can tell lies past the cap, so
+	// the memory a call spends on its issues grows with the cap rather than
+	// with the issues the document holds. Zero or negative keeps every
+	// issue, the default: unlike Depth and Nodes, this field has no limit
+	// by default.
+	Issues int
 }
 
-// withDefaults returns l with each field that is zero or negative replaced
-// by its default.
+// withDefaults returns l with Depth and Nodes replaced by their defaults
+// where zero or negative, and Issues by 0, no cap, where negative.
 func (l Limits) withDefaults() Limits {
 	if l.Depth <= 0 {
 		l.Depth = defaultDepth
@@ -63,6 +77,7 @@ func (l Limits) withDefaults() Limits {
 	if l.Nodes <= 0 {
 		l.Nodes = defaultNodes
 	}
+	l.Issues = max(l.Issues, 0)
 	return l
 }
 
@@ -74,8 +89,9 @@ type config struct {
 // Option configures a [Validator]; pass options to [New].
 type Option func(*config)
 
-// WithLimits sets the limits of the walk. Each field that is zero or
-// negative keeps its default. When WithLimits is passed more than
+// WithLimits sets the limits of the walk and the cap on the issues a call
+// keeps. Each field that is zero or negative keeps its default, which for
+// Issues is no cap. When WithLimits is passed more than
 // once, the last one wins, its fields replacing all of those set before.
 func WithLimits(l Limits) Option {
 	return func(c *config) { c.limits = l }

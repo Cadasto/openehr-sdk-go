@@ -14,20 +14,22 @@ import (
 )
 
 // walkMark is how far the walk's records reach at one point: the issues, the
-// refusals, the members a decode's report named that the walk read as absent,
-// the coverage entries, the stops, reported or not, the values refuted by a
-// decided verdict and the classes visited. A trial returns the records to its
-// mark when what it found is withdrawn.
+// issues the cap left out ([findings].omitted), the refusals, the members a
+// decode's report named that the walk read as absent, the coverage entries,
+// the stops, reported or not, the values refuted by a decided verdict and
+// the classes visited. A trial returns the records to its mark when what it
+// found is withdrawn.
 type walkMark struct {
-	issues, refused, absent, external, notInRM, stoppedAt, depthCuts, refuted int
-	depthStopped                                                              bool
-	visited                                                                   indexSet
+	issues, omitted, refused, absent, external, notInRM, stoppedAt, depthCuts, refuted int
+	depthStopped                                                                       bool
+	visited                                                                            indexSet
 }
 
 // mark returns how far the walk's records reach now.
 func (e *engine) mark() walkMark {
 	return walkMark{
 		issues:       len(e.found.issues),
+		omitted:      e.found.omitted,
 		refused:      len(e.refused),
 		absent:       len(e.absent),
 		external:     len(e.external),
@@ -50,12 +52,13 @@ func (e *engine) rollback(m walkMark) {
 	e.depthStopped = m.depthStopped
 }
 
-// truncate withdraws the issues, the refusals, the members read as absent,
-// the coverage entries and the classes visited the walk recorded since m, its
-// stops apart.
+// truncate withdraws the issues, those the cap left out included, the
+// refusals, the members read as absent, the coverage entries and the classes
+// visited the walk recorded since m, its stops apart.
 func (e *engine) truncate(m walkMark) {
 	clear(e.found.issues[m.issues:])
 	e.found.issues = e.found.issues[:m.issues]
+	e.found.omitted = m.omitted
 	e.refused = e.refused[:m.refused]
 	e.absent = e.absent[:m.absent]
 	e.external = e.external[:m.external]
@@ -68,7 +71,7 @@ func (e *engine) truncate(m walkMark) {
 type walkSegment struct {
 	issues                                      []Issue
 	refused, absent, external, notInRM, stopped []string
-	depthCuts, refuted                          int
+	omitted, depthCuts, refuted                 int
 	depthStopped                                bool
 	visited                                     indexSet
 }
@@ -83,6 +86,7 @@ func (e *engine) setAside(m walkMark) walkSegment {
 		external:     slices.Clone(e.external[m.external:]),
 		notInRM:      slices.Clone(e.notInRM[m.notInRM:]),
 		stopped:      slices.Clone(e.stoppedAt[m.stoppedAt:]),
+		omitted:      e.found.omitted - m.omitted,
 		depthCuts:    e.depthCuts - m.depthCuts,
 		refuted:      e.refuted - m.refuted,
 		depthStopped: e.depthStopped,
@@ -101,6 +105,7 @@ func (e *engine) restore(s walkSegment) {
 	e.external = append(e.external, s.external...)
 	e.notInRM = append(e.notInRM, s.notInRM...)
 	e.stoppedAt = append(e.stoppedAt, s.stopped...)
+	e.found.omitted += s.omitted
 	e.depthCuts += s.depthCuts
 	e.refuted += s.refuted
 	e.depthStopped = s.depthStopped
@@ -109,7 +114,8 @@ func (e *engine) restore(s walkSegment) {
 
 // keepStops withdraws what the walk recorded since m, the `max_depth` and
 // `max_nodes` issues and their stops excepted. The visit limit ended the walk
-// inside a trial, so no binding was decided there.
+// inside a trial, so no binding was decided there. The cap leaves out no
+// stop, so every issue it left out since m is withdrawn too.
 func (e *engine) keepStops(m walkMark) {
 	kept := e.found.issues[:m.issues]
 	for _, iss := range e.found.issues[m.issues:] {
@@ -121,6 +127,7 @@ func (e *engine) keepStops(m walkMark) {
 	e.found.issues = kept
 	e.truncate(walkMark{
 		issues:   len(kept),
+		omitted:  m.omitted,
 		refused:  m.refused,
 		absent:   m.absent,
 		external: m.external,
@@ -135,9 +142,10 @@ func (e *engine) keepStops(m walkMark) {
 // m. A stop of the depth limit is reported once per walk, so one an earlier
 // part of the walk reported leaves none to report since m; the count of
 // stops tells it all the same. A refuted value's walk would have recorded an
-// error finding or a stop ([engine.walk]).
+// error finding or a stop ([engine.walk]). Every issue the walk reports is
+// an error, so one the cap left out since m counts as one.
 func (e *engine) validatesSince(m walkMark) bool {
-	return e.depthCuts == m.depthCuts && e.refuted == m.refuted &&
+	return e.depthCuts == m.depthCuts && e.refuted == m.refuted && e.found.omitted == m.omitted &&
 		!slices.ContainsFunc(e.found.issues[m.issues:], func(iss Issue) bool { return iss.Severity == Error })
 }
 

@@ -187,10 +187,10 @@
 // goroutine of a server. The package-level functions behave as a Validator
 // built with no options.
 //
-// [WithLimits] sets the two [Limits] of the walk: the nesting depth below
-// which it does not descend (256 by default) and the number of visits it
-// makes in one call (100,000 by default), where a value tried under several
-// template nodes counts once for each. They stop a value built in Go
+// [WithLimits] sets the two limits of the walk, in [Limits]: the nesting
+// depth below which it does not descend (256 by default) and the number of
+// visits it makes in one call (100,000 by default), where a value tried
+// under several template nodes counts once for each. They stop a value built in Go
 // that nests without end or holds itself, and a decoded document can reach
 // either: a large one the visit limit, a deeply nested one the depth limit.
 // A walk that reaches the depth limit reports one max_depth issue, at the
@@ -210,6 +210,19 @@
 //
 //	v := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000}))
 //	r := v.Validate(comp, compiled)
+//
+// The visit limit does not bound the issues a call holds: a document that
+// breaks one rule in many places, deep in its tree, gives one issue per
+// place, each with its path. [Limits.Issues] caps the issues a call keeps,
+// without ending the walk, so [Result.OK] and [Result.Coverage] stay what
+// they are with no cap. The call keeps the first issues in walk order,
+// counts the others in [Result.Omitted], and writes no path for an issue it
+// can tell lies past the cap, so what the issues cost grows with the cap
+// rather than with the document:
+//
+//	v := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000, Issues: 100}))
+//	r := v.Validate(comp, compiled)
+//	// r.Issues holds the first 100 issues at most, r.Omitted counts the rest
 //
 // # Coverage
 //

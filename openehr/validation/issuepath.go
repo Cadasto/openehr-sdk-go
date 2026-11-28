@@ -138,6 +138,20 @@ func (p issuePath) String() string {
 	return last.text
 }
 
+// size returns the length of the path as [issuePath.String] writes it,
+// without writing it.
+func (p issuePath) size() int {
+	if p.n == 0 {
+		return len("/")
+	}
+	size := 0
+	steps := p.stack.steps[:p.n]
+	for i := range steps {
+		size += steps[i].size()
+	}
+	return size
+}
+
 // join writes the path with segments appended in order, in one step; the
 // segments together are a sub-path that begins with "/", such as
 // "/archetype_details", or "/", "language" and "/defining_code". Below the
