@@ -259,7 +259,7 @@ No requirement and no code come before that note.
 
 ## STRAND-16 — Validator policy beyond the limits
 
-**Question:** which settings, beyond the depth and visit limits, does the validator of [REQ-171](clinical-modeling.md#req-171--validation-engine) take as options, and which stay outside the SDK as the caller's policy over a result?
+**Question:** which settings, beyond the depth, visit and issue limits, does the validator of [REQ-171](clinical-modeling.md#req-171--validation-engine) take as options, and which stay outside the SDK as the caller's policy over a result?
 
 Three candidates are named and none is built:
 

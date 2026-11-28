@@ -961,13 +961,15 @@ func (v *Validator) ValidateJSON(data []byte, root any, c *templatecompile.Compi
 func (v *Validator) ValidateXML(data []byte, root any, c *templatecompile.Compiled) Result
 
 type Limits struct {
-    Depth int // nesting depth at which the walk stops descending; 256 by default
-    Nodes int // values, and list items holding none, visited per call before the walk stops; 100,000 by default
+    Depth  int // nesting depth at which the walk stops descending; 256 by default
+    Nodes  int // values, and list items holding none, visited per call before the walk stops; 100,000 by default
+    Issues int // issues a call keeps; every issue by default
 }
 func WithLimits(l Limits) Option
 ```
 
-- `New` **MUST** take functional options ([idiom.md § Functional options](idiom.md#functional-options)), ignore a nil `Option`, and read a `Limits` field that is zero or negative as its default, so no option disables a limit; the limits are the first options, and a later setting is added as an option, never as a parameter.
+- `New` **MUST** take functional options ([idiom.md § Functional options](idiom.md#functional-options)) and ignore a nil `Option`; the limits are the first options, and a later setting is added as an option, never as a parameter.
+  It **MUST** read a `Limits` field that is zero or negative as its default, so no option disables the depth or the visit limit, and the default of `Issues` keeps every issue.
 - The zero `Validator` and a nil `*Validator` **MUST** behave as one built with no options.
 - The value **MUST** hold no per-call state after `New`, so one instance serves every goroutine of a server ([idiom.md § Concurrency](idiom.md#concurrency-req-026)); the compiled template is built once per template and shared.
   What belongs to one call, a decode's report of missing members, travels as a trailing `ValidateOption` of the call, never as a setting of the value.
@@ -1026,6 +1028,9 @@ A value held by value whose list shares its own backing array is no cycle the wa
 At the depth limit the engine **MUST** stop descending and report `max_depth` once per walk, at the first path where it stopped, and at the visit limit stop and report `max_nodes` once, at the path where it stopped.
 A decoded document can reach either limit: a large one the visit limit, a deeply nested one the depth limit.
 Both limits are the `Limits` of *Surface*, with its defaults, and *Coverage* lists each path where one stopped the walk in `Coverage.Stopped`.
+`Limits.Issues` caps the issues a call keeps, not the walk, which runs on past the cap as it would without one.
+A capped call **MUST** return in `Issues` the first `Issues` issues the same call without a cap returns, in its order and with its values, and in `Result.Omitted` the number of the others; its `OK` and `Coverage` are those of the call without a cap.
+The walk writes no path or detail for an issue it can tell lies past the cap, so the memory its issues take grows with the cap rather than with the document.
 
 #### Trials
 
@@ -1035,7 +1040,7 @@ A trial **MUST** obey three rules:
 
 - its visits count toward the visit limit, and the depth limit applies inside it;
 - a trial in which the depth limit stops the walk never counts as one under which the value validates, whether or not the walk reports that stop there;
-- nothing a trial under a child the value does not bind to found reaches the result: no issue, `max_depth` included, no `Coverage` entry and no class for `Unevaluated`.
+- nothing a trial under a child the value does not bind to found reaches the result: no issue, `max_depth` included, no count in `Omitted`, no `Coverage` entry and no class for `Unevaluated`.
 
 The second rule keeps the binding from turning on what came before it: the walk reports `max_depth` once, so a stop an earlier part of the walk reported leaves none to report inside the trial.
 A value of a single-valued attribute under k children of one tier so costs at most k walks of its subtree, and an item of a list at most k + 1.
@@ -1121,6 +1126,7 @@ A decode's report of missing members overrides the Go value's reading at each me
 type Result struct {
     OK       bool
     Issues   []Issue
+    Omitted  int // issues found and not kept, past Limits.Issues
     Coverage Coverage
 }
 
@@ -1138,7 +1144,7 @@ func (c Coverage) Complete() bool // Stopped and External are both empty
 
 | Field | Lists |
 |---|---|
-| `Stopped` | the path of each `max_depth` and `max_nodes` issue, so at most one per limit |
+| `Stopped` | the path where each limit stopped the walk, that of its `max_depth` or `max_nodes` issue whether `Issues` keeps the issue or not, so at most one per limit |
 | `External` | in walk order, the path of each leaf the template binds to a `CONSTRAINT_REF` ([§ REQ-103](#req-103--primitive-constraint-introspection)), or to a `C_CODE_REFERENCE` that names a reference set and lists no code, whose value set is bound outside the template ([§ REQ-111](#req-111--public-compiled-template-bridge) *Term definitions and bindings*) and so cannot be consulted |
 | `NotInRM` | in walk order and once per node, the path of each attribute the bound template node declares that the compile marks as absent from the node's RM class ([§ REQ-111](#req-111--public-compiled-template-bridge) *Attributes the RM does not have*) and the walk left out (*One walk*) |
 | `Unevaluated` | sorted and once each, the invariants of the classes the walk visited, those their ancestors declare included, that the inventory of *Where the RM rules come from* does not classify as evaluated |
