@@ -11,6 +11,7 @@ package validation_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"reflect"
@@ -54,7 +55,7 @@ func jsonCall(name string, body []byte, factory func() any, c *templatecompile.C
 func mutate(v any, r *rand.Rand) any {
 	switch x := v.(type) {
 	case map[string]any:
-		for _, key := range slices.Sorted(mapKeys(x)) {
+		for _, key := range slices.Sorted(maps.Keys(x)) {
 			if key == "_type" {
 				continue
 			}
@@ -87,17 +88,6 @@ func mutate(v any, r *rand.Rand) any {
 		}
 	}
 	return v
-}
-
-// mapKeys returns the keys of m, for slices.Sorted.
-func mapKeys(m map[string]any) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
 }
 
 // deepCopy returns a copy of the JSON tree v that shares nothing with it.
@@ -166,7 +156,10 @@ func corpusCapCalls(t *testing.T) []capCall {
 // trials, and a CLUSTER whose ELEMENTs rank alike under two children whose
 // values bind among two alternatives, one ELEMENT's value validating under
 // the second and one value held by two ELEMENTs, so a verdict a trial
-// decided binds it the second time.
+// decided binds it the second time. Two more open with an issue at their
+// root, so that a small cap leaves out what a trial finds: a quantity that
+// fails the first alternative and validates under the second, and a CLUSTER
+// of blank names whose ELEMENTs a visit limit stops inside a trial.
 func trialCapCalls(t *testing.T) []capCall {
 	t.Helper()
 	items := func(n int) *rm.Composition {
@@ -190,10 +183,25 @@ func trialCapCalls(t *testing.T) []capCall {
 		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.items.v1"),
 		Items:            elements,
 	}
+	other := quantityElement(80, "[lb_av]")
+	other.ArchetypeNodeID = "openEHR-EHR-ELEMENT.other.v1"
+	other.ArchetypeDetails = archetypeDetails("openEHR-EHR-ELEMENT.other.v1")
+	var blank []rm.Item
+	for _, q := range []*rm.DVQuantity{{Magnitude: 80, Units: "kg"}, {Magnitude: 5, Units: "g"}, {Magnitude: 2000, Units: "g"}} {
+		blank = append(blank, &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: ""}, Value: q})
+	}
+	blankCluster := &rm.Cluster{
+		ArchetypeNodeID:  "openEHR-EHR-CLUSTER.other.v1",
+		Name:             rm.DVText{Value: ""},
+		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.other.v1"),
+		Items:            blank,
+	}
 	return []capCall{
 		valueCall("elements ranked under two children, each with two alternatives, one value shared", quantities, mustCompileInline(t, clusterItemsOPT(alternatives, alternatives))),
 		valueCall("transition under two alternatives", transitionAction("530", "at0006"), mustCompileInline(t, actionTransitionsOPT(initialTransition, completedTransition))),
 		valueCall("quantity under two alternatives", quantityElement(2000, "g"), mustCompileInline(t, elementValueOPT(quantityIn("kg"), quantityIn("[lb_av]")))),
+		valueCall("quantity validating under the second alternative, in an element of another archetype", other, mustCompileInline(t, elementValueOPT(quantityIn("kg"), quantityIn("[lb_av]")))),
+		valueCall("blank names in a cluster of another archetype, elements ranked under two children with two alternatives each", blankCluster, mustCompileInline(t, clusterItemsOPT(alternatives, alternatives))),
 		valueCall("one item ranked under two children", items(1), ranked),
 		valueCall("three items ranked under two children", items(3), ranked),
 	}
@@ -205,7 +213,9 @@ func trialCapCalls(t *testing.T) []capCall {
 // template and the RM rules both report, RM-mandatory attributes, a class
 // outside the template, findings under several attributes, and an ordinal
 // whose two absent parts a primitive constraint reads, which the walk holds
-// its judgement of until it has visited them.
+// its judgement of until it has visited them, and a HISTORY of another
+// archetype with no events and no summary, where the template requires the
+// summary, so the walk withdraws the Events_valid the RM rules report.
 func caseCapCalls(t *testing.T) []capCall {
 	t.Helper()
 	var calls []capCall
@@ -230,6 +240,17 @@ func caseCapCalls(t *testing.T) []capCall {
 	ordinal := &rm.DVOrdinal{Value: 1, Symbol: codedAs("local", "")}
 	ordinal.Symbol.DefiningCode.PreferredTerm = new("mild")
 	calls = append(calls, valueCall("ordinal with two absent parts", valueElement(ordinal), mustCompileInline(t, elementValueOPT(ordinalChild)), validation.WithMissing([]string{"/value/value"})))
+	summary := `<attributes xsi:type="C_SINGLE_ATTRIBUTE"><rm_attribute_name>summary</rm_attribute_name>
+<existence>` + fiInterval("1", "1") + `</existence>
+<children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>ITEM_TREE</rm_type_name>
+<occurrences>` + fiInterval("1", "1") + `</occurrences><node_id>at0004</node_id></children>
+</attributes>
+<archetype_id>`
+	summaryRequired := strings.Replace(historyOPT(fiInterval("0", "1"), fromLowerUnbounded("0")), "<archetype_id>", summary, 1)
+	history := rmHistory(nil, nil)
+	history.ArchetypeNodeID = "openEHR-EHR-HISTORY.other.v1"
+	history.ArchetypeDetails = archetypeDetails("openEHR-EHR-HISTORY.other.v1")
+	calls = append(calls, valueCall("history of another archetype with neither events nor the summary the template requires", history, mustCompileInline(t, summaryRequired)))
 	return calls
 }
 
@@ -263,7 +284,8 @@ func keysOf(issues []validation.Issue) []string {
 }
 
 // capLimits are the limits each call runs under: the defaults, depth limits
-// and visit limits that stop most documents early or late, and both.
+// and visit limits that stop most documents early or late, one between them
+// that stops a trial after the cap left issues out, and both.
 var capLimits = []struct {
 	name string
 	lim  validation.Limits
@@ -272,6 +294,7 @@ var capLimits = []struct {
 	{name: "depth 2", lim: validation.Limits{Depth: 2}},
 	{name: "depth 5", lim: validation.Limits{Depth: 5}},
 	{name: "nodes 7", lim: validation.Limits{Nodes: 7}},
+	{name: "nodes 30", lim: validation.Limits{Nodes: 30}},
 	{name: "nodes 60", lim: validation.Limits{Nodes: 60}},
 	{name: "depth 7, nodes 150", lim: validation.Limits{Depth: 7, Nodes: 150}},
 }
