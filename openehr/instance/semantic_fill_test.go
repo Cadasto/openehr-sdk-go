@@ -117,9 +117,11 @@ func referenceTemplate(t *testing.T, id string) *templatecompile.Compiled {
 }
 
 // elementTexts returns the text of every plain DV_TEXT value of an ELEMENT
-// named name that the archetype root out holds directly, in the
-// archetype's own structure and not in an archetype it holds.
-func elementTexts(t *testing.T, out any, name string) []string {
+// named name that an archetype root holds directly, in the archetype's own
+// structure and not in an archetype it holds: the root out where archetype
+// is "", and otherwise every root in out whose archetype_node_id is
+// archetype.
+func elementTexts(t *testing.T, out any, archetype, name string) []string {
 	t.Helper()
 	data, err := canjson.Marshal(out)
 	if err != nil {
@@ -152,27 +154,54 @@ func elementTexts(t *testing.T, out any, name string) []string {
 			}
 		}
 	}
-	walk(decodeJSON(t, data), true)
+	doc := decodeJSON(t, data)
+	if archetype == "" {
+		walk(doc, true)
+		return texts
+	}
+	var find func(v any)
+	find = func(v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			if x["archetype_node_id"] == archetype {
+				walk(x, true)
+			}
+			for _, member := range x {
+				find(member)
+			}
+		case []any:
+			for _, member := range x {
+				find(member)
+			}
+		}
+	}
+	find(doc)
 	return texts
 }
 
 // TestREQ107_DemographicNamesTakePlausibleValues: under RandomFill the
 // Full name of a PERSON is a person's name, neither the ELEMENT's name nor
-// the fallback, and the bare Name of a GROUP is a group's name, read in the
-// context of the GROUP root, which differs across seeds. Under ExampleFill
-// each keeps its ELEMENT's name. The output validates.
+// the fallback, the bare Name of a GROUP is a group's name, read in the
+// context of the GROUP root, and the bare Name of the CLUSTER.person a
+// PERSON holds is a person's name, read in the context of the PERSON that
+// encloses the CLUSTER, each differing across seeds. Under ExampleFill each
+// keeps its ELEMENT's name. The output validates.
 //
 // Covers REQ-107
 func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		template, root, element string
+		// archetype is the archetype root that holds the ELEMENT, or ""
+		// for the template's root; root is the party whose context the
+		// ELEMENT's name is read in.
+		template, archetype, root, element string
 	}{
 		{template: "PERSON-Patient.v1", root: "PERSON", element: "Full name"},
 		{template: "GROUP-generic.v1", root: "GROUP", element: "Name"},
+		{template: "PERSON-Patient.v1", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
 	}
 	for _, tc := range cases {
-		t.Run(tc.template, func(t *testing.T) {
+		t.Run(tc.template+"/"+tc.archetype+"/"+tc.element, func(t *testing.T) {
 			t.Parallel()
 			c := referenceTemplate(t, tc.template)
 			seen := map[string]bool{}
@@ -181,9 +210,9 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Generate with seed %d: %v", seed, err)
 				}
-				texts := elementTexts(t, out, tc.element)
+				texts := elementTexts(t, out, tc.archetype, tc.element)
 				if len(texts) == 0 {
-					t.Fatalf("seed %d: no %s ELEMENT with a DV_TEXT value in the %s root", seed, tc.element, tc.root)
+					t.Fatalf("seed %d: no %s ELEMENT with a DV_TEXT value in the %s root %s", seed, tc.element, tc.root, tc.archetype)
 				}
 				for _, got := range texts {
 					seen[got] = true
@@ -203,7 +232,7 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Generate under ExampleFill: %v", err)
 			}
-			for _, got := range elementTexts(t, out, tc.element) {
+			for _, got := range elementTexts(t, out, tc.archetype, tc.element) {
 				if got != tc.element {
 					t.Errorf("ExampleFill: %s = %q, want the ELEMENT's name", tc.element, got)
 				}

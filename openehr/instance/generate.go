@@ -195,9 +195,12 @@ type generator struct {
 // enclosing is that locatable, the nearest one that encloses whatever the
 // walk builds now, or nil outside any. enclosingType is the RM type its OPT
 // node names, the name setLocatableIdentity falls back to where the OPT
-// gives the node no term. rootType is the RM type the OPT node of the
-// nearest enclosing archetype root names, the context RandomFill reads an
-// ELEMENT's name in (classifyName). elementValue is the value the walk
+// gives the node no term. rootType is the context RandomFill reads an
+// ELEMENT's name in (classifyName): the RM type of the nearest enclosing
+// party, a PERSON, ORGANISATION, GROUP, ROLE or AGENT archetype root, where
+// one encloses the walk, so the bare Name of a CLUSTER.person in a PERSON
+// is a person's name, and otherwise the RM type the OPT node of the nearest
+// enclosing archetype root names (enterRoot). elementValue is the value the walk
 // built as the value of enclosing, where that is an ELEMENT, or nil before
 // it builds one: a plain DV_TEXT that is this value takes the ELEMENT's
 // name (textDefault). openText is that value where its text is the open
@@ -215,6 +218,28 @@ type walkScope struct {
 	openText      *rm.DVText
 	openDate      any
 	dateRule      constraints.PrimitiveConstraint
+}
+
+// enterRoot returns the context an ELEMENT's name is read in under an
+// archetype root of the RM type rootType, entered where the context was
+// outer: rootType where it is a party's or outer is no party's, and outer
+// otherwise, so a party root keeps its context through the archetype roots
+// of other types it holds.
+func enterRoot(outer, rootType string) string {
+	if isPartyType(outer) && !isPartyType(rootType) {
+		return outer
+	}
+	return rootType
+}
+
+// isPartyType reports whether rmType is a concrete PARTY class, one whose
+// root reads a bare Name as its own name (bareNameKind).
+func isPartyType(rmType string) bool {
+	switch rmType {
+	case "PERSON", "ORGANISATION", "GROUP", "ROLE", "AGENT":
+		return true
+	}
+	return false
 }
 
 // nextUID returns the next LOCATABLE.uid pointer. Honours
@@ -239,7 +264,7 @@ func (g *generator) walkNode(optNode *tcimpl.CompiledNode, rmValue any) error {
 		saved := g.walkScope
 		g.walkScope = walkScope{enclosing: l, enclosingType: strings.TrimSpace(optNode.RMTypeName()), rootType: saved.rootType}
 		if optNode.ArchetypeID() != "" {
-			g.rootType = g.enclosingType
+			g.rootType = enterRoot(saved.rootType, g.enclosingType)
 		}
 		defer func() { g.walkScope = saved }()
 	}
@@ -1795,8 +1820,8 @@ func (g *generator) valueName(v any) (string, bool) {
 // walk is in whose text is still the open default (openText), takes once
 // the ELEMENT's name is final. Under ExampleFill it is textDefault's.
 // Under RandomFill, where the ELEMENT has a name (valueName), it is a value
-// that fits the name, read in the context of the archetype root the walk
-// is in (classifyCached, semanticText), or else the name, a space and a
+// that fits the name, read in the context the walk is in (rootType,
+// classifyCached, semanticText), or else the name, a space and a
 // number (fallbackText); it is drawn once, here. An ELEMENT with no name
 // keeps exampleText.
 func (g *generator) settledText(v *rm.DVText) string {

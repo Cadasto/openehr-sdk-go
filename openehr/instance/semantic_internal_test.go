@@ -150,6 +150,31 @@ func TestClassifyName_corpusNames(t *testing.T) {
 	}
 }
 
+// TestEnterRoot_partyKeepsItsContext: an archetype root of a party type
+// sets the context an ELEMENT's name is read in, and so does any other root
+// outside a party, but a root of another type inside a party keeps the
+// party's.
+//
+// Covers REQ-107
+func TestEnterRoot_partyKeepsItsContext(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ outer, root, want string }{
+		{outer: "", root: "PERSON", want: "PERSON"},
+		{outer: "PERSON", root: "CLUSTER", want: "PERSON"},
+		{outer: "ORGANISATION", root: "CLUSTER", want: "ORGANISATION"},
+		{outer: "PERSON", root: "ROLE", want: "ROLE"},
+		{outer: "GROUP", root: "PARTY_RELATIONSHIP", want: "GROUP"},
+		{outer: "", root: "COMPOSITION", want: "COMPOSITION"},
+		{outer: "COMPOSITION", root: "OBSERVATION", want: "OBSERVATION"},
+		{outer: "OBSERVATION", root: "CLUSTER", want: "CLUSTER"},
+	}
+	for _, tc := range tests {
+		if got := enterRoot(tc.outer, tc.root); got != tc.want {
+			t.Errorf("enterRoot(%q, %q) = %q, want %q", tc.outer, tc.root, got, tc.want)
+		}
+	}
+}
+
 // Covers REQ-107
 func TestClassifyName_normalises(t *testing.T) {
 	t.Parallel()
