@@ -5,7 +5,7 @@ package validation
 // node's path apart, and the end of the node's visit withdraws it as it
 // would withdraw the finding, without writing its path; the walk records a
 // refused or absent path under the cap only while a finding may be withdrawn
-// by it.
+// by it, and leaves no issue pending once it ends.
 
 import (
 	"cmp"
@@ -108,6 +108,36 @@ func capCluster(t *testing.T, archetyped bool, items ...rm.Item) (*templatecompi
 		root.ArchetypeDetails = &rm.Archetyped{ArchetypeID: rm.ArchetypeID{Value: id}, RMVersion: "1.1.0"}
 	}
 	return c, root
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Cycles and limits — the issues the cap counts as pending, those
+// a later step may still withdraw or replace, are each settled by the step
+// that may: once the walk ends under any cap, none is pending. The CLUSTER's
+// own rules report its missing archetype_details, the rules of each quantity
+// its precision, and the walk holds its judgement of the quantity whose
+// magnitude is absent until it has visited the quantity's attributes.
+func TestEngine_REQ171_IssueCapLeavesNothingPending(t *testing.T) {
+	t.Parallel()
+	var items []rm.Item
+	for range 3 {
+		items = append(items, &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "weight"}, Value: &rm.DVQuantity{Magnitude: 80, Units: "g", Precision: new(rm.Integer(-7))}})
+	}
+	c, root := capCluster(t, false, items...)
+	all, _ := engineWalk(root, c, Limits{}, WithMissing([]string{"/items/0/value/magnitude"}))
+	if len(all.Issues) < 6 {
+		t.Fatalf("engineWalk(CLUSTER of quantities) reports %d issues, too few to cap", len(all.Issues))
+	}
+	for n := 1; n <= len(all.Issues)+1; n++ {
+		_, e := engineWalk(root, c, Limits{Issues: n}, WithMissing([]string{"/items/0/value/magnitude"}))
+		if e == nil {
+			t.Fatalf("engineWalk(CLUSTER of quantities, Issues %d) returned no engine: a guard refused the call", n)
+		}
+		if e.found.pending != 0 {
+			t.Errorf("engineWalk(CLUSTER of quantities, Issues %d) ends with %d issues pending, want 0", n, e.found.pending)
+		}
+	}
 }
 
 // Covers REQ-171
