@@ -386,9 +386,6 @@ func (f *findings) checkMandatory(rmType, attr string, attrPath issuePath, multi
 // empty, and toward the visit limit as one visit. A nil item the template
 // refuses is reported by the template's rule alone.
 func (f *findings) checkNilItem(rmType, attr string, itemPath issuePath) {
-	if len(f.held) > 0 {
-		f.noteRequired(itemPath)
-	}
 	if !f.omits(LayerRM) {
 		f.emit(Issue{
 			Path:   itemPath.String(),

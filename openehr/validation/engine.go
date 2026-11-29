@@ -1072,6 +1072,11 @@ func (e *engine) absentParts(n engineNode, class string) (absent partSet, steps 
 // holds ([findings].hits). It compares path with the part's path by their
 // steps ([issuePath.isAttributesOf]) and writes neither. path is below the
 // node of each judgement held, whose visit is open.
+//
+// [findings.checkMandatory] is the one caller. Below a held node the walk
+// applies the Reference Model rules alone, since a primitive constraint's
+// leaf declares no attribute, so no template `required` lands at a part; and
+// no constrained part is a list, so a nil item's `required` never does.
 func (f *findings) noteRequired(path issuePath) {
 	for j := range f.held {
 		h := &f.held[j]
@@ -1889,9 +1894,6 @@ func (e *engine) readsString(path string) bool {
 // mandatory bit the compiled template carries for it.
 func (e *engine) checkAbsent(n *engineNode, a *engineAttr, attrPath issuePath) {
 	if templateRequires(a.decl) {
-		if len(e.found.held) > 0 {
-			e.found.noteRequired(attrPath)
-		}
 		if !e.found.omits(LayerTemplate) {
 			e.found.emit(absentIssue(a.decl, n.value, attrPath, a.shape != shapeSingle))
 		}
@@ -1916,9 +1918,6 @@ func (e *engine) checkAbsent(n *engineNode, a *engineAttr, attrPath issuePath) {
 // declares it.
 func (e *engine) checkEmpty(n *engineNode, a *engineAttr, attrPath issuePath, reported bool) {
 	if templateAsksForMember(a.decl, asksForMember(n, a.name)) {
-		if len(e.found.held) > 0 {
-			e.found.noteRequired(attrPath)
-		}
 		if !e.found.omits(LayerTemplate) {
 			e.found.emit(emptyIssue(a.decl, n.value, attrPath))
 		}
