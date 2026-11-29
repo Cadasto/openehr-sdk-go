@@ -1937,7 +1937,8 @@ func (g *generator) noteOpenDate(v any, rule constraints.PrimitiveConstraint) {
 // the date, and a DV_DATE_TIME the date at the clock time of Options.Now,
 // in UTC, RFC 3339. Under a C_DATE or C_DATE_TIME (dateRule) it takes the
 // first form the constraint accepts, the full one first (dateForms,
-// dateTimeForms). The value is left as it is where the name gives no kind
+// dateTimeForms), each on its side of Options.Now at its own precision, so
+// a past date written as a year is not Now's year. The value is left as it is where the name gives no kind
 // of date, where the constraint accepts no form, and where v carries a
 // normal range or a normal status, which the walk has settled against the
 // value it holds.
@@ -1951,7 +1952,7 @@ func (g *generator) settleDate(v any) {
 		return
 	}
 	var value *string
-	var forms func(time.Time) []string
+	var forms func(t, now time.Time, k valueKind) []string
 	switch d := v.(type) {
 	case *rm.DVDate:
 		if d.NormalRange != nil || d.NormalStatus != nil {
@@ -1970,7 +1971,7 @@ func (g *generator) settleDate(v any) {
 	if !ok {
 		return
 	}
-	written := forms(t)
+	written := forms(t, g.opts.Now, kind)
 	if g.dateRule == nil {
 		*value = written[0]
 		return

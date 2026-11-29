@@ -2,6 +2,7 @@ package instance
 
 import (
 	mrand "math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -363,6 +364,86 @@ func TestSemanticDate_windows(t *testing.T) {
 		if _, ok := newSampler(nil).semanticDate(k, now); ok {
 			t.Errorf("semanticDate(%v) ok = true, want false", k)
 		}
+	}
+}
+
+// TestDateForms_reducedFormStaysOnItsSide: a form of a drawn date with
+// fewer fields lies strictly before Now written in the same layout for a
+// birth, death or past date, and strictly after it for a future date; a
+// drawn date in Now's own month or year moves one month or one year
+// further, and a DV_DATE_TIME's date, in UTC, one day further.
+//
+// Covers REQ-107
+func TestDateForms_reducedFormStaysOnItsSide(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 3, 15, 10, 30, 0, 0, time.UTC)
+	monthEnd := time.Date(2026, 3, 31, 23, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name  string
+		kind  valueKind
+		drawn time.Time
+		now   time.Time // the zero time: now
+		date  bool      // dateForms, else dateTimeForms
+		want  []string
+	}{
+		{
+			name: "past date in Now's month", kind: kindPastDate, drawn: now.AddDate(0, 0, -1), date: true,
+			want: []string{"2026-03-14", "2026-02", "2025"},
+		},
+		{
+			// A month back from the 30th, not the 2nd of the same month
+			// AddDate would normalise the 30th of February to.
+			name: "past date in Now's month, late in it", kind: kindPastDate, drawn: time.Date(2026, 3, 30, 10, 30, 0, 0, time.UTC),
+			now: time.Date(2026, 3, 31, 10, 30, 0, 0, time.UTC), date: true,
+			want: []string{"2026-03-30", "2026-02", "2025"},
+		},
+		{
+			name: "death date in Now's year", kind: kindDeathDate, drawn: time.Date(2026, 1, 20, 10, 30, 0, 0, time.UTC), date: true,
+			want: []string{"2026-01-20", "2026-01", "2025"},
+		},
+		{
+			name: "future date in Now's month", kind: kindFutureDate, drawn: now.AddDate(0, 0, 5), date: true,
+			want: []string{"2026-03-20", "2026-04", "2027"},
+		},
+		{
+			name: "future date in Now's year", kind: kindFutureDate, drawn: time.Date(2026, 8, 31, 10, 30, 0, 0, time.UTC), date: true,
+			want: []string{"2026-08-31", "2026-08", "2027"},
+		},
+		{
+			name: "past date a year back", kind: kindPastDate, drawn: time.Date(2025, 2, 28, 10, 30, 0, 0, time.UTC), date: true,
+			want: []string{"2025-02-28", "2025-02", "2025"},
+		},
+		{
+			name: "birth date", kind: kindBirthDate, drawn: now.AddDate(-15, 0, 0), date: true,
+			want: []string{"2011-03-15", "2011-03", "2011"},
+		},
+		{
+			// 23 hours back, as a day where the clock changes gives: the
+			// same date in UTC as Now's.
+			name: "date-time past date on Now's UTC date", kind: kindPastDate, drawn: monthEnd.Add(-23 * time.Hour), now: monthEnd,
+			want: []string{
+				"2026-03-31T00:30:00Z", "2026-03-31T00:30:00", "2026-03-31T00:30Z", "2026-03-31T00:30",
+				"2026-03-31T00Z", "2026-03-31T00", "2026-03-30", "2026-02", "2025",
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			at := now
+			if !tc.now.IsZero() {
+				at = tc.now
+			}
+			var got []string
+			if tc.date {
+				got = dateForms(tc.drawn, at, tc.kind)
+			} else {
+				got = dateTimeForms(tc.drawn, at, tc.kind)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("forms of %v (%v) at Now %v = %q, want %q", tc.drawn, tc.kind, at, got, tc.want)
+			}
+		})
 	}
 }
 

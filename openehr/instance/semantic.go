@@ -429,27 +429,70 @@ func (s sampler) semanticDate(k valueKind, now time.Time) (time.Time, bool) {
 	return now.AddDate(0, 0, w.first+s.intN(w.last-w.first+1)), true
 }
 
-// dateForms writes t, a drawn date, as a DV_DATE holds it, in fewer fields
-// each time: the date, then its year and month, then its year, so a
-// C_DATE's pattern takes the first it accepts (firstAccepted).
-func dateForms(t time.Time) []string {
-	return []string{t.Format("2006-01-02"), t.Format("2006-01"), t.Format("2006")}
+// dateForms writes t, a drawn date of kind k, as a DV_DATE holds it, in
+// fewer fields each time: the date, then its year and month, then its
+// year, so a C_DATE's pattern takes the first it accepts (firstAccepted).
+// Each form lies on the side of now k's date lies on (side), compared with
+// now written in the same layout: where it would be now's own day, month
+// or year, it is written one day, month or year further from now.
+func dateForms(t, now time.Time, k valueKind) []string {
+	side := k.side()
+	out := make([]string, 0, len(dateLayouts))
+	for _, f := range dateLayouts {
+		s := t.Format(f.layout)
+		if side != 0 && strings.Compare(s, now.Format(f.layout)) != side {
+			s = f.move(t, side).Format(f.layout)
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
-// dateTimeForms writes t, a drawn date at a clock time, in UTC, as a
-// DV_DATE_TIME holds it, in fewer fields each time: RFC 3339 first, then
-// with no zone, then to the minute and to the hour, each with Z first and
-// then with no zone, and then as dateForms writes its date, so a
-// C_DATE_TIME's pattern takes the first it accepts (firstAccepted).
-func dateTimeForms(t time.Time) []string {
+// dateLayouts are the layouts dateForms writes a date in, the full one
+// first, each with move, which moves a date n of the layout's periods.
+// move starts a month from its first day, so a date late in a month moves
+// to the month before or after, not to a day AddDate normalises back into
+// the same month.
+var dateLayouts = [...]struct {
+	layout string
+	move   func(t time.Time, n int) time.Time
+}{
+	{layout: time.DateOnly, move: func(t time.Time, n int) time.Time { return t.AddDate(0, 0, n) }},
+	{layout: "2006-01", move: func(t time.Time, n int) time.Time {
+		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location()).AddDate(0, n, 0)
+	}},
+	{layout: "2006", move: func(t time.Time, n int) time.Time { return t.AddDate(n, 0, 0) }},
+}
+
+// side is the side of Options.Now a date of kind k lies on: -1 before it
+// for a birth, death or past date, 1 after it for a future date, and 0
+// for every other kind.
+func (k valueKind) side() int {
+	switch {
+	case k == kindFutureDate:
+		return 1
+	case k.isDate():
+		return -1
+	}
+	return 0
+}
+
+// dateTimeForms writes t, a drawn date of kind k at a clock time, in UTC,
+// as a DV_DATE_TIME holds it, in fewer fields each time: RFC 3339 first,
+// then with no zone, then to the minute and to the hour, each with Z first
+// and then with no zone, and then as dateForms writes its date against now
+// in UTC, so a C_DATE_TIME's pattern takes the first it accepts
+// (firstAccepted). t lies a day or more from now, so a form with a clock
+// time lies on its side of now as it is.
+func dateTimeForms(t, now time.Time, k valueKind) []string {
 	t = t.UTC()
-	date := t.Format("2006-01-02")
-	out := make([]string, 0, 9)
+	date := t.Format(time.DateOnly)
+	out := make([]string, 0, 6+len(dateLayouts))
 	for _, clock := range [...]string{"15:04:05", "15:04", "15"} {
 		at := date + "T" + t.Format(clock)
 		out = append(out, at+"Z", at)
 	}
-	return append(out, dateForms(t)...)
+	return append(out, dateForms(t, now.UTC(), k)...)
 }
 
 // dayWindows are the days from now, first to last, a date of each kind but

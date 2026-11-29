@@ -303,6 +303,11 @@ var dateValues = []dateCase{
 		rmType: "DV_DATE", layout: "2006-01",
 	},
 	{
+		name:   "C_DATE with no range and only a year",
+		value:  optNode("DV_DATE", "", optSingle("value", optPrimitive("DATE", "C_DATE", "<pattern>yyyy-XX-XX</pattern>"))),
+		rmType: "DV_DATE", layout: "2006",
+	},
+	{
 		name:   "C_DATE_TIME with no range",
 		value:  optNode("DV_DATE_TIME", "", optSingle("value", optPrimitive("DATE_TIME", "C_DATE_TIME", "<pattern>yyyy-mm-ddTHH:MM:SS</pattern>"))),
 		rmType: "DV_DATE_TIME", layout: time.RFC3339,
@@ -326,7 +331,9 @@ func dateValue(t *testing.T, out any, rmType string) string {
 // 15 to 95 years before it, a death date and a past date before it, a
 // future date after it. A DV_DATE_TIME is that date at the clock time of
 // Now, in UTC, RFC 3339, and a pattern picks the form, so a pattern with
-// no day gives the year and month. ExampleFill writes what it did: the
+// no day gives the year and month, and one with no month the year; such a
+// form lies before or after Now at its own precision, not in Now's month
+// or year. ExampleFill writes what it did: the
 // sentinel 2020-01-01, Now, or the constraint's example. The output
 // validates.
 //
@@ -336,6 +343,7 @@ func TestREQ107_DateTakesTheKindItsNameGives(t *testing.T) {
 	now := defaultsNow
 	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	month := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC) }
+	year := func(t time.Time) time.Time { return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, time.UTC) }
 	kinds := []struct {
 		name  string
 		about string
@@ -368,16 +376,17 @@ func TestREQ107_DateTakesTheKindItsNameGives(t *testing.T) {
 	}
 	for _, kind := range kinds {
 		for _, dc := range dateValues {
-			if dc.layout == "2006-01" && kind.name != "Date of birth" {
-				// A year and month cannot lie before or after Now's own month.
-				continue
-			}
 			t.Run(kind.name+"/"+dc.name, func(t *testing.T) {
 				t.Parallel()
 				c := compileOPTText(t, optNamedValue(kind.name, dc.value), true)
+				// A form with fewer fields is compared with Now at its own
+				// precision.
 				cut := day
-				if dc.layout == "2006-01" {
+				switch dc.layout {
+				case "2006-01":
 					cut = month
+				case "2006":
+					cut = year
 				}
 				for seed := range uint64(semanticSeeds) {
 					out, err := instance.Generate(t.Context(), c, randomOptions(instance.Medium, seed))
@@ -423,6 +432,8 @@ func exampleDate(dc dateCase) string {
 		return "2020-01-01"
 	case "C_DATE with no range and no day":
 		return "2020-01"
+	case "C_DATE with no range and only a year":
+		return "2020"
 	}
 	return "2020-01-01T12:00:00Z"
 }
