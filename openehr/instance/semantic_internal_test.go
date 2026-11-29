@@ -424,6 +424,22 @@ func TestClassifyCached_answersAsClassifyNameAndStaysBounded(t *testing.T) {
 	if got := classifyCached("Date of birth", "PERSON"); got != kindBirthDate {
 		t.Errorf("classifyCached(Date of birth) on a full cache = %v, want %v", got, kindBirthDate)
 	}
+	// A miss on a full cache answers while another reader holds the lock:
+	// it never waits for the write lock, since there is no room to write.
+	classified.RLock()
+	done := make(chan valueKind, 1)
+	go func() { done <- classifyCached("Date of death", "PERSON") }()
+	select {
+	case got := <-done:
+		classified.RUnlock()
+		if got != kindDeathDate {
+			t.Errorf("classifyCached(Date of death) on a full cache = %v, want %v", got, kindDeathDate)
+		}
+	case <-time.After(5 * time.Second):
+		classified.RUnlock()
+		<-done
+		t.Errorf("classifyCached of a new name on a full cache waited for the write lock, want it to answer under the read lock")
+	}
 }
 
 // classifyBenchNames is a sample of corpus names for BenchmarkClassifyName.

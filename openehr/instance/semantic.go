@@ -201,16 +201,21 @@ var classified = struct {
 }{kinds: make(map[classifyKey]valueKind)}
 
 // classifyCached is classifyName, answered from classified where it holds
-// the name under context.
+// the name under context. A name it does not hold is added only while
+// there is room, and a full cache is never locked for writing.
 func classifyCached(name, context string) valueKind {
 	key := classifyKey{context: context, name: name}
 	classified.RLock()
 	k, ok := classified.kinds[key]
+	full := len(classified.kinds) >= classifyCacheSize
 	classified.RUnlock()
 	if ok {
 		return k
 	}
 	k = classifyName(name, context)
+	if full {
+		return k
+	}
 	classified.Lock()
 	if len(classified.kinds) < classifyCacheSize {
 		classified.kinds[key] = k
