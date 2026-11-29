@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -177,6 +178,42 @@ func classifyName(name, context string) valueKind {
 		}
 	}
 	return kindNone
+}
+
+// classifyKey is what a cached classification is filed under.
+type classifyKey struct{ context, name string }
+
+// classifyCacheSize is the most names classified holds. A name met past it
+// is classified each time it is met, so a run over many templates cannot
+// grow the cache without bound.
+const classifyCacheSize = 4096
+
+// classified caches classifyName across Generate calls: one name costs
+// about as much to classify as a tenth of a small instance does to
+// generate, and a template meets the same names on every call. Generate
+// may run on several goroutines at once, so a lock guards it.
+var classified = struct {
+	sync.RWMutex
+	kinds map[classifyKey]valueKind
+}{kinds: make(map[classifyKey]valueKind)}
+
+// classifyCached is classifyName, answered from classified where it holds
+// the name under context.
+func classifyCached(name, context string) valueKind {
+	key := classifyKey{context: context, name: name}
+	classified.RLock()
+	k, ok := classified.kinds[key]
+	classified.RUnlock()
+	if ok {
+		return k
+	}
+	k = classifyName(name, context)
+	classified.Lock()
+	if len(classified.kinds) < classifyCacheSize {
+		classified.kinds[key] = k
+	}
+	classified.Unlock()
+	return k
 }
 
 // bareNameKind returns the kind of a bare "Name" under an archetype root
@@ -375,6 +412,29 @@ func (s sampler) semanticDate(k valueKind, now time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return now.AddDate(0, 0, w.first+s.intN(w.last-w.first+1)), true
+}
+
+// dateForms writes t, a drawn date, as a DV_DATE holds it, in fewer fields
+// each time: the date, then its year and month, then its year, so a
+// C_DATE's pattern takes the first it accepts (firstAccepted).
+func dateForms(t time.Time) []string {
+	return []string{t.Format("2006-01-02"), t.Format("2006-01"), t.Format("2006")}
+}
+
+// dateTimeForms writes t, a drawn date at a clock time, in UTC, as a
+// DV_DATE_TIME holds it, in fewer fields each time: RFC 3339 first, then
+// with no zone, then to the minute and to the hour, each with Z first and
+// then with no zone, and then as dateForms writes its date, so a
+// C_DATE_TIME's pattern takes the first it accepts (firstAccepted).
+func dateTimeForms(t time.Time) []string {
+	t = t.UTC()
+	date := t.Format("2006-01-02")
+	out := make([]string, 0, 9)
+	for _, clock := range [...]string{"15:04:05", "15:04", "15"} {
+		at := date + "T" + t.Format(clock)
+		out = append(out, at+"Z", at)
+	}
+	return append(out, dateForms(t)...)
 }
 
 // dayWindows are the days from now, first to last, a date of each kind but

@@ -2,6 +2,7 @@ package instance
 
 import (
 	mrand "math/rand/v2"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -326,6 +327,40 @@ func TestSemantic_fallbackAndIdentifier(t *testing.T) {
 		if !ok || len(digits) != 6 || strings.Trim(digits, "0123456789") != "" || digits == "000000" {
 			t.Fatalf("identifier() = %q, want ID- and six digits from 000001 to 999999", id)
 		}
+	}
+}
+
+// TestClassifyCached_answersAsClassifyNameAndStaysBounded: classifyCached
+// answers as classifyName does, per context, with no allocation where it
+// holds the name, and holds no more than classifyCacheSize names however
+// many it meets. It fills the shared cache, so it does not run in parallel.
+//
+// Covers REQ-107
+func TestClassifyCached_answersAsClassifyNameAndStaysBounded(t *testing.T) {
+	want := classifyName("Name", "GROUP")
+	if got := classifyCached("Name", "GROUP"); got != want {
+		t.Fatalf("classifyCached(Name, GROUP) = %v, want %v", got, want)
+	}
+	if got := classifyCached("Name", "PERSON"); got != classifyName("Name", "PERSON") {
+		t.Fatalf("classifyCached(Name, PERSON) = %v, want the PERSON reading %v, not the GROUP one cached first", got, classifyName("Name", "PERSON"))
+	}
+	if allocs := testing.AllocsPerRun(100, func() { classifyCached("Name", "GROUP") }); allocs != 0 {
+		t.Errorf("classifyCached of a cached name allocates %v times, want 0", allocs)
+	}
+	for i := range classifyCacheSize + 100 {
+		name := "Zorblat " + strconv.Itoa(i)
+		if got, want := classifyCached(name, "PERSON"), classifyName(name, "PERSON"); got != want {
+			t.Fatalf("classifyCached(%q) = %v, want %v", name, got, want)
+		}
+	}
+	classified.RLock()
+	held := len(classified.kinds)
+	classified.RUnlock()
+	if held > classifyCacheSize {
+		t.Errorf("the cache holds %d names, want at most %d", held, classifyCacheSize)
+	}
+	if got := classifyCached("Date of birth", "PERSON"); got != kindBirthDate {
+		t.Errorf("classifyCached(Date of birth) on a full cache = %v, want %v", got, kindBirthDate)
 	}
 }
 

@@ -3,6 +3,7 @@ package instance_test
 import (
 	"fmt"
 	mrand "math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/cadasto/openehr-sdk-go/openehr/instance"
@@ -56,16 +57,43 @@ func eachSetting(t *testing.T, opt string, check func(t *testing.T, opts instanc
 	}
 }
 
+// commentOrNote reports whether got is the value the open plain DV_TEXT
+// of the ELEMENT named Comment takes under fill: the name under
+// ExampleFill, and under RandomFill a note, the kind of value the name
+// gives.
+func commentOrNote(fill instance.ValueFill, got string) bool {
+	if fill == instance.RandomFill {
+		return instance.PlausibleText("Comment", "CLUSTER", got)
+	}
+	return got == "Comment"
+}
+
+// nameOrFallback reports whether got is the value the open plain DV_TEXT
+// of an ELEMENT named name, which gives no kind of value, takes under fill:
+// the name under ExampleFill, and under RandomFill the name, a space and a
+// number from 1 to 9999 (fallbackShape).
+func nameOrFallback(fill instance.ValueFill, name, got string) bool {
+	if fill == instance.RandomFill {
+		return fallbackShape(name, got)
+	}
+	return got == name
+}
+
 // TestREQ107_PlainTextTakesTheNameOfItsLocatable is the REQ-107 Leaf
 // values check on a plain DV_TEXT that is an ELEMENT's value and whose
-// template leaves its value open: under both value fills it takes the
-// ELEMENT's name rather than the open-string example, which it takes where
-// that name is only the RM type of an ELEMENT the OPT gives no term. A
-// value attribute the template names with no child is built as such a
-// DV_TEXT too. A C_STRING with a list or a pattern gives its own example,
-// which wins; a C_STRING with neither leaves the value open. A
-// DV_CODED_TEXT keeps the text its code gives. The RM floor and the
-// template validator pass.
+// template leaves its value open: under ExampleFill it takes the ELEMENT's
+// name rather than the open-string example; under RandomFill it takes a
+// value that fits that name, a note for Comment, or the name and a number
+// for a name that gives no kind of value, Pinned. Both read the name the
+// ELEMENT ends with, where the template lists the name after the value. It
+// takes the open-string example under both where the name is only the RM
+// type of an ELEMENT the OPT gives no term. A value attribute the template
+// names with no child is built as such a DV_TEXT too. A C_STRING with a
+// list or a pattern gives its own example, which wins; a C_STRING with
+// neither leaves the value open. A DV_CODED_TEXT keeps the text its code
+// gives. The RM floor and the template validator pass.
+//
+// Covers REQ-107
 func TestREQ107_PlainTextTakesTheNameOfItsLocatable(t *testing.T) {
 	text := func(attrs ...string) string { return optNode("DV_TEXT", "", attrs...) }
 	value := func(item string) string {
@@ -80,20 +108,20 @@ func TestREQ107_PlainTextTakesTheNameOfItsLocatable(t *testing.T) {
 		{
 			name:  "value left silent",
 			value: text(),
-			want:  func(_ instance.ValueFill, got string) bool { return got == "Comment" },
-			about: "the ELEMENT's name Comment",
+			want:  commentOrNote,
+			about: "the ELEMENT's name Comment, or a note under RandomFill",
 		},
 		{
 			name:  "value attribute with no child",
 			value: "",
-			want:  func(_ instance.ValueFill, got string) bool { return got == "Comment" },
-			about: "the ELEMENT's name Comment",
+			want:  commentOrNote,
+			about: "the ELEMENT's name Comment, or a note under RandomFill",
 		},
 		{
 			name:  "C_STRING with neither a list nor a pattern",
 			value: text(value("")),
-			want:  func(_ instance.ValueFill, got string) bool { return got == "Comment" },
-			about: "the ELEMENT's name Comment",
+			want:  commentOrNote,
+			about: "the ELEMENT's name Comment, or a note under RandomFill",
 		},
 		{
 			name:  "C_STRING with a list",
@@ -123,7 +151,8 @@ func TestREQ107_PlainTextTakesTheNameOfItsLocatable(t *testing.T) {
 		// The template renames the ELEMENT Pinned. Where it lists the
 		// value before the name, as most renamed corpus ELEMENTs do, the
 		// open value takes the name the walk writes after it, not the term
-		// Comment; a C_STRING's own example and a template default stay.
+		// Comment, or under RandomFill the fallback of that name, not a
+		// note; a C_STRING's own example and a template default stay.
 		pinned := optSingle("name", text(value("<list>Pinned</list>")))
 		renamed := func(valueFirst bool, attrs ...string) string {
 			if valueFirst {
@@ -141,22 +170,22 @@ func TestREQ107_PlainTextTakesTheNameOfItsLocatable(t *testing.T) {
 			{
 				name: "name before value left silent",
 				opt:  renamed(false, optSingle("value", text())),
-				want: func(_ instance.ValueFill, got string) bool { return got == "Pinned" },
+				want: func(fill instance.ValueFill, got string) bool { return nameOrFallback(fill, "Pinned", got) },
 			},
 			{
 				name: "value left silent before name",
 				opt:  renamed(true, optSingle("value", text())),
-				want: func(_ instance.ValueFill, got string) bool { return got == "Pinned" },
+				want: func(fill instance.ValueFill, got string) bool { return nameOrFallback(fill, "Pinned", got) },
 			},
 			{
 				name: "value attribute with no child before name",
 				opt:  renamed(true, optSingle("value")),
-				want: func(_ instance.ValueFill, got string) bool { return got == "Pinned" },
+				want: func(fill instance.ValueFill, got string) bool { return nameOrFallback(fill, "Pinned", got) },
 			},
 			{
 				name: "open C_STRING before name",
 				opt:  renamed(true, optSingle("value", text(value("")))),
-				want: func(_ instance.ValueFill, got string) bool { return got == "Pinned" },
+				want: func(fill instance.ValueFill, got string) bool { return nameOrFallback(fill, "Pinned", got) },
 			},
 			{
 				name: "C_STRING with a list before name",
@@ -184,11 +213,12 @@ func TestREQ107_PlainTextTakesTheNameOfItsLocatable(t *testing.T) {
 	t.Run("value the RM rule needs where the template prohibits null_flavour", func(t *testing.T) {
 		// The template names no value and prohibits the null flavour, so
 		// the value Inv_null_flavour_indicated needs is a plain DV_TEXT
-		// built from its BMM type, which takes the ELEMENT's name too.
+		// built from its BMM type, which takes the ELEMENT's name too, or a
+		// note under RandomFill.
 		opt := optTemplate("CLUSTER", commentTerm, optMultiple("items", optNode("ELEMENT", "at0001", optProhibitedSingle("null_flavour"))))
-		eachSetting(t, opt, func(t *testing.T, _ instance.Options, out any) {
-			if got := commentValue[*rm.DVText](t, out).Value; got != "Comment" {
-				t.Errorf("DV_TEXT.value = %q, want the ELEMENT's name Comment", got)
+		eachSetting(t, opt, func(t *testing.T, opts instance.Options, out any) {
+			if got := commentValue[*rm.DVText](t, out).Value; !commentOrNote(opts.ValueFill, got) {
+				t.Errorf("DV_TEXT.value = %q, want the ELEMENT's name Comment, or a note under RandomFill", got)
 			}
 		})
 	})
@@ -345,14 +375,28 @@ func TestREQ107_ParsableContentFitsItsFormalism(t *testing.T) {
 	}
 }
 
+// openID reports whether got is the id a DV_IDENTIFIER whose template
+// leaves its id open takes under fill: ID-0001 under ExampleFill, and under
+// RandomFill ID- and six digits from 000001 to 999999.
+func openID(fill instance.ValueFill, got string) bool {
+	if fill != instance.RandomFill {
+		return got == "ID-0001"
+	}
+	digits, ok := strings.CutPrefix(got, "ID-")
+	return ok && len(digits) == 6 && strings.Trim(digits, "0123456789") == "" && digits != "000000"
+}
+
 // TestREQ107_IdentifierHasAnIDShapeAndAnIssuer is the REQ-107 Leaf values
-// check on a DV_IDENTIFIER: under both value fills, where the template
-// leaves its id open the id is ID-0001, and where the template allows an
-// issuer it carries one, Example issuer where the template leaves the
-// issuer open. A C_STRING with a list or a pattern gives its own example,
-// which wins, for an issuer the policy does not visit too; an issuer the
-// template prohibits is left out. The RM floor and the template validator
-// pass.
+// check on a DV_IDENTIFIER: where the template leaves its id open the id
+// is ID-0001 under ExampleFill and ID- and six drawn digits under
+// RandomFill, and where the template allows an issuer it carries one,
+// Example issuer under ExampleFill and an organisation name under
+// RandomFill where the template leaves the issuer open. A C_STRING with a
+// list or a pattern gives its own example, which wins, for an issuer the
+// policy does not visit too; an issuer the template prohibits is left out.
+// The RM floor and the template validator pass.
+//
+// Covers REQ-107
 func TestREQ107_IdentifierHasAnIDShapeAndAnIssuer(t *testing.T) {
 	identifier := func(attrs ...string) string {
 		return optTemplate("ELEMENT", optSingle("value", optNode("DV_IDENTIFIER", "", attrs...)))
@@ -363,6 +407,9 @@ func TestREQ107_IdentifierHasAnIDShapeAndAnIssuer(t *testing.T) {
 		return optOptionalSingleOver("issuer", optPrimitiveOccurring(0, 1, "STRING", "C_STRING", body))
 	}
 	issuer := func(s string) *string { return &s }
+	// openIssuer stands for the issuer the template leaves open: Example
+	// issuer under ExampleFill, an organisation name under RandomFill.
+	openIssuer := issuer("Example issuer")
 	cases := []struct {
 		name   string
 		opt    string
@@ -372,14 +419,14 @@ func TestREQ107_IdentifierHasAnIDShapeAndAnIssuer(t *testing.T) {
 		{
 			name:   "silent",
 			opt:    identifier(),
-			id:     func(_ instance.ValueFill, got string) bool { return got == "ID-0001" },
-			issuer: issuer("Example issuer"),
+			id:     openID,
+			issuer: openIssuer,
 		},
 		{
 			name:   "id under a C_STRING with neither a list nor a pattern",
 			opt:    identifier(stringAttr("id", "")),
-			id:     func(_ instance.ValueFill, got string) bool { return got == "ID-0001" },
-			issuer: issuer("Example issuer"),
+			id:     openID,
+			issuer: openIssuer,
 		},
 		{
 			name: "id under a C_STRING with a list",
@@ -387,30 +434,30 @@ func TestREQ107_IdentifierHasAnIDShapeAndAnIssuer(t *testing.T) {
 			id: func(fill instance.ValueFill, got string) bool {
 				return got == "A123" || (fill == instance.RandomFill && got == "B456")
 			},
-			issuer: issuer("Example issuer"),
+			issuer: openIssuer,
 		},
 		{
 			name:   "id under a C_STRING with a pattern",
 			opt:    identifier(stringAttr("id", "<pattern>[0-9]{3}</pattern>")),
 			id:     func(_ instance.ValueFill, got string) bool { return len(got) == 3 },
-			issuer: issuer("Example issuer"),
+			issuer: openIssuer,
 		},
 		{
 			name:   "issuer under a C_STRING with neither a list nor a pattern",
 			opt:    identifier(optionalIssuer("")),
-			id:     func(_ instance.ValueFill, got string) bool { return got == "ID-0001" },
-			issuer: issuer("Example issuer"),
+			id:     openID,
+			issuer: openIssuer,
 		},
 		{
 			name:   "optional issuer under a C_STRING with a list",
 			opt:    identifier(optionalIssuer("<list>NHS</list>")),
-			id:     func(_ instance.ValueFill, got string) bool { return got == "ID-0001" },
+			id:     openID,
 			issuer: issuer("NHS"),
 		},
 		{
 			name: "issuer prohibited",
 			opt:  identifier(optProhibitedSingle("issuer")),
-			id:   func(_ instance.ValueFill, got string) bool { return got == "ID-0001" },
+			id:   openID,
 		},
 	}
 	for _, tc := range cases {
@@ -420,12 +467,17 @@ func TestREQ107_IdentifierHasAnIDShapeAndAnIssuer(t *testing.T) {
 				if !tc.id(opts.ValueFill, got.ID) {
 					t.Errorf("DV_IDENTIFIER.id = %q, not the id this case wants", got.ID)
 				}
+				drawn := tc.issuer == openIssuer && opts.ValueFill == instance.RandomFill
 				switch {
 				case tc.issuer == nil && got.Issuer != nil:
 					t.Errorf("DV_IDENTIFIER.issuer = %q, want none", *got.Issuer)
+				case tc.issuer == nil:
+					// None, as the case wants.
 				case tc.issuer != nil && got.Issuer == nil:
 					t.Errorf("DV_IDENTIFIER.issuer absent, want %q", *tc.issuer)
-				case tc.issuer != nil && *got.Issuer != *tc.issuer:
+				case drawn && !instance.IsOrganisationName(*got.Issuer):
+					t.Errorf("DV_IDENTIFIER.issuer = %q, want a drawn organisation name", *got.Issuer)
+				case !drawn && *got.Issuer != *tc.issuer:
 					t.Errorf("DV_IDENTIFIER.issuer = %q, want %q", *got.Issuer, *tc.issuer)
 				}
 			})
