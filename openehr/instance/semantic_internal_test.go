@@ -1,0 +1,344 @@
+package instance
+
+import (
+	mrand "math/rand/v2"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Covers REQ-107
+func TestClassifyName_corpusNames(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, context string
+		want          valueKind
+	}{
+		// Demographic.
+		{name: "Full name", want: kindPersonName},
+		{name: "Given name", want: kindGivenName},
+		{name: "Voornaam", want: kindGivenName},
+		{name: "Family name", want: kindFamilyName},
+		{name: "Achternaam", want: kindFamilyName},
+		{name: "Birth name", want: kindFamilyName},
+		{name: "Name", context: "PERSON", want: kindPersonName},
+		{name: "Name", context: "ORGANISATION", want: kindOrganisationName},
+		{name: "Name", context: "GROUP", want: kindGroupName},
+		{name: "Name", context: "ROLE", want: kindRoleName},
+		{name: "Name", context: "AGENT", want: kindDeviceName},
+		{name: "Naam", context: "PERSON", want: kindPersonName},
+		{name: "Name of Organisation", want: kindOrganisationName},
+		{name: "GP Practice name", want: kindOrganisationName},
+		{name: "Carer name", want: kindPersonName},
+		{name: "Family member name", want: kindPersonName},
+		{name: "Contact person's name", want: kindPersonName},
+		{name: "Alias", want: kindPseudonym},
+		{name: "Title", want: kindPersonTitle},
+		{name: "Suffix", want: kindNameSuffix},
+		{name: "Team name", want: kindCareTeamName},
+		{name: "Group name", want: kindGroupName},
+		{name: "Role in organisation", want: kindRoleName},
+		{name: "Relationship to subject", want: kindRelationship},
+		{name: "Qualification", want: kindQualification},
+		{name: "Address line", want: kindAddressLine},
+		{name: "Huisnummer", want: kindHouseNumber},
+		{name: "City/Town", want: kindCity},
+		{name: "Stadt", want: kindCity},
+		{name: "District/County", want: kindDistrict},
+		{name: "State/Territory/Province", want: kindState},
+		{name: "Bundesland / Region", want: kindState},
+		{name: "Postal code", want: kindPostalCode},
+		{name: "Country", want: kindCountry},
+		{name: "Land", want: kindCountry},
+		{name: "Geboorteland", want: kindCountry},
+		{name: "Carer telephone", want: kindPhone},
+		{name: "GP email", want: kindEmail},
+		{name: "Map URL", want: kindURL},
+		{name: "Report ID", want: kindIdentifier},
+		{name: "Qualification identifier", want: kindIdentifier},
+
+		// Generic.
+		{name: "Comment", want: kindNote},
+		{name: "Kommentar", want: kindNote},
+		{name: "Opmerking", want: kindNote},
+		{name: "Toelichting", want: kindNote},
+		{name: "Annotatie", want: kindNote},
+		{name: "Description", want: kindNote},
+		{name: "Beschreibung", want: kindNote},
+		{name: "Reaction comment", want: kindNote},
+		{name: "Serial number", want: kindSerialNumber},
+		{name: "Batch/Lot number", want: kindBatchNumber},
+		{name: "Catalogue number", want: kindCatalogueNumber},
+		{name: "Model number", want: kindModel},
+		{name: "Software version", want: kindVersion},
+		{name: "Manufacturer", want: kindManufacturer},
+		{name: "Device name", want: kindDeviceName},
+
+		// Clinical.
+		{name: "Medication item", want: kindMedication},
+		{name: "Name des Medikaments", want: kindMedication},
+		{name: "Dose directions description", want: kindDoseDirection},
+		{name: "Dose unit", want: kindUnit},
+		{name: "Immunisation name", want: kindVaccine},
+		{name: "Procedure name", want: kindProcedure},
+		{name: "Problem/Diagnosis name", want: kindDiagnosis},
+		{name: "Name des Problems/ der Diagnose", want: kindDiagnosis},
+		{name: "Hauptdiagnose", want: kindDiagnosis},
+		{name: "Bezeichnung des Symptoms oder Anzeichens.", want: kindSymptom},
+		{name: "Test name", want: kindLabTest},
+		{name: "Test result name", want: kindLabTest},
+		{name: "Body site", want: kindBodySite},
+		{name: "Location of measurement", want: kindBodySite},
+		{name: "Laboratory test", want: kindLabTest},
+		{name: "Name der Körperstelle", want: kindBodySite},
+		{name: "Specimen type", want: kindSpecimen},
+		{name: "Causative agent", want: kindCausativeAgent},
+		{name: "Nebenwirkungen auslösende Substanz/Allergen", want: kindCausativeAgent},
+		{name: "Manifestation", want: kindManifestation},
+		{name: "Route", want: kindRoute},
+		{name: "Reason for request", want: kindClinicalReason},
+		{name: "Clinical indication", want: kindClinicalReason},
+		{name: "Indicatie", want: kindClinicalReason}, //nolint:misspell // Dutch
+		{name: "Specialty", want: kindSpecialty},
+
+		// Dates.
+		{name: "Date of birth", want: kindBirthDate},
+		{name: "Geboortedatum", want: kindBirthDate},
+		{name: "Geburtsdatum", want: kindBirthDate},
+		{name: "Date of death", want: kindDeathDate},
+		{name: "Date and time of death", want: kindDeathDate},
+		{name: "Todesdatum", want: kindDeathDate},
+		{name: "Date/time of onset", want: kindPastDate},
+		{name: "Date/time clinically recognised", want: kindPastDate},
+		{name: "Last updated", want: kindPastDate},
+		{name: "Zuletzt aktualisiert", want: kindPastDate},
+		{name: "Datetime collected", want: kindPastDate},
+		{name: "Date of manufacture", want: kindPastDate},
+		{name: "Date of expiry", want: kindFutureDate},
+		{name: "Dispensing expiry date", want: kindFutureDate},
+		{name: "Proposed Target Date", want: kindFutureDate},
+
+		// Names that say nothing the classifier knows.
+		{name: "Purpose", want: kindNone},
+		{name: "Type", want: kindNone},
+		{name: "Value", want: kindNone},
+		{name: "Status", want: kindNone},
+		{name: "Characteristic", want: kindNone},
+		{name: "extraveld1", want: kindNone},
+		{name: "labresult", want: kindNone},
+		{name: "test123", want: kindNone},
+		{name: "Date", want: kindNone},
+		{name: "Address type", want: kindNone},
+		{name: "Age at onset", want: kindNone},
+		{name: "Blood group", want: kindNone},
+		{name: "Diagnostic certainty", want: kindNone},
+		{name: "Location of CPR documentation", want: kindNone},
+		{name: "Responsible laboratory", want: kindNone},
+		{name: "Name", want: kindNone},
+		{name: "Name", context: "COMPOSITION", want: kindNone},
+		{name: "Naam", context: "OBSERVATION", want: kindNone},
+		{name: "", want: kindNone},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name+"/"+tc.context, func(t *testing.T) {
+			t.Parallel()
+			if got := classifyName(tc.name, tc.context); got != tc.want {
+				t.Errorf("classifyName(%q, %q) = %v, want %v", tc.name, tc.context, got, tc.want)
+			}
+		})
+	}
+}
+
+// Covers REQ-107
+func TestClassifyName_normalises(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ in, want string }{
+		{in: "Date/time of onset", want: "date time of onset"},
+		{in: "  Körperstelle ", want: "korperstelle"},
+		{in: "Straße", want: "strasse"},
+		{in: "Créée-è_ë ï", want: "creee e e i"},
+		{in: "Contact person's name", want: "contact person s name"},
+		{in: "///", want: ""},
+	}
+	for _, tc := range tests {
+		if got := normaliseName(tc.in); got != tc.want {
+			t.Errorf("normaliseName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// Covers REQ-107
+func TestSemanticText_everyTextKindDraws(t *testing.T) {
+	t.Parallel()
+	s := newSampler(mrand.NewPCG(3, 4))
+	for k := range kindSentinel {
+		if kindNames[k] == "" {
+			t.Errorf("kind %d has no name in kindNames", k)
+		}
+		_, ok := s.semanticText(k, "x")
+		if want := k != kindNone && !k.isDate(); ok != want {
+			t.Errorf("semanticText(%v) ok = %v, want %v", k, ok, want)
+		}
+	}
+}
+
+// semanticPools names every pool semanticText draws from.
+var semanticPools = map[string][]string{
+	"givenNames":        givenNames,
+	"familyNames":       familyNames,
+	"pseudonyms":        pseudonyms,
+	"personTitles":      personTitles,
+	"nameSuffixes":      nameSuffixes,
+	"groupNames":        groupNames,
+	"careTeamNames":     careTeamNames,
+	"organisationNames": organisationNames,
+	"roleNames":         roleNames,
+	"streets":           streets,
+	"cities":            cities,
+	"districts":         districts,
+	"states":            states,
+	"countries":         countries,
+	"urlPaths":          urlPaths,
+	"qualifications":    qualifications,
+	"relationships":     relationships,
+	"notes":             notes,
+	"models":            models,
+	"manufacturers":     manufacturers,
+	"deviceNames":       deviceNames,
+	"medications":       medications,
+	"doseDirections":    doseDirections,
+	"routes":            routes,
+	"procedures":        procedures,
+	"diagnoses":         diagnoses,
+	"symptoms":          symptoms,
+	"labTests":          labTests,
+	"bodySites":         bodySites,
+	"specimens":         specimens,
+	"causativeAgents":   causativeAgents,
+	"manifestations":    manifestations,
+	"vaccines":          vaccines,
+	"clinicalReasons":   clinicalReasons,
+	"specialties":       specialties,
+	"units":             units,
+}
+
+// Covers REQ-107
+func TestSemanticText_poolsAreValidText(t *testing.T) {
+	t.Parallel()
+	for name, pool := range semanticPools {
+		if len(pool) < 10 {
+			t.Errorf("pool %s has %d entries, want at least 10", name, len(pool))
+		}
+		for i, v := range pool {
+			if strings.TrimSpace(v) == "" || strings.ContainsAny(v, "\r\n") {
+				t.Errorf("pool %s entry %d = %q: empty, or holds CR or LF", name, i, v)
+			}
+		}
+	}
+	// The built values too, over many draws.
+	s := newSampler(mrand.NewPCG(5, 6))
+	for k := range kindBirthDate {
+		if k == kindNone {
+			continue
+		}
+		for range 200 {
+			v, _ := s.semanticText(k, "x")
+			if strings.TrimSpace(v) == "" || strings.ContainsAny(v, "\r\n") {
+				t.Fatalf("semanticText(%v) = %q: empty, or holds CR or LF", k, v)
+			}
+		}
+	}
+}
+
+// Covers REQ-107
+func TestSemantic_reproducible(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 3, 15, 10, 30, 0, 0, time.UTC)
+	draw := func() []string {
+		s := newSampler(mrand.NewPCG(1, 2))
+		var out []string
+		for k := range kindSentinel {
+			v, _ := s.semanticText(k, "Name")
+			d, _ := s.semanticDate(k, now)
+			out = append(out, v, d.Format(time.DateOnly))
+		}
+		return append(out, s.fallbackText("Purpose"), s.identifier())
+	}
+	a, b := draw(), draw()
+	for i := range a {
+		if a[i] != b[i] {
+			t.Errorf("draw %d: %q then %q from one seed, want equal", i, a[i], b[i])
+		}
+	}
+}
+
+// Covers REQ-107
+func TestSemanticDate_windows(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 3, 15, 10, 30, 0, 0, time.UTC)
+	tests := []struct {
+		kind     valueKind
+		from, to time.Time
+	}{
+		{kind: kindBirthDate, from: now.AddDate(-95, 0, 0), to: now.AddDate(-15, 0, 0)},
+		{kind: kindDeathDate, from: now.AddDate(0, 0, -1825), to: now.AddDate(0, 0, -1)},
+		{kind: kindPastDate, from: now.AddDate(0, 0, -730), to: now.AddDate(0, 0, -1)},
+		{kind: kindFutureDate, from: now.AddDate(0, 0, 1), to: now.AddDate(0, 0, 1095)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.kind.String(), func(t *testing.T) {
+			t.Parallel()
+			for seed := range uint64(2000) {
+				s := newSampler(mrand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
+				got, ok := s.semanticDate(tc.kind, now)
+				if !ok {
+					t.Fatalf("semanticDate(%v) ok = false, want true", tc.kind)
+				}
+				if got.Before(tc.from) || got.After(tc.to) {
+					t.Fatalf("seed %d: semanticDate(%v, %v) = %v, want within [%v, %v]",
+						seed, tc.kind, now, got, tc.from, tc.to)
+				}
+				if got.Hour() != now.Hour() || got.Minute() != now.Minute() {
+					t.Fatalf("seed %d: semanticDate(%v) = %v, want whole days from %v", seed, tc.kind, got, now)
+				}
+			}
+		})
+	}
+	for _, k := range []valueKind{kindNone, kindPersonName, kindNote} {
+		if _, ok := newSampler(nil).semanticDate(k, now); ok {
+			t.Errorf("semanticDate(%v) ok = true, want false", k)
+		}
+	}
+}
+
+// Covers REQ-107
+func TestSemantic_fallbackAndIdentifier(t *testing.T) {
+	t.Parallel()
+	s := newSampler(mrand.NewPCG(7, 8))
+	for range 500 {
+		fb := s.fallbackText("Purpose")
+		rest, ok := strings.CutPrefix(fb, "Purpose ")
+		if !ok || rest == "" || len(rest) > 4 || strings.Trim(rest, "0123456789") != "" || rest[0] == '0' {
+			t.Fatalf("fallbackText(%q) = %q, want the name and a number from 1 to 9999", "Purpose", fb)
+		}
+		id := s.identifier()
+		digits, ok := strings.CutPrefix(id, "ID-")
+		if !ok || len(digits) != 6 || strings.Trim(digits, "0123456789") != "" || digits == "000000" {
+			t.Fatalf("identifier() = %q, want ID- and six digits from 000001 to 999999", id)
+		}
+	}
+}
+
+// classifyBenchNames is a sample of corpus names for BenchmarkClassifyName.
+var classifyBenchNames = []string{
+	"Full name", "Date of birth", "Comment", "Name des Problems/ der Diagnose",
+	"State/Territory/Province", "Purpose", "Batch/Lot number", "Dispensing expiry date",
+}
+
+func BenchmarkClassifyName(b *testing.B) {
+	for b.Loop() {
+		for _, n := range classifyBenchNames {
+			classifyName(n, "PERSON")
+		}
+	}
+}
