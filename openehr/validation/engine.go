@@ -1072,8 +1072,11 @@ func (e *engine) settle(h *heldJudgement) {
 //
 // reads is set where n's rules found a list empty that the template may
 // report too ([rulesRange].reads): inside that list's attribute, or its
-// alternative's, the walk reads the template's issues by their path, so the
-// cap leaves none of them out ([findings].readTemplate).
+// alternative's, where the template declares it, the walk reads the
+// template's issues by their path, so the cap leaves none of them out
+// ([findings].readTemplate). An attribute visited from the class's table
+// carries no template declaration, so the template reports nothing inside
+// it, and the walk reads nothing there.
 func (e *engine) visitAttributes(n engineNode, class string, entry classEntry, reads bool) {
 	var table *classAttributeTable
 	if rmaccess.Covers(n.value) {
@@ -1124,14 +1127,7 @@ func (e *engine) visitAttributes(n engineNode, class string, entry classEntry, r
 			inRole := a.inRole(n.role)
 			a = &inRole
 		}
-		open := reads && e.readsAt(a.name)
-		if open {
-			e.found.readTemplate++
-		}
 		e.visitAttribute(&n, class, a)
-		if open {
-			e.found.readTemplate--
-		}
 	}
 }
 
