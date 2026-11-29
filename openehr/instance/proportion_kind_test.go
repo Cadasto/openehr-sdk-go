@@ -625,14 +625,17 @@ func eachProportionIntervalRun(t *testing.T, lower, upper string, fill instance.
 // the upper side the numerators -90 to -80, so where the pair is put in
 // order (the upper bound then sits at -80) the lower bound takes the upper
 // one's numerator, a real number, with no precision 0 and no rounding to a
-// whole number, even where the walk drew precision 0.
+// whole number, even where the walk drew precision 0. The upper bound's
+// numerator is drawn to two decimals, so about one in a hundred is a whole
+// number by chance: a lower bound rounded to whole numbers shows as most
+// of the adopted numerators being whole, not as one of them.
 func TestREQ107_ProportionIntervalAdoptionKeepsThePrecisionItChooses(t *testing.T) {
 	r, closed, noEnd := instance.RealRange, instance.Closed, instance.NoEnd
 	ratio := instance.IntList(0)
 	lower := instance.ProportionKindBound(r(noEnd, closed(10)), ratio, instance.OptionalPrecision(instance.IntList(0, 2)))
 	upper := instance.ProportionKindBound(r(closed(-90), closed(-80)), ratio, instance.RequiredPrecision(instance.IntList(2)))
 	eachProportionIntervalRun(t, lower, upper, instance.RandomFill, func(t *testing.T, docs []any) {
-		ordered := 0
+		ordered, whole := 0, 0
 		for seed, doc := range docs {
 			walkIntervals(doc, "", func(path string, iv map[string]any) {
 				lo, hi, ok := boundedPair(iv)
@@ -650,12 +653,16 @@ func TestREQ107_ProportionIntervalAdoptionKeepsThePrecisionItChooses(t *testing.
 					t.Errorf("seed %d, %s: lower bound %v/%v has precision 0, but its side admits one that needs no whole number", seed, path, lo["numerator"], lo["denominator"])
 				}
 				if numerator == math.Trunc(numerator) {
-					t.Errorf("seed %d, %s: lower bound numerator %v is a whole number, want the upper bound's real one", seed, path, numerator)
+					whole++
+					t.Logf("seed %d, %s: lower bound numerator %v is a whole number", seed, path, numerator)
 				}
 			})
 		}
 		if ordered == 0 {
 			t.Fatal("no pair was put in order, so nothing was checked")
+		}
+		if whole*10 > ordered {
+			t.Errorf("%d of %d adopted lower bound numerators are whole numbers, want the upper bound's real ones, at most one in ten whole by chance", whole, ordered)
 		}
 	})
 }
