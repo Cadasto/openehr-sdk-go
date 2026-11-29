@@ -254,9 +254,11 @@ func isPartyType(rmType string) bool {
 
 // conceptParty returns the party class the concept of archetypeID names,
 // the part after the RM type and before the version, in any case: PERSON
-// for person or person_…, ORGANISATION for organisation or organization or
-// either with _…, GROUP for group or group_…, ROLE for role or role_…, and
-// "" for any other concept or an id with none.
+// for person, person_… or person-…, ORGANISATION for organisation or
+// organization or either with _… or -…, GROUP for group, group_… or
+// group-…, ROLE for role, role_… or role-…, and "" for any other concept
+// or an id with none. A - starts the specialisation of an ADL 1.4
+// specialised archetype, such as person-patient.
 func conceptParty(archetypeID string) string {
 	_, rest, ok := strings.Cut(archetypeID, ".")
 	if !ok {
@@ -276,14 +278,14 @@ func conceptParty(archetypeID string) string {
 	return ""
 }
 
-// conceptIs reports whether concept is word, or word followed by _ and
-// more, in any case.
+// conceptIs reports whether concept is word, or word followed by _ or -
+// and more, in any case.
 func conceptIs(concept, word string) bool {
 	n := len(word)
 	if len(concept) < n || !strings.EqualFold(concept[:n], word) {
 		return false
 	}
-	return len(concept) == n || concept[n] == '_'
+	return len(concept) == n || concept[n] == '_' || concept[n] == '-'
 }
 
 // nextUID returns the next LOCATABLE.uid pointer. Honours

@@ -179,6 +179,10 @@ func TestEnterRoot_partyKeepsItsContext(t *testing.T) {
 		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person.v1", want: "PERSON"},
 		{outer: "", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.Person_Name.v1", want: "PERSON"},
 		{outer: "OBSERVATION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person_details.v1.0.0", want: "PERSON"},
+		// An ADL 1.4 specialised concept, the parent's and a - before
+		// the specialisation's.
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person-patient.v1", want: "PERSON"},
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.organisation-provider.v1", want: "ORGANISATION"},
 		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.organisation.v1", want: "ORGANISATION"},
 		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.organization.v1", want: "ORGANISATION"},
 		{outer: "", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.ORGANIZATION_details.v1", want: "ORGANISATION"},
@@ -193,6 +197,7 @@ func TestEnterRoot_partyKeepsItsContext(t *testing.T) {
 		// A concept that only starts with a party's word, or names
 		// something else, does not.
 		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.personal_history.v1", want: "CLUSTER"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.personal-history.v1", want: "CLUSTER"},
 		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.grouping.v1", want: "CLUSTER"},
 		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.device.v1", want: "CLUSTER"},
 		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.personal_history.v1", want: "PERSON"},
