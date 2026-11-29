@@ -455,3 +455,84 @@ func TestValidator_REQ171_IssueCapIsOffByDefault(t *testing.T) {
 		t.Errorf("capped Validate(nil): %d issues, Omitted %d; want the one guard issue, Omitted 0", len(r.Issues), r.Omitted)
 	}
 }
+
+// spineOPT returns an OPT rooted at a CLUSTER whose items allow one CLUSTER
+// at0002, whose items allow another, depth levels down; the items of the
+// last allow any number of ELEMENTs at0001 whose value is leaf.
+func spineOPT(depth int, leaf string) string {
+	const unbounded = `<occurrences><lower_included>true</lower_included><upper_included>false</upper_included>` +
+		`<lower_unbounded>false</lower_unbounded><upper_unbounded>true</upper_unbounded><lower>0</lower></occurrences>`
+	var b strings.Builder
+	for range depth {
+		b.WriteString(`<attributes xsi:type="C_MULTIPLE_ATTRIBUTE"><rm_attribute_name>items</rm_attribute_name>
+<children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>CLUSTER</rm_type_name>` + unbounded + `<node_id>at0002</node_id>`)
+	}
+	b.WriteString(`<attributes xsi:type="C_MULTIPLE_ATTRIBUTE"><rm_attribute_name>items</rm_attribute_name>
+<children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>ELEMENT</rm_type_name>` + unbounded + `<node_id>at0001</node_id>
+<attributes xsi:type="C_SINGLE_ATTRIBUTE"><rm_attribute_name>value</rm_attribute_name>` + leaf + `</attributes>
+</children></attributes>`)
+	for range depth {
+		b.WriteString(`</children></attributes>`)
+	}
+	return `<?xml version="1.0"?>
+<template xmlns="http://schemas.openehr.org/v1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<template_id><value>cluster-spine</value></template_id><concept>cluster-spine</concept>
+<language><terminology_id><value>ISO_639-1</value></terminology_id><code_string>en</code_string></language>
+<definition><rm_type_name>CLUSTER</rm_type_name><node_id>at0000</node_id>` + b.String() + `
+<archetype_id><value>openEHR-EHR-CLUSTER.spine.v1</value></archetype_id></definition>
+</template>`
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Cycles and limits — past the cap the walk writes no path, under
+// a template too: on a CLUSTER whose own rules report its missing
+// archetype_details, a finding the end of its visit may withdraw by its
+// path, and whose spine of CLUSTERs ends, deep down, in a CLUSTER of
+// ELEMENTs whose coded values each break a rule of their own and then a
+// CLUSTER of ELEMENTs the template refuses, a call that keeps 10 issues
+// allocates a small fraction of what a call that keeps them all allocates.
+// Each coded value's finding counts toward the cap once that value's visit
+// ends, and the walk records no refusal that no finding can be withdrawn by.
+// Not parallel: the allocation is counted for the whole process.
+func TestValidator_REQ171_IssueCapBoundsWhatTemplatedIssuesCost(t *testing.T) {
+	const depth, pairs, kept = 80, 1500, 10
+	spine := func(items []rm.Item) rm.Item {
+		return &rm.Cluster{ArchetypeNodeID: "at0002", Name: rm.DVText{Value: "spine"}, Items: items}
+	}
+	coded := make([]rm.Item, pairs)
+	refused := make([]rm.Item, pairs)
+	for i := range pairs {
+		coded[i] = &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "coded"}, Value: &rm.DVCodedText{
+			Value:        "x",
+			Mappings:     []rm.TermMapping{}, // present and empty: DV_TEXT.Mappings_valid
+			DefiningCode: rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "local"}, CodeString: "at0001"},
+		}}
+		refused[i] = &rm.Element{ArchetypeNodeID: "at9999", Name: rm.DVText{Value: "refused"}, Value: &rm.DVText{Value: "x"}}
+	}
+	// The coded items' findings come first: the walk reports the refusals of
+	// a list before it visits the list's items.
+	items := []rm.Item{spine(coded), spine(refused)}
+	for range depth - 1 {
+		items = []rm.Item{spine(items)}
+	}
+	// No archetype_details: LOCATABLE.Archetyped_valid, at the root.
+	root := &rm.Cluster{ArchetypeNodeID: "openEHR-EHR-CLUSTER.spine.v1", Name: rm.DVText{Value: "cluster"}, Items: items}
+	c := mustCompileInline(t, spineOPT(depth, dvCodedTextChild))
+	all := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000}))
+	capped := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000, Issues: kept}))
+	var whole, first validation.Result
+	whole = all.Validate(root, c) // warm the package's lazily built tables
+	allBytes := allocated(func() { whole = all.Validate(root, c) })
+	cappedBytes := allocated(func() { first = capped.Validate(root, c) })
+	if len(whole.Issues) != 2*pairs+1 || whole.Omitted != 0 {
+		t.Fatalf("the call with no cap reports %d issues and omits %d, want %d and 0", len(whole.Issues), whole.Omitted, 2*pairs+1)
+	}
+	if len(first.Issues) != kept || first.Omitted != len(whole.Issues)-kept {
+		t.Fatalf("the call capped at %d keeps %d issues and omits %d, want %d and %d", kept, len(first.Issues), first.Omitted, kept, len(whole.Issues)-kept)
+	}
+	t.Logf("a cluster %d deep holding %d refused and %d coded items: %d bytes with no cap, %d capped at %d (%.1f%%)", depth, pairs, pairs, allBytes, cappedBytes, kept, 100*float64(cappedBytes)/float64(allBytes))
+	if cappedBytes*5 > allBytes {
+		t.Errorf("the call capped at %d issues allocates %d bytes, more than a fifth of the %d the call with no cap allocates", kept, cappedBytes, allBytes)
+	}
+}

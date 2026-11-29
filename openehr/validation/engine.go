@@ -138,12 +138,14 @@ type engine struct {
 	//
 	// Both refused and absent are read only by the end of the visit of a
 	// node whose rules found something they may withdraw. Under a cap on the
-	// issues a call keeps, the walk records a path in either only while such
-	// a visit is open ([engine.records]).
+	// issues a call keeps, the walk records a path in either only where a
+	// finding of such a visit still open lies at or below it, and drops it
+	// once no such finding does ([engine.records], [engine.dropUnread]).
 	absent []string
-	// rulesOpen counts the open visits whose node's rules found something
-	// the end of the visit may withdraw by its path ([rulesRange].byPath).
-	rulesOpen int
+	// pathReaders holds, outermost first, the findings of the open visits
+	// whose node's rules found something the end of the visit may withdraw
+	// by its path ([rulesRange].byPath).
+	pathReaders []pathReader
 	// readers holds, outermost first, the open visits of the nodes whose
 	// rules found a list empty that the template may report too
 	// ([engine.withdrawGivenWay]): inside that list's attribute, the
@@ -626,6 +628,10 @@ func (e *engine) visit(n engineNode) {
 	}
 	if rules.to > rules.from {
 		e.closeRules(rules, rulesTo)
+		if rules.byPath && e.found.cap > 0 {
+			e.refused = e.dropUnread(e.refused, refusedFrom)
+			e.absent = e.dropUnread(e.absent, absentFrom)
+		}
 	}
 }
 
@@ -655,7 +661,7 @@ type rulesRange struct {
 func (e *engine) openRules(n engineNode, from, to int, byPath bool) rulesRange {
 	r := rulesRange{from: from, to: to, byPath: byPath}
 	if byPath {
-		e.rulesOpen++
+		e.pathReaders = append(e.pathReaders, pathReader{at: n.path, from: from, to: to, size: -1})
 	}
 	if n.bound != nil && slices.ContainsFunc(e.found.issues[from:to], isListMemberFinding) {
 		r.reads = true
@@ -676,7 +682,7 @@ func (e *engine) closeRules(r rulesRange, end int) {
 	if !r.byPath {
 		return
 	}
-	e.rulesOpen--
+	e.pathReaders = e.pathReaders[:len(e.pathReaders)-1]
 	f := &e.found
 	f.pending -= r.to - r.from
 	issues := f.issues
@@ -1292,7 +1298,7 @@ func (e *engine) visitReading(n *engineNode, class string, a *engineAttr) {
 		return
 	}
 	attrPath := e.path.attribute(n.path, a.name)
-	if reported && a.mandatory && e.records() {
+	if reported && a.mandatory && e.records(attrPath) {
 		e.absent = append(e.absent, attrPath.String())
 	}
 	if a.decl == nil && (r.leaf || primitiveLeaf(r.value, a)) {
@@ -1511,8 +1517,8 @@ func (e *engine) visitDeclaredItems(n *engineNode, a *engineAttr, r *attrReading
 			case !slices.Contains(allowed, bound[i]):
 				// The child's occurrences, reported with the counts below,
 				// are the one report for the item.
-				if e.records() {
-					e.refused = append(e.refused, e.path.item(attrPath, e.preds[from+i]).String())
+				if itemPath := e.path.item(attrPath, e.preds[from+i]); e.records(itemPath) {
+					e.refused = append(e.refused, itemPath.String())
 				}
 			default:
 				admitted[i] = true
@@ -1626,20 +1632,135 @@ func (e *engine) refuse(path issuePath, build func() Issue) {
 	if !e.found.omits(LayerTemplate) {
 		e.found.emit(build())
 	}
-	if e.records() {
+	if e.records(path) {
 		e.refused = append(e.refused, path.String())
 	}
 }
 
-// records reports whether the walk records the path of refused content, or
-// of an attribute read as absent, in refused or absent. With no cap on the
-// issues, it always does: the issue that reports the content holds the same
-// string, written once. Under a cap that issue may be left out, so the walk
-// records the path only while a visit is open whose node's rules found
-// something the end of the visit may withdraw by that path
-// ([engine].rulesOpen), the one reader of either record.
-func (e *engine) records() bool {
-	return e.found.cap == 0 || e.rulesOpen > 0
+// records reports whether the walk records path, of refused content or of an
+// attribute read as absent, in refused or absent. With no cap on the issues,
+// it always does: the issue that reports the content holds the same string,
+// written once. Under a cap that issue may be left out, so the walk records
+// the path only where it may withdraw a finding by it: a finding of an open
+// visit's rules, which the end of that visit may withdraw by its path
+// ([engine].pathReaders), lies at or below path. The rules of a node report
+// all their findings before the walk visits the node's attributes, so every
+// finding path can withdraw is known when the walk records it, and path,
+// which lies below each open visit's node, is never written to tell.
+func (e *engine) records(path issuePath) bool {
+	return e.found.cap == 0 || e.readsAtOrBelow(path)
+}
+
+// pathReader is the run of findings, at positions from up to to of the
+// issues, that the rules of the node at at reported, which the end of the
+// node's visit may withdraw by their path; size is the written length of at
+// once read ([issuePath.size]), -1 before.
+type pathReader struct {
+	at             issuePath
+	from, to, size int
+}
+
+// readsAtOrBelow reports whether a finding of an open visit's rules
+// ([engine].pathReaders) may lie at or below path, a path below the node of
+// each open visit, which it reads by its steps without writing it
+// ([tailAtOrBelow]). What a finding's path adds to its node's is a stub's own
+// path ([findings.omitsRule]), or what follows the node's written path in an
+// issue's: a rule's finding is at its node's path or below it by attributes.
+// Where an issue's path is shorter than its node's, it reports true.
+func (e *engine) readsAtOrBelow(path issuePath) bool {
+	for i := range e.pathReaders {
+		r := &e.pathReaders[i]
+		for _, iss := range e.found.issues[r.from:r.to] {
+			tail := iss.Path
+			switch {
+			case isStub(iss):
+				if r.at.n == 0 {
+					tail = cmp.Or(tail, "/") // at the root a sub-path stands alone
+				}
+			case r.at.n > 0:
+				if r.size < 0 {
+					r.size = r.at.size()
+				}
+				if len(tail) < r.size {
+					return true
+				}
+				tail = tail[r.size:]
+			}
+			if tailAtOrBelow(path, r.at.n, tail) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// tailAtOrBelow reports whether a path that runs along the first from steps
+// of p, written, and then reads tail can lie at or below p, reading p's
+// steps after from without writing them. An attribute's step must begin what
+// is left of tail as "/name". An item's predicate, which begins with "[",
+// is taken to match wherever what is left of tail begins with "[", and one
+// written as nothing matches nothing. So it reports true wherever
+// [isAtOrBelow] does on the written paths, and is exact where tail holds no
+// predicate past the steps it matched. Where p spans no step past from, any
+// path along p is at or below it.
+func tailAtOrBelow(p issuePath, from int, tail string) bool {
+	for i := from; i < p.n; i++ {
+		s := &p.stack.steps[i]
+		if s.isItem {
+			if s.item.kind == predicateNone {
+				continue
+			}
+			return tail != "" && tail[0] == '['
+		}
+		name, ok := strings.CutPrefix(tail, "/")
+		if !ok {
+			return false
+		}
+		if tail, ok = strings.CutPrefix(name, s.attr); !ok {
+			return false
+		}
+	}
+	return tail == "" || tail[0] == '/' || tail[0] == '['
+}
+
+// dropUnread drops, from records, refused or absent, the paths recorded
+// since position from that no finding of an open visit's rules lies at or
+// below any more, under a cap on the issues, once the visit whose findings
+// they were recorded for has ended ([engine.records]), and returns what is
+// left. Each path it reads was recorded inside the visit of the node of each
+// open visit, so it begins with that node's path ([stubAtOrBelow]).
+func (e *engine) dropUnread(records []string, from int) []string {
+	kept := records[:from]
+	for _, path := range records[from:] {
+		if e.readsString(path) {
+			kept = append(kept, path)
+		}
+	}
+	clear(records[len(kept):])
+	return kept
+}
+
+// readsString reports what [engine.readsAtOrBelow] reports, exactly, of a
+// path already written.
+func (e *engine) readsString(path string) bool {
+	for i := range e.pathReaders {
+		r := &e.pathReaders[i]
+		for _, iss := range e.found.issues[r.from:r.to] {
+			if !isStub(iss) {
+				if isAtOrBelow(iss.Path, path) {
+					return true
+				}
+				continue
+			}
+			if r.size < 0 {
+				r.size = r.at.size()
+			}
+			if stubAtOrBelow(r.at, r.size, iss.Path, path) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // checkAbsent reports the attribute a of node n, which the template declares
