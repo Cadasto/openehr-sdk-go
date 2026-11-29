@@ -284,6 +284,15 @@ func caseCapCalls(t *testing.T) []capCall {
 		Target:  rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}, CodeString: "1"},
 	}}
 	calls = append(calls, valueCall("ordinal outside its list with no symbol code string, a finding inside it withdrawn while the walk holds its judgement", valueElement(mapped), mustCompileInline(t, elementValueOPT(ordinalChild)), validation.WithMissing([]string{"/value/symbol/mappings/0/purpose/defining_code"})))
+	calls = append(calls, valueCall("ordinals, the first outside its list, the second with no symbol code string, which a depth limit leaves unreported past the cap", &rm.Cluster{
+		ArchetypeNodeID:  "openEHR-EHR-CLUSTER.items.v1",
+		Name:             rm.DVText{Value: "cluster"},
+		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.items.v1"),
+		Items: []rm.Item{
+			&rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "a"}, Value: &rm.DVOrdinal{Value: 3, Symbol: codedAs("local", "at0009")}},
+			&rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "b"}, Value: &rm.DVOrdinal{Value: 1, Symbol: codedAs("local", "")}},
+		},
+	}, mustCompileInline(t, clusterItemsOPT(ordinalChild))))
 	summary := `<attributes xsi:type="C_SINGLE_ATTRIBUTE"><rm_attribute_name>summary</rm_attribute_name>
 <existence>` + fiInterval("1", "1") + `</existence>
 <children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>ITEM_TREE</rm_type_name>
@@ -336,6 +345,7 @@ var capLimits = []struct {
 }{
 	{name: "default limits"},
 	{name: "depth 2", lim: validation.Limits{Depth: 2}},
+	{name: "depth 4", lim: validation.Limits{Depth: 4}},
 	{name: "depth 5", lim: validation.Limits{Depth: 5}},
 	{name: "nodes 7", lim: validation.Limits{Nodes: 7}},
 	{name: "nodes 30", lim: validation.Limits{Nodes: 30}},
