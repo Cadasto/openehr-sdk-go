@@ -390,9 +390,16 @@ func (s sampler) fallbackText(name string) string {
 }
 
 // identifier draws an identifier: "ID-" and six digits, from 000001 to
-// 999999.
+// 999999. Every DV_IDENTIFIER RandomFill builds draws one, so it is
+// written digit by digit, with one allocation.
 func (s sampler) identifier() string {
-	return fmt.Sprintf("ID-%06d", 1+s.intN(999999))
+	n := 1 + s.intN(999999)
+	b := [9]byte{'I', 'D', '-'}
+	for i := len(b) - 1; i >= 3; i-- {
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[:])
 }
 
 // semanticDate draws a date of kind k, in whole days from now: a birth
