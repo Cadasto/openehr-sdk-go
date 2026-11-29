@@ -208,10 +208,17 @@ type findings struct {
 	// readTemplate counts the open places where a later step reads the
 	// template's issues by their path: an attribute of a node whose rules
 	// found its list empty, inside which the template's report of the list
-	// withdraws that finding ([engine.withdrawGivenWay]). readHeld counts
-	// the judgements the walk holds, which read the issues reported below
-	// their node ([engine.settle]).
-	readTemplate, readHeld int
+	// withdraws that finding ([engine.withdrawGivenWay]).
+	readTemplate int
+	// held holds the judgements the walk holds, outermost first
+	// ([heldJudgement]), and hits, in walk order, each `required` reported
+	// below their nodes, or left out past the cap, at one of their absent
+	// parts ([findings.noteRequired]): what settling each reads of the
+	// issues reported below its node ([engine.settle]), so that the walk
+	// writes no issue there for it. A trial withdraws the hits it recorded
+	// as it withdraws the issues ([walkMark]).
+	held []heldJudgement
+	hits []heldHit
 }
 
 // stubDetail marks a stub ([findings.omitsRule]): an issue past the cap,
@@ -244,7 +251,7 @@ func (f *findings) omits(layer Layer) bool {
 // reads reports whether an open step reads the issues of layer reported
 // now by their path ([findings].readTemplate).
 func (f *findings) reads(layer Layer) bool {
-	return f.readHeld > 0 || layer == LayerTemplate && f.readTemplate > 0
+	return layer == LayerTemplate && f.readTemplate > 0
 }
 
 // omitsRule reports, as [findings.omits] does for an issue of the RM layer,
@@ -328,8 +335,13 @@ func isStub(iss Issue) bool {
 // value the node's role lets be blank ([mayBeBlank]). No invariant the
 // inventory says this rule decides, such as LOCATABLE.Archetype_node_id_valid,
 // is about one of those, so each is decided on every class subject to it
-// ([invariantChecks]).
+// ([invariantChecks]). A `required` it reports, or leaves out past the cap,
+// is noted for each judgement the walk holds at whose absent part it lies
+// ([findings.noteRequired]), as checkNilItem's is.
 func (f *findings) checkMandatory(rmType, attr string, attrPath issuePath, multiValued, present bool, items int) {
+	if !present && len(f.held) > 0 {
+		f.noteRequired(attrPath)
+	}
 	switch {
 	case !present && multiValued:
 		if !f.omits(LayerRM) {
@@ -374,6 +386,9 @@ func (f *findings) checkMandatory(rmType, attr string, attrPath issuePath, multi
 // empty, and toward the visit limit as one visit. A nil item the template
 // refuses is reported by the template's rule alone.
 func (f *findings) checkNilItem(rmType, attr string, itemPath issuePath) {
+	if len(f.held) > 0 {
+		f.noteRequired(itemPath)
+	}
 	if !f.omits(LayerRM) {
 		f.emit(Issue{
 			Path:   itemPath.String(),

@@ -159,7 +159,12 @@ func corpusCapCalls(t *testing.T) []capCall {
 // decided binds it the second time. Two more open with an issue at their
 // root, so that a small cap leaves out what a trial finds: a quantity that
 // fails the first alternative and validates under the second, and a CLUSTER
-// of blank names whose ELEMENTs a visit limit stops inside a trial.
+// of blank names whose ELEMENTs a visit limit stops inside a trial. Two more
+// hold, inside each trial, the judgement of a quantity a part of which is
+// absent: a quantity with no units under two alternatives, and a CLUSTER of
+// blank names whose ELEMENTs, ranked under two children with two
+// alternatives each, hold quantities in other units with no magnitude and
+// one with no units.
 func trialCapCalls(t *testing.T) []capCall {
 	t.Helper()
 	items := func(n int) *rm.Composition {
@@ -196,7 +201,22 @@ func trialCapCalls(t *testing.T) []capCall {
 		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.other.v1"),
 		Items:            blank,
 	}
+	noUnits := quantityElement(80, "")
+	noUnits.ArchetypeNodeID = "openEHR-EHR-ELEMENT.other.v1"
+	noUnits.ArchetypeDetails = archetypeDetails("openEHR-EHR-ELEMENT.other.v1")
+	var held []rm.Item
+	for _, q := range []*rm.DVQuantity{{Magnitude: 80, Units: "g"}, {Magnitude: 5}, {Magnitude: 2000, Units: "g"}} {
+		held = append(held, &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: ""}, Value: q})
+	}
+	heldCluster := &rm.Cluster{
+		ArchetypeNodeID:  "openEHR-EHR-CLUSTER.other.v1",
+		Name:             rm.DVText{Value: ""},
+		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.other.v1"),
+		Items:            held,
+	}
 	return []capCall{
+		valueCall("quantity with no units under two alternatives, in an element of another archetype", noUnits, mustCompileInline(t, elementValueOPT(quantityIn("kg"), quantityIn("[lb_av]")))),
+		valueCall("quantities with no magnitude or no units in a cluster of another archetype, elements ranked under two children with two alternatives each", heldCluster, mustCompileInline(t, clusterItemsOPT(alternatives, alternatives)), validation.WithMissing([]string{"/items/0/value/magnitude", "/items/2/value/magnitude"})),
 		valueCall("elements ranked under two children, each with two alternatives, one value shared", quantities, mustCompileInline(t, clusterItemsOPT(alternatives, alternatives))),
 		valueCall("transition under two alternatives", transitionAction("530", "at0006"), mustCompileInline(t, actionTransitionsOPT(initialTransition, completedTransition))),
 		valueCall("quantity under two alternatives", quantityElement(2000, "g"), mustCompileInline(t, elementValueOPT(quantityIn("kg"), quantityIn("[lb_av]")))),
@@ -216,7 +236,10 @@ func trialCapCalls(t *testing.T) []capCall {
 // its judgement of until it has visited them, a CLUSTER of quantities in
 // units the template does not admit whose first magnitude is absent, so the
 // judgement it holds there counts among the issues the cap reads before the
-// issues reported after it, and a HISTORY of another
+// issues reported after it, an ordinal outside its list whose symbol has no
+// code string and whose symbol's term mapping has a purpose outside its
+// group and no defining code, so that the walk withdraws that finding while
+// it holds its judgement of the ordinal, and a HISTORY of another
 // archetype with no events and no summary, where the template requires the
 // summary, so the walk withdraws the Events_valid the RM rules report.
 func caseCapCalls(t *testing.T) []capCall {
@@ -254,6 +277,13 @@ func caseCapCalls(t *testing.T) []capCall {
 		Items:            grams,
 	}
 	calls = append(calls, valueCall("quantities in other units, the first one's magnitude absent, so the walk holds its judgement before the issues after it", gramsCluster, mustCompileInline(t, clusterItemsOPT(quantityIn("kg"))), validation.WithMissing([]string{"/items/0/value/magnitude"})))
+	mapped := &rm.DVOrdinal{Value: 7, Symbol: codedAs("local", "")}
+	mapped.Symbol.Mappings = []rm.TermMapping{{
+		Match:   "=",
+		Purpose: &rm.DVCodedText{Value: "purpose", DefiningCode: rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "openehr"}, CodeString: "999"}},
+		Target:  rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}, CodeString: "1"},
+	}}
+	calls = append(calls, valueCall("ordinal outside its list with no symbol code string, a finding inside it withdrawn while the walk holds its judgement", valueElement(mapped), mustCompileInline(t, elementValueOPT(ordinalChild)), validation.WithMissing([]string{"/value/symbol/mappings/0/purpose/defining_code"})))
 	summary := `<attributes xsi:type="C_SINGLE_ATTRIBUTE"><rm_attribute_name>summary</rm_attribute_name>
 <existence>` + fiInterval("1", "1") + `</existence>
 <children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>ITEM_TREE</rm_type_name>
@@ -534,5 +564,82 @@ func TestValidator_REQ171_IssueCapBoundsWhatTemplatedIssuesCost(t *testing.T) {
 	t.Logf("a cluster %d deep holding %d refused and %d coded items: %d bytes with no cap, %d capped at %d (%.1f%%)", depth, pairs, pairs, allBytes, cappedBytes, kept, 100*float64(cappedBytes)/float64(allBytes))
 	if cappedBytes*5 > allBytes {
 		t.Errorf("the call capped at %d issues allocates %d bytes, more than a fifth of the %d the call with no cap allocates", kept, cappedBytes, allBytes)
+	}
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Cycles and limits — past the cap the walk writes no path for
+// the issues of a primitive constraint whose judgement it holds until the RM
+// rules have reported the parts of the value it reads as absent: on a spine
+// of CLUSTERs ending, deep down, in thousands of ELEMENTs whose values leave
+// a part the constraint reads blank, a call that keeps 10 issues allocates a
+// small fraction of what a call that keeps them all allocates. A coded value
+// with no code string, in a terminology the C_CODE_PHRASE does not name,
+// draws the RM's `required` at its code string and the constraint's finding
+// of its terminology; a quantity with no units draws the RM's `required` at
+// its units, and the constraint draws on the whole value only if that were
+// not reported. Not parallel: the allocation is counted for the whole
+// process.
+func TestValidator_REQ171_IssueCapBoundsWhatHeldJudgementsCost(t *testing.T) {
+	const depth, leaves, kept = 80, 3000, 10
+	for _, tc := range []struct {
+		name  string
+		leaf  string
+		value func() rm.DataValue
+		// perLeaf is the issues the call with no cap reports for each leaf.
+		perLeaf int
+	}{
+		{
+			name: "coded values with no code string, in another terminology",
+			leaf: dvCodedTextChild,
+			value: func() rm.DataValue {
+				return &rm.DVCodedText{Value: "x", DefiningCode: rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}}}
+			},
+			perLeaf: 2,
+		},
+		{
+			name:    "quantities with no units",
+			leaf:    quantityIn("kg"),
+			value:   func() rm.DataValue { return &rm.DVQuantity{Magnitude: 80} },
+			perLeaf: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			spine := func(items []rm.Item) rm.Item {
+				return &rm.Cluster{ArchetypeNodeID: "at0002", Name: rm.DVText{Value: "spine"}, Items: items}
+			}
+			elements := make([]rm.Item, leaves)
+			for i := range elements {
+				elements[i] = &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "leaf"}, Value: tc.value()}
+			}
+			items := []rm.Item{spine(elements)}
+			for range depth - 1 {
+				items = []rm.Item{spine(items)}
+			}
+			root := &rm.Cluster{
+				ArchetypeNodeID:  "openEHR-EHR-CLUSTER.spine.v1",
+				Name:             rm.DVText{Value: "cluster"},
+				ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.spine.v1"),
+				Items:            items,
+			}
+			c := mustCompileInline(t, spineOPT(depth, tc.leaf))
+			all := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000}))
+			capped := validation.New(validation.WithLimits(validation.Limits{Nodes: 1_000_000, Issues: kept}))
+			var whole, first validation.Result
+			whole = all.Validate(root, c) // warm the package's lazily built tables
+			allBytes := allocated(func() { whole = all.Validate(root, c) })
+			cappedBytes := allocated(func() { first = capped.Validate(root, c) })
+			if len(whole.Issues) != tc.perLeaf*leaves || whole.Omitted != 0 {
+				t.Fatalf("the call with no cap reports %d issues and omits %d, want %d and 0", len(whole.Issues), whole.Omitted, tc.perLeaf*leaves)
+			}
+			if !slices.Equal(keysOf(first.Issues), keysOf(whole.Issues[:kept])) || first.Omitted != len(whole.Issues)-kept {
+				t.Fatalf("the call capped at %d keeps %d issues and omits %d, want the first %d of the call with no cap and %d", kept, len(first.Issues), first.Omitted, kept, len(whole.Issues)-kept)
+			}
+			t.Logf("a cluster %d deep holding %d leaves: %d bytes with no cap, %d capped at %d (%.1f%%)", depth, leaves, allBytes, cappedBytes, kept, 100*float64(cappedBytes)/float64(allBytes))
+			if cappedBytes*5 > allBytes {
+				t.Errorf("the call capped at %d issues allocates %d bytes, more than a fifth of the %d the call with no cap allocates", kept, cappedBytes, allBytes)
+			}
+		})
 	}
 }

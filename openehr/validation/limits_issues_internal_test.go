@@ -15,6 +15,7 @@ import (
 
 	"github.com/cadasto/openehr-sdk-go/openehr/aom/aom14"
 	"github.com/cadasto/openehr-sdk-go/openehr/rm"
+	"github.com/cadasto/openehr-sdk-go/openehr/template/constraints"
 	"github.com/cadasto/openehr-sdk-go/openehr/templatecompile"
 )
 
@@ -137,6 +138,79 @@ func TestEngine_REQ171_IssueCapLeavesNothingPending(t *testing.T) {
 		if e.found.pending != 0 {
 			t.Errorf("engineWalk(CLUSTER of quantities, Issues %d) ends with %d issues pending, want 0", n, e.found.pending)
 		}
+		if len(e.found.held) != 0 || len(e.found.hits) != 0 {
+			t.Errorf("engineWalk(CLUSTER of quantities, Issues %d) ends holding %d judgements and %d reports at their parts, want none", n, len(e.found.held), len(e.found.hits))
+		}
+	}
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Trials, § Cycles and limits — the `required` the walk reports at
+// an absent part of a judgement it holds is withdrawn with what a trial
+// withdraws, and recorded again with what the trial set aside, so that the
+// judgement is settled on the reports that stand. A code phrase in another
+// terminology with no code string draws, while held, the constraint's
+// finding of its terminology; settled with its code string reported, that
+// finding stays, and with the report withdrawn, the constraint's findings of
+// the whole value take its place.
+func TestEngine_REQ171_IssueCapTrialWithdrawsWhatAHeldJudgementReads(t *testing.T) {
+	t.Parallel()
+	value := &rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}}
+	pc := constraints.CodePhrase{Terminology: "local", CodeList: []string{"at0001"}}
+	codes := func(issues []Issue) []string {
+		var out []string
+		for _, iss := range issues {
+			out = append(out, iss.Path+" "+iss.Code)
+		}
+		return out
+	}
+	left := codes(appendPrimitiveIssues(nil, value, issuePath{}, constraints.CodePhrase{Terminology: "local"}))
+	whole := codes(appendPrimitiveIssues(nil, value, issuePath{}, pc))
+	if slices.Equal(left, whole) {
+		t.Fatalf("the code phrase draws %q of what its code string leaves and of the whole value alike: nothing tells them apart", left)
+	}
+	for _, tc := range []struct {
+		name string
+		// trial reports the code string at part, inside a trial it opens
+		// and ends, or with no trial.
+		trial func(e *engine, part issuePath)
+		want  []string
+	}{
+		{name: "reported, the trial kept", trial: func(e *engine, part issuePath) {
+			e.found.noteRequired(part)
+		}, want: left},
+		{name: "reported inside a trial rolled back", trial: func(e *engine, part issuePath) {
+			m := e.mark()
+			e.found.noteRequired(part)
+			e.rollback(m)
+		}, want: whole},
+		{name: "reported inside a trial set aside and recorded again", trial: func(e *engine, part issuePath) {
+			m := e.mark()
+			e.found.noteRequired(part)
+			e.restore(e.setAside(m))
+		}, want: left},
+		{name: "reported inside a trial the visit limit stopped", trial: func(e *engine, part issuePath) {
+			m := e.mark()
+			e.found.noteRequired(part)
+			e.keepStops(m)
+		}, want: whole},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEngine(Limits{})
+			n := engineNode{value: value, rmType: "CODE_PHRASE"}
+			if !e.judgeLeaf(n, "CODE_PHRASE", pc) {
+				t.Fatal("judgeLeaf(code phrase with no code string) holds no judgement")
+			}
+			tc.trial(e, e.path.attribute(n.path, "code_string"))
+			e.settle()
+			if got := codes(e.found.issues); !slices.Equal(got, tc.want) {
+				t.Errorf("settled issues %q, want %q", got, tc.want)
+			}
+			if len(e.found.held) != 0 || len(e.found.hits) != 0 {
+				t.Errorf("settle leaves %d judgements held and %d reports at their parts, want none", len(e.found.held), len(e.found.hits))
+			}
+		})
 	}
 }
 
@@ -240,5 +314,100 @@ func TestTailAtOrBelow_REQ171_IssueCapReadsWhatTheWrittenPathReads(t *testing.T)
 	}
 	if compared == 0 {
 		t.Fatal("compared no path")
+	}
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Cycles and limits — settling a judgement it held, the walk keeps
+// of the judgement's issues only those that may be among the first cap
+// issues the call keeps, counts the others as omitted, and writes no path for
+// them. A code phrase in another terminology with no code string draws two
+// findings of the whole value, which take the place of the one of its
+// terminology where its code string went unreported; under a cap of 1 the
+// walk writes the first alone. Where the code string was reported, a
+// judgement that drew two issues of what the part leaves keeps the first
+// alone under a cap of 1. With no cap it keeps them all.
+func TestEngine_REQ171_IssueCapSettlesNoHeldIssuePastTheCap(t *testing.T) {
+	t.Parallel()
+	value := &rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}}
+	pc := constraints.CodePhrase{Terminology: "local", CodeList: []string{"at0001"}}
+	whole := appendPrimitiveIssues(nil, value, issuePath{}, pc)
+	if len(whole) != 2 {
+		t.Fatalf("the code phrase draws %d findings of the whole value, want 2 to cap", len(whole))
+	}
+	for _, tc := range []struct {
+		name string
+		cap  int
+		// reported reports the code string; second adds an issue to those
+		// the judgement drew of what the part leaves.
+		reported, second bool
+		kept, omitted    int
+	}{
+		{name: "unreported, capped at 1", cap: 1, kept: 1, omitted: 1},
+		{name: "unreported, no cap", kept: 2},
+		{name: "reported, two issues drawn, capped at 1", cap: 1, reported: true, second: true, kept: 1, omitted: 1},
+		{name: "reported, two issues drawn, no cap", reported: true, second: true, kept: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEngine(Limits{Issues: tc.cap})
+			n := engineNode{value: value, rmType: "CODE_PHRASE"}
+			if !e.judgeLeaf(n, "CODE_PHRASE", pc) {
+				t.Fatal("judgeLeaf(code phrase with no code string) holds no judgement")
+			}
+			if tc.second {
+				e.found.issues = append(e.found.issues, Issue{Path: "/", Code: "primitive_second"})
+				e.found.held[0].to++
+				e.found.pending++
+			}
+			if tc.reported {
+				e.found.noteRequired(e.path.attribute(n.path, "code_string"))
+			}
+			e.settle()
+			if len(e.found.issues) != tc.kept || e.found.omitted != tc.omitted {
+				t.Errorf("settle keeps %d issues and omits %d, want %d and %d", len(e.found.issues), e.found.omitted, tc.kept, tc.omitted)
+			}
+			if !tc.reported && !slices.Equal(e.found.issues, whole[:tc.kept]) {
+				t.Errorf("settle keeps %v, want the first %d of the findings of the whole value %v", e.found.issues, tc.kept, whole)
+			}
+			if e.found.pending != 0 {
+				t.Errorf("settle leaves %d issues pending, want 0", e.found.pending)
+			}
+		})
+	}
+}
+
+// Covers REQ-171
+//
+// REQ-171 § Cycles and limits — settling a judgement drops the reports at
+// its own parts and keeps those at the parts of a judgement held around it,
+// which that judgement is settled on. A code phrase in another terminology
+// with no code string, held at the root while another is held below it, has
+// its code string reported before the other is held and while both are:
+// settled, it keeps the finding of its terminology alone.
+func TestEngine_REQ171_IssueCapKeepsTheReportsOfAnOuterJudgement(t *testing.T) {
+	t.Parallel()
+	value := &rm.CodePhrase{TerminologyID: rm.TerminologyID{Value: "SNOMED-CT"}}
+	pc := constraints.CodePhrase{Terminology: "local", CodeList: []string{"at0001"}}
+	e := newEngine(Limits{})
+	outer := engineNode{value: value, rmType: "CODE_PHRASE"}
+	if !e.judgeLeaf(outer, "CODE_PHRASE", pc) {
+		t.Fatal("judgeLeaf(code phrase with no code string) holds no judgement")
+	}
+	left := len(e.found.issues)
+	e.found.noteRequired(e.path.attribute(outer.path, "code_string"))
+	inner := engineNode{value: value, rmType: "CODE_PHRASE", path: e.path.attribute(outer.path, "inner"), depth: 1}
+	if !e.judgeLeaf(inner, "CODE_PHRASE", pc) {
+		t.Fatal("judgeLeaf(inner code phrase with no code string) holds no judgement")
+	}
+	e.found.noteRequired(e.path.attribute(outer.path, "code_string"))
+	e.settle()
+	if want := []heldHit{{judgement: 0}, {judgement: 0}}; !slices.Equal(e.found.hits, want) {
+		t.Fatalf("settling the inner judgement leaves the reports %v, want the outer judgement's %v", e.found.hits, want)
+	}
+	e.found.issues = e.found.issues[:left] // what the inner judgement drew
+	e.settle()
+	if len(e.found.issues) != left || len(e.found.hits) != 0 {
+		t.Errorf("the outer judgement settles to %d issues, %d reports left, want its %d of what the code string leaves and none", len(e.found.issues), len(e.found.hits), left)
 	}
 }

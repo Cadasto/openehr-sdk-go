@@ -16,13 +16,14 @@ import (
 // walkMark is how far the walk's records reach at one point: the issues, the
 // issues the cap left out ([findings].omitted), the refusals, the members a
 // decode's report named that the walk read as absent, the coverage entries,
-// the stops, reported or not, the values refuted by a decided verdict and
-// the classes visited. A trial returns the records to its mark when what it
-// found is withdrawn.
+// the stops, reported or not, the values refuted by a decided verdict, the
+// classes visited and the `required` reported at an absent part of a
+// judgement the walk holds ([findings].hits). A trial returns the records to
+// its mark when what it found is withdrawn.
 type walkMark struct {
-	issues, omitted, refused, absent, external, notInRM, stoppedAt, depthCuts, refuted int
-	depthStopped                                                                       bool
-	visited                                                                            indexSet
+	issues, omitted, refused, absent, external, notInRM, stoppedAt, depthCuts, refuted, hits int
+	depthStopped                                                                             bool
+	visited                                                                                  indexSet
 }
 
 // mark returns how far the walk's records reach now.
@@ -39,6 +40,7 @@ func (e *engine) mark() walkMark {
 		refuted:      e.refuted,
 		depthStopped: e.depthStopped,
 		visited:      slices.Clone(e.found.visited),
+		hits:         len(e.found.hits),
 	}
 }
 
@@ -53,8 +55,9 @@ func (e *engine) rollback(m walkMark) {
 }
 
 // truncate withdraws the issues, those the cap left out included, the
-// refusals, the members read as absent, the coverage entries and the classes
-// visited the walk recorded since m, its stops apart.
+// refusals, the members read as absent, the coverage entries, the classes
+// visited and the `required` noted at the parts of a held judgement the walk
+// recorded since m, its stops apart.
 func (e *engine) truncate(m walkMark) {
 	clear(e.found.issues[m.issues:])
 	e.found.issues = e.found.issues[:m.issues]
@@ -64,6 +67,7 @@ func (e *engine) truncate(m walkMark) {
 	e.external = e.external[:m.external]
 	e.notInRM = e.notInRM[:m.notInRM]
 	e.found.visited = append(e.found.visited[:0], m.visited...)
+	e.found.hits = e.found.hits[:m.hits]
 }
 
 // walkSegment is what the walk recorded during one trial, set aside while
@@ -71,6 +75,7 @@ func (e *engine) truncate(m walkMark) {
 type walkSegment struct {
 	issues                                      []Issue
 	refused, absent, external, notInRM, stopped []string
+	hits                                        []heldHit
 	omitted, depthCuts, refuted                 int
 	depthStopped                                bool
 	visited                                     indexSet
@@ -86,6 +91,7 @@ func (e *engine) setAside(m walkMark) walkSegment {
 		external:     slices.Clone(e.external[m.external:]),
 		notInRM:      slices.Clone(e.notInRM[m.notInRM:]),
 		stopped:      slices.Clone(e.stoppedAt[m.stoppedAt:]),
+		hits:         slices.Clone(e.found.hits[m.hits:]),
 		omitted:      e.found.omitted - m.omitted,
 		depthCuts:    e.depthCuts - m.depthCuts,
 		refuted:      e.refuted - m.refuted,
@@ -105,6 +111,7 @@ func (e *engine) restore(s walkSegment) {
 	e.external = append(e.external, s.external...)
 	e.notInRM = append(e.notInRM, s.notInRM...)
 	e.stoppedAt = append(e.stoppedAt, s.stopped...)
+	e.found.hits = append(e.found.hits, s.hits...)
 	e.found.omitted += s.omitted
 	e.depthCuts += s.depthCuts
 	e.refuted += s.refuted
@@ -133,6 +140,7 @@ func (e *engine) keepStops(m walkMark) {
 		external: m.external,
 		notInRM:  m.notInRM,
 		visited:  m.visited,
+		hits:     m.hits,
 	})
 }
 

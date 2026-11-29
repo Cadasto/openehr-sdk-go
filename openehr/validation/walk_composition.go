@@ -340,7 +340,13 @@ func (f *findings) reportPrimitive(rmValue any, path issuePath, pc constraints.P
 // The violation's Detail is value-free, and the value it read moves
 // over to Issue.Value unchanged, still redacted (REQ-168).
 func appendPrimitiveIssues(issues []Issue, rmValue any, path issuePath, pc constraints.PrimitiveConstraint) []Issue {
-	violations := primitiveViolations(pc, rmValue)
+	return appendViolationIssues(issues, primitiveViolations(pc, rmValue), path)
+}
+
+// appendViolationIssues appends to issues one Issue per violation of a
+// primitive constraint, at path, as [appendPrimitiveIssues] does; the path
+// is written only when there is one.
+func appendViolationIssues(issues []Issue, violations []constraints.Violation, path issuePath) []Issue {
 	if len(violations) == 0 {
 		return issues
 	}
