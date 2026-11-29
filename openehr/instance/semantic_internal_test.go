@@ -152,26 +152,54 @@ func TestClassifyName_corpusNames(t *testing.T) {
 }
 
 // TestEnterRoot_partyKeepsItsContext: an archetype root of a party type
-// sets the context an ELEMENT's name is read in, and so does any other root
-// outside a party, but a root of another type inside a party keeps the
-// party's.
+// sets the context an ELEMENT's name is read in, and so does a root whose
+// archetype id's concept names a party class, in any case: person or
+// person_…, organisation, organization or either with _…, group or group_…,
+// role or role_…. Any other root inside a party keeps the party's context,
+// and outside one sets its own RM type.
 //
 // Covers REQ-107
 func TestEnterRoot_partyKeepsItsContext(t *testing.T) {
 	t.Parallel()
-	tests := []struct{ outer, root, want string }{
-		{outer: "", root: "PERSON", want: "PERSON"},
-		{outer: "PERSON", root: "CLUSTER", want: "PERSON"},
-		{outer: "ORGANISATION", root: "CLUSTER", want: "ORGANISATION"},
-		{outer: "PERSON", root: "ROLE", want: "ROLE"},
-		{outer: "GROUP", root: "PARTY_RELATIONSHIP", want: "GROUP"},
-		{outer: "", root: "COMPOSITION", want: "COMPOSITION"},
-		{outer: "COMPOSITION", root: "OBSERVATION", want: "OBSERVATION"},
-		{outer: "OBSERVATION", root: "CLUSTER", want: "CLUSTER"},
+	tests := []struct{ outer, root, archetype, want string }{
+		{outer: "", root: "PERSON", archetype: "openEHR-DEMOGRAPHIC-PERSON.person.v0", want: "PERSON"},
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.address.v1", want: "PERSON"},
+		{outer: "ORGANISATION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.address.v1", want: "ORGANISATION"},
+		{outer: "PERSON", root: "ROLE", archetype: "openEHR-DEMOGRAPHIC-ROLE.generic_role.v1", want: "ROLE"},
+		{outer: "GROUP", root: "PARTY_RELATIONSHIP", archetype: "openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1", want: "GROUP"},
+		{outer: "", root: "COMPOSITION", archetype: "openEHR-EHR-COMPOSITION.encounter.v1", want: "COMPOSITION"},
+		{outer: "COMPOSITION", root: "OBSERVATION", archetype: "openEHR-EHR-OBSERVATION.blood_pressure.v2", want: "OBSERVATION"},
+		{outer: "OBSERVATION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.anatomical_location.v1", want: "CLUSTER"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "", want: "CLUSTER"},
+		// A concept that names a party class sets the context wherever
+		// the root is.
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person.v1", want: "PERSON"},
+		{outer: "ORGANISATION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person.v1", want: "PERSON"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person.v1", want: "PERSON"},
+		{outer: "", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.Person_Name.v1", want: "PERSON"},
+		{outer: "OBSERVATION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.person_details.v1.0.0", want: "PERSON"},
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.organisation.v1", want: "ORGANISATION"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.organization.v1", want: "ORGANISATION"},
+		{outer: "", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.ORGANIZATION_details.v1", want: "ORGANISATION"},
+		{outer: "PERSON", root: "PARTY_IDENTITY", archetype: "openEHR-DEMOGRAPHIC-PARTY_IDENTITY.organisation_name.v0", want: "ORGANISATION"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.group.v1", want: "GROUP"},
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.group_details.v1", want: "GROUP"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.role.v1", want: "ROLE"},
+		{outer: "PERSON", root: "PARTY_RELATIONSHIP", archetype: "openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1", want: "ROLE"},
+		// A party root keeps its own type whatever its concept says.
+		{outer: "", root: "ROLE", archetype: "openEHR-DEMOGRAPHIC-ROLE.person_role.v1", want: "ROLE"},
+		{outer: "", root: "AGENT", archetype: "openEHR-DEMOGRAPHIC-AGENT.organisation_agent.v1", want: "AGENT"},
+		// A concept that only starts with a party's word, or names
+		// something else, does not.
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.personal_history.v1", want: "CLUSTER"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.grouping.v1", want: "CLUSTER"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.device.v1", want: "CLUSTER"},
+		{outer: "PERSON", root: "CLUSTER", archetype: "openEHR-EHR-CLUSTER.personal_history.v1", want: "PERSON"},
+		{outer: "COMPOSITION", root: "CLUSTER", archetype: "person", want: "CLUSTER"},
 	}
 	for _, tc := range tests {
-		if got := enterRoot(tc.outer, tc.root); got != tc.want {
-			t.Errorf("enterRoot(%q, %q) = %q, want %q", tc.outer, tc.root, got, tc.want)
+		if got := enterRoot(tc.outer, tc.root, tc.archetype); got != tc.want {
+			t.Errorf("enterRoot(%q, %q, %q) = %q, want %q", tc.outer, tc.root, tc.archetype, got, tc.want)
 		}
 	}
 }

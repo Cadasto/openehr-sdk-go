@@ -196,11 +196,13 @@ type generator struct {
 // walk builds now, or nil outside any. enclosingType is the RM type its OPT
 // node names, the name setLocatableIdentity falls back to where the OPT
 // gives the node no term. rootType is the context RandomFill reads an
-// ELEMENT's name in (classifyName): the RM type of the nearest enclosing
-// party, a PERSON, ORGANISATION, GROUP, ROLE or AGENT archetype root, where
-// one encloses the walk, so the bare Name of a CLUSTER.person in a PERSON
-// is a person's name, and otherwise the RM type the OPT node of the nearest
-// enclosing archetype root names (enterRoot). elementValue is the value the walk
+// ELEMENT's name in (classifyName), set by the nearest enclosing archetype
+// root that is a party, a PERSON, ORGANISATION, GROUP, ROLE or AGENT, or
+// whose archetype's concept names a party class, such as a CLUSTER.person,
+// whose bare Name is then a person's name in a PERSON, an ORGANISATION or
+// a COMPOSITION alike; where no such root encloses the walk, it is the RM
+// type the OPT node of the nearest enclosing archetype root names
+// (enterRoot). elementValue is the value the walk
 // built as the value of enclosing, where that is an ELEMENT, or nil before
 // it builds one: a plain DV_TEXT that is this value takes the ELEMENT's
 // name (textDefault). openText is that value where its text is the open
@@ -221,12 +223,20 @@ type walkScope struct {
 }
 
 // enterRoot returns the context an ELEMENT's name is read in under an
-// archetype root of the RM type rootType, entered where the context was
-// outer: rootType where it is a party's or outer is no party's, and outer
-// otherwise, so a party root keeps its context through the archetype roots
-// of other types it holds.
-func enterRoot(outer, rootType string) string {
-	if isPartyType(outer) && !isPartyType(rootType) {
+// archetype root of the RM type rootType and the archetype id archetypeID,
+// entered where the context was outer: rootType where it is a party's;
+// else the party class the archetype's concept names (conceptParty), so a
+// CLUSTER.person is a person's wherever it is; else outer where it is a
+// party's, so a party keeps its context through the other archetype roots
+// it holds; and else rootType.
+func enterRoot(outer, rootType, archetypeID string) string {
+	if isPartyType(rootType) {
+		return rootType
+	}
+	if party := conceptParty(archetypeID); party != "" {
+		return party
+	}
+	if isPartyType(outer) {
 		return outer
 	}
 	return rootType
@@ -240,6 +250,40 @@ func isPartyType(rmType string) bool {
 		return true
 	}
 	return false
+}
+
+// conceptParty returns the party class the concept of archetypeID names,
+// the part after the RM type and before the version, in any case: PERSON
+// for person or person_…, ORGANISATION for organisation or organization or
+// either with _…, GROUP for group or group_…, ROLE for role or role_…, and
+// "" for any other concept or an id with none.
+func conceptParty(archetypeID string) string {
+	_, rest, ok := strings.Cut(archetypeID, ".")
+	if !ok {
+		return ""
+	}
+	concept, _, _ := strings.Cut(rest, ".")
+	switch {
+	case conceptIs(concept, "person"):
+		return "PERSON"
+	case conceptIs(concept, "organisation"), conceptIs(concept, "organization"):
+		return "ORGANISATION"
+	case conceptIs(concept, "group"):
+		return "GROUP"
+	case conceptIs(concept, "role"):
+		return "ROLE"
+	}
+	return ""
+}
+
+// conceptIs reports whether concept is word, or word followed by _ and
+// more, in any case.
+func conceptIs(concept, word string) bool {
+	n := len(word)
+	if len(concept) < n || !strings.EqualFold(concept[:n], word) {
+		return false
+	}
+	return len(concept) == n || concept[n] == '_'
 }
 
 // nextUID returns the next LOCATABLE.uid pointer. Honours
@@ -264,7 +308,7 @@ func (g *generator) walkNode(optNode *tcimpl.CompiledNode, rmValue any) error {
 		saved := g.walkScope
 		g.walkScope = walkScope{enclosing: l, enclosingType: strings.TrimSpace(optNode.RMTypeName()), rootType: saved.rootType}
 		if optNode.ArchetypeID() != "" {
-			g.rootType = enterRoot(saved.rootType, g.enclosingType)
+			g.rootType = enterRoot(saved.rootType, g.enclosingType, optNode.ArchetypeID())
 		}
 		defer func() { g.walkScope = saved }()
 	}

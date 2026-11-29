@@ -2,7 +2,7 @@ package instance_test
 
 // semantic_fill_test.go: under RandomFill, the open values of an ELEMENT
 // that its name gives a meaning to are plausible values of that meaning,
-// read in the context of the archetype root that holds the ELEMENT, and
+// read in the context of the party or archetype root around the ELEMENT, and
 // under ExampleFill they stay as they were (REQ-107 Leaf values, Clock).
 
 import (
@@ -182,23 +182,27 @@ func elementTexts(t *testing.T, out any, archetype, name string) []string {
 // TestREQ107_DemographicNamesTakePlausibleValues: under RandomFill the
 // Full name of a PERSON is a person's name, neither the ELEMENT's name nor
 // the fallback, the bare Name of a GROUP is a group's name, read in the
-// context of the GROUP root, and the bare Name of the CLUSTER.person a
-// PERSON holds is a person's name, read in the context of the PERSON that
-// encloses the CLUSTER, each differing across seeds. Under ExampleFill each
-// keeps its ELEMENT's name. The output validates.
+// context of the GROUP root, as the ORGANISATION's own is an organisation's
+// name, and the bare Name of the CLUSTER.person a PERSON or an ORGANISATION
+// holds is a person's name, read in the context the CLUSTER's concept,
+// person, names, and not an organisation's name, each differing across
+// seeds. Under ExampleFill each keeps its ELEMENT's name. The output
+// validates.
 //
 // Covers REQ-107
 func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		// archetype is the archetype root that holds the ELEMENT, or ""
-		// for the template's root; root is the party whose context the
-		// ELEMENT's name is read in.
+		// for the template's root; root is the party class whose context
+		// the ELEMENT's name is read in.
 		template, archetype, root, element string
 	}{
 		{template: "PERSON-Patient.v1", root: "PERSON", element: "Full name"},
 		{template: "GROUP-generic.v1", root: "GROUP", element: "Name"},
 		{template: "PERSON-Patient.v1", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
+		{template: "ORGANISATION-generic.v1", root: "ORGANISATION", element: "Name"},
+		{template: "ORGANISATION-generic.v1", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.template+"/"+tc.archetype+"/"+tc.element, func(t *testing.T) {

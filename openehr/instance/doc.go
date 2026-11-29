@@ -194,8 +194,10 @@
 // name of that ELEMENT, and a DV_IDENTIFIER takes the id ID-0001 and, where
 // the template allows an issuer, the issuer Example issuer. Under
 // [RandomFill] that DV_TEXT takes a plausible English value the ELEMENT's
-// name gives, read in the context of the archetype root that holds it,
-// such as a person's name for Full name in a PERSON, or the name, a space
+// name gives, read in the context of the nearest archetype root around it
+// that is a party or whose archetype's concept names a party class, else
+// of the nearest archetype root around it, such as a person's name for
+// Full name in a PERSON or for Name in a CLUSTER.person, or the name, a space
 // and a number from 1 to 9999 where the name gives no kind of value it
 // knows; the DV_IDENTIFIER takes ID- and six drawn digits, and a drawn
 // organisation name as its issuer; and a DV_DATE or DV_DATE_TIME that is an

@@ -6,8 +6,9 @@ import (
 )
 
 // PlausibleText reports whether s is a value RandomFill draws for the open
-// plain DV_TEXT value of an ELEMENT named name under an archetype root of
-// the RM type context, for the kinds the black-box tests read: a note, a
+// plain DV_TEXT value of an ELEMENT named name read in context, the party
+// class or RM type the generator reads the name in (enterRoot), for the
+// kinds the black-box tests read: a note, a
 // group name, an organisation name and a person's full name. It is false
 // for any other kind.
 func PlausibleText(name, context, s string) bool {

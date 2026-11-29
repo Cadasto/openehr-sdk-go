@@ -149,11 +149,12 @@ func (k valueKind) isDate() bool {
 }
 
 // classifyName returns the kind of value an ELEMENT named name holds, or
-// kindNone where the name says nothing it knows. context is the RM type of
-// the nearest enclosing party root where one encloses the ELEMENT (PERSON,
-// ORGANISATION, GROUP, ROLE, AGENT), and otherwise of the nearest enclosing
-// archetype root (COMPOSITION, an ENTRY type, CLUSTER…), in upper case, or
-// "". It is read only
+// kindNone where the name says nothing it knows. context is the party
+// class the nearest enclosing archetype root that is a party, or whose
+// archetype's concept names one, gives (PERSON, ORGANISATION, GROUP, ROLE,
+// AGENT), and otherwise the RM type of the nearest enclosing archetype root
+// (COMPOSITION, an ENTRY type, CLUSTER…), in upper case, or "" (enterRoot).
+// It is read only
 // where the name alone is ambiguous: a bare "Name" or "Naam" is the
 // person's, the organisation's, the group's or the role's name, or the
 // device's in an AGENT, and kindNone elsewhere.
@@ -218,8 +219,8 @@ func classifyCached(name, context string) valueKind {
 	return k
 }
 
-// bareNameKind returns the kind of a bare "Name" read in context, the RM
-// type classifyName names.
+// bareNameKind returns the kind of a bare "Name" read in context, the
+// party class or RM type classifyName names.
 func bareNameKind(context string) valueKind {
 	switch context {
 	case "PERSON":
