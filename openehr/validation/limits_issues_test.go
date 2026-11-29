@@ -213,7 +213,10 @@ func trialCapCalls(t *testing.T) []capCall {
 // template and the RM rules both report, RM-mandatory attributes, a class
 // outside the template, findings under several attributes, and an ordinal
 // whose two absent parts a primitive constraint reads, which the walk holds
-// its judgement of until it has visited them, and a HISTORY of another
+// its judgement of until it has visited them, a CLUSTER of quantities in
+// units the template does not admit whose first magnitude is absent, so the
+// judgement it holds there counts among the issues the cap reads before the
+// issues reported after it, and a HISTORY of another
 // archetype with no events and no summary, where the template requires the
 // summary, so the walk withdraws the Events_valid the RM rules report.
 func caseCapCalls(t *testing.T) []capCall {
@@ -240,6 +243,17 @@ func caseCapCalls(t *testing.T) []capCall {
 	ordinal := &rm.DVOrdinal{Value: 1, Symbol: codedAs("local", "")}
 	ordinal.Symbol.DefiningCode.PreferredTerm = new("mild")
 	calls = append(calls, valueCall("ordinal with two absent parts", valueElement(ordinal), mustCompileInline(t, elementValueOPT(ordinalChild)), validation.WithMissing([]string{"/value/value"})))
+	var grams []rm.Item
+	for range 3 {
+		grams = append(grams, &rm.Element{ArchetypeNodeID: "at0001", Name: rm.DVText{Value: "weight"}, Value: &rm.DVQuantity{Magnitude: 80, Units: "g"}})
+	}
+	gramsCluster := &rm.Cluster{
+		ArchetypeNodeID:  "openEHR-EHR-CLUSTER.items.v1",
+		Name:             rm.DVText{Value: "cluster"},
+		ArchetypeDetails: archetypeDetails("openEHR-EHR-CLUSTER.items.v1"),
+		Items:            grams,
+	}
+	calls = append(calls, valueCall("quantities in other units, the first one's magnitude absent, so the walk holds its judgement before the issues after it", gramsCluster, mustCompileInline(t, clusterItemsOPT(quantityIn("kg"))), validation.WithMissing([]string{"/items/0/value/magnitude"})))
 	summary := `<attributes xsi:type="C_SINGLE_ATTRIBUTE"><rm_attribute_name>summary</rm_attribute_name>
 <existence>` + fiInterval("1", "1") + `</existence>
 <children xsi:type="C_COMPLEX_OBJECT"><rm_type_name>ITEM_TREE</rm_type_name>
