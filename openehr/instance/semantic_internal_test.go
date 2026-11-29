@@ -387,10 +387,18 @@ func TestSemantic_fallbackAndIdentifier(t *testing.T) {
 // TestClassifyCached_answersAsClassifyNameAndStaysBounded: classifyCached
 // answers as classifyName does, per context, with no allocation where it
 // holds the name, and holds no more than classifyCacheSize names however
-// many it meets. It fills the shared cache, so it does not run in parallel.
+// many it meets. It fills the shared cache, so it does not run in parallel,
+// and it empties the cache when it ends, so a later test that caches names,
+// such as TestGenerateConcurrentRandomFillCallersClassifyAlike, still
+// writes to it.
 //
 // Covers REQ-107
 func TestClassifyCached_answersAsClassifyNameAndStaysBounded(t *testing.T) {
+	t.Cleanup(func() {
+		classified.Lock()
+		clear(classified.kinds)
+		classified.Unlock()
+	})
 	want := classifyName("Name", "GROUP")
 	if got := classifyCached("Name", "GROUP"); got != want {
 		t.Fatalf("classifyCached(Name, GROUP) = %v, want %v", got, want)
