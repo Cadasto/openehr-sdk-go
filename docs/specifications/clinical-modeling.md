@@ -1663,7 +1663,7 @@ type Options struct {
     Language    string                  // ISO 639-1; empty = Compiled.Language(), then "en"
     Territory   string                  // ISO 3166-1; required for a COMPOSITION root
     Composer    rm.PartyProxy           // required for a COMPOSITION root
-    Now         time.Time               // clock for unconstrained date-times; zero = current time
+    Now         time.Time               // clock for unconstrained date-times and RandomFill's named dates; zero = current time
     UIDSource   func() *rm.HierObjectID // uids and reference ids (nil = crypto/rand)
     ValueFill   ValueFill               // ExampleFill (default) or RandomFill
     ValueSource mrand.Source            // seeds RandomFill; nil or typed-nil = auto-seeded global
@@ -1921,9 +1921,17 @@ A `C_STRING` with a list or a pattern gives its own example, a list member or a 
 
 #### Clock
 
-Every `DV_DATE_TIME` the generator writes whose OPT node carries no primitive constraint and gets no OPT value, `HISTORY.origin`, `EVENT.time`, `ACTION.time` and `EVENT_CONTEXT.start_time` and `end_time` included, **MUST** take its value from `Options.Now`, written in UTC as RFC 3339, except under `RandomFill` where it is an ELEMENT's `value` whose name gives a kind of date: a birth date, a death date, a past date or a future date, which names give which kind being the implementation's choice.
-There, and for a `DV_DATE` that is the `value` of an ELEMENT whose name gives a kind of date, with no primitive constraint, or for either under a `C_DATE` or `C_DATE_TIME` with no range, `RandomFill` draws a date of that kind in whole days from `Options.Now`: a birth date **MUST** lie 15 to 95 years before it, a death date or a past date **MUST** lie before it, and a future date **MUST** lie after it, each compared with `Options.Now` written in the same form, at that form's own precision, so a value written as a year and month, or as a year, is never the month or year of `Options.Now`.
-A `DV_DATE_TIME` takes that date at the clock time of `Options.Now`, in UTC as RFC 3339; under a `C_DATE` or `C_DATE_TIME` the value is the first form of it the constraint accepts, the full one first and then with fewer fields, or the draw § [Primitive-leaf value fill](#primitive-leaf-value-fill) gives where it accepts none.
+Every `DV_DATE_TIME` the generator writes whose OPT node carries no primitive constraint and gets no OPT value, `HISTORY.origin`, `EVENT.time`, `ACTION.time` and `EVENT_CONTEXT.start_time` and `end_time` included, **MUST** take its value from `Options.Now`, written in UTC as RFC 3339.
+The exception is an ELEMENT's `value` under `RandomFill` whose name gives a kind of date: a birth date, a death date, a past date or a future date, which names give which kind being the implementation's choice.
+For such a `DV_DATE` or `DV_DATE_TIME`, with no primitive constraint or under a `C_DATE` or `C_DATE_TIME` with no range, `RandomFill` draws a date of that kind in whole days from `Options.Now`, and where it writes that draw:
+
+- a birth date **MUST** lie 15 to 95 years before `Options.Now`;
+- a death date or a past date **MUST** lie before it;
+- a future date **MUST** lie after it.
+
+Each is compared with `Options.Now` written in the same form, at that form's own precision, so a value written as a year and month, or as a year, is never the month or year of `Options.Now`.
+A `DV_DATE_TIME` takes that date at the clock time of `Options.Now`, in UTC as RFC 3339; under a `C_DATE` or `C_DATE_TIME` the generator writes the first form of it the constraint accepts, the full one first and then with fewer fields.
+Where the constraint accepts none, the value stays the draw § [Primitive-leaf value fill](#primitive-leaf-value-fill) gives, which the three bullets above do not bind.
 A constraint with a range, a value with a normal range or a normal status, and a date whose ELEMENT's name gives no kind of date keep the value the walk gave them.
 
 #### Placeholders
@@ -2286,7 +2294,8 @@ The SDK **MUST** offer two fills, and read a `ValueFill` other than `RandomFill`
   So `0..1000` gives 500, `>=0` gives 10, `>30` with a precision of 0 gives 31, and no constraint gives 10.
   Under a `C_DV_QUANTITY` the magnitude is in the units of the entry `ExampleValue` takes them from.
   A constraint with a list keeps its `ExampleValue`, and so does one that rejects the magnitude this gives.
-- `RandomFill` draws each leaf from within its constraint (in-range magnitudes, value-set-member codes, enumeration entries), valid by construction and varying between calls, and gives the open values § [Leaf values](#leaf-values) and § [Clock](#clock) name a plausible value; every draw comes from `Options.ValueSource`, so a fixed source, with the same non-zero `Options.Now`, reproduces them all, as § [Reproducible uids](#reproducible-uids) requires.
+- `RandomFill` draws each leaf from within its constraint (in-range magnitudes, value-set-member codes, enumeration entries), valid by construction and varying between calls, and gives the open values § [Leaf values](#leaf-values) and § [Clock](#clock) name a plausible value.
+  Every draw of these values comes from `Options.ValueSource`, so a fixed source, with the same non-zero `Options.Now`, reproduces them all, as § [Reproducible uids](#reproducible-uids) requires.
   A `DV_DURATION`'s `value` under a `C_DURATION` is a duration that is not zero: a count of one designator the constraint accepts it in, drawn, such as `P3Y` or `PT7H`.
   Where the constraint has no range, the count is from 1 to 12; where it has one, it is drawn among the counts of that designator inside the range, between its bounds or twelve from its one bound, a designator a bound is written in tried first.
   Else the value is the count 1 of the first designator, in written order, the constraint accepts, and else its `ExampleValue`.
@@ -2362,7 +2371,7 @@ A required slot whose includes cannot be satisfied **MUST** make `Generate` retu
 
 ### Out of scope
 
-- **Clinically realistic distributions** (plausible names, plausible vitals, FHIR Synthea-style synthetic patient data).
+- **Clinically realistic distributions** (statistically realistic vitals, FHIR Synthea-style synthetic patient records); the name-fitting values § [Leaf values](#leaf-values) and § [Clock](#clock) give are not such distributions.
 - **FLAT / STRUCTURED example strings** — REQ-053.
 - **Encoding to wire bytes** — callers run `canjson` or `canxml` themselves.
 - **Authoring-time templates (OET)**: the generator reads operational templates only ([§ REQ-176](#req-176--adl-14-operational-template-model)).
@@ -2394,7 +2403,7 @@ Two entry points:
 
 - **Composition-specific options** — `WithLanguage(code)`, `WithTerritory(code)`, `WithComposer(p)`, `WithCategory(c)`, `WithNow(t)`.
   The first three translate to fields on `instance.Options` and pin `Composition.language` / `.territory` / `.composer`; `WithCategory` sets `Composition.category` on the generated skeleton, over any category the OPT declares.
-  `WithNow` injects the clock used for `EVENT.time` and `EVENT_CONTEXT.start_time` defaults so tests stay deterministic.
+  `WithNow` injects the clock used for `EVENT.time` and `EVENT_CONTEXT.start_time` defaults, and under `RandomFill` for the dates drawn for named ELEMENTs, so tests stay deterministic.
 - **Uid source** — `WithUIDSource(src)` **MUST** pass `src` to `instance.Options.UIDSource`, for `NewSkeleton` and `NewBuilder` alike, so every uid the skeleton carries comes from `src` ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator) *Identity*); a nil `src`, or no `WithUIDSource`, leaves the generator's random fallback in force.
   With `instance.UIDsFrom` on a fixed source, `WithNow` and, under `instance.RandomFill`, `WithValueSource`, a skeleton is reproducible as REQ-107 *Reproducible uids* says.
 - **Skeleton policy** — `WithPolicy(p)` selects the [§ REQ-107](#req-107--template-driven-rm-instance-example-generator) `instance.Policy` the entry point passes to `instance.Generate`.
