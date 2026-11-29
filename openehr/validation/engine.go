@@ -144,7 +144,8 @@ type engine struct {
 	absent []string
 	// pathReaders holds, outermost first, the findings of the open visits
 	// whose node's rules found something the end of the visit may withdraw
-	// by its path ([rulesRange].byPath).
+	// by its path ([rulesRange].byPath), under a cap on the issues alone:
+	// with none, the walk records every path, and reads none of them.
 	pathReaders []pathReader
 	// readers holds, outermost first, the open visits of the nodes whose
 	// rules found a list empty that the template may report too
@@ -660,7 +661,7 @@ type rulesRange struct {
 // the run it opens ([engine.closeRules]).
 func (e *engine) openRules(n engineNode, from, to int, byPath bool) rulesRange {
 	r := rulesRange{from: from, to: to, byPath: byPath}
-	if byPath {
+	if byPath && e.found.cap > 0 {
 		e.pathReaders = append(e.pathReaders, pathReader{at: n.path, from: from, to: to, size: -1})
 	}
 	if n.bound != nil && slices.ContainsFunc(e.found.issues[from:to], isListMemberFinding) {
@@ -682,8 +683,10 @@ func (e *engine) closeRules(r rulesRange, end int) {
 	if !r.byPath {
 		return
 	}
-	e.pathReaders = e.pathReaders[:len(e.pathReaders)-1]
 	f := &e.found
+	if f.cap > 0 {
+		e.pathReaders = e.pathReaders[:len(e.pathReaders)-1]
+	}
 	f.pending -= r.to - r.from
 	issues := f.issues
 	kept := issues[:r.from]
