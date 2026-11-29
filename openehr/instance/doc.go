@@ -189,14 +189,26 @@
 // unconstrained is drawn under [RandomFill] too, from 1 to 12 of any
 // designator, and is P0D under [ExampleFill]. Where the template leaves a text
 // open, with no constraint of its own or a string constraint with neither
-// a list nor a pattern, both fills write a value that means something: a
-// plain DV_TEXT that is an ELEMENT's value takes the name of that ELEMENT,
-// or example where that name is only an RM type, and any other plain
-// DV_TEXT, such as a participation's function, takes example; a
-// DV_PARSABLE takes <example/> for an XML formalism, {} for a
-// JSON one and example for any other; and a DV_IDENTIFIER takes the id
-// ID-0001 and, where the template allows an issuer, the issuer Example
-// issuer. A coded text never takes such a value: its text is its code's,
+// a list nor a pattern, both fills write a value that means something.
+// Under [ExampleFill] a plain DV_TEXT that is an ELEMENT's value takes the
+// name of that ELEMENT, and a DV_IDENTIFIER takes the id ID-0001 and, where
+// the template allows an issuer, the issuer Example issuer. Under
+// [RandomFill] that DV_TEXT takes a plausible English value the ELEMENT's
+// name gives, read in the context of the nearest archetype root around it
+// that is a party or whose archetype's concept names a party class, else
+// of the nearest archetype root around it, such as a person's name for
+// Full name in a PERSON or for Name in a CLUSTER.person, or the name, a space
+// and a number from 1 to 9999 where the name gives no kind of value it
+// knows; the DV_IDENTIFIER takes ID- and six drawn digits, and a drawn
+// organisation name as its issuer; and a DV_DATE or DV_DATE_TIME that is an
+// ELEMENT's value, with no constraint or one with no range, whose name gives
+// a kind of date takes a date of that kind counted from [Options.Now]: a
+// birth date 15 to 95 years before it, a death or past date before it, a
+// future date after it. Under both, the DV_TEXT takes example where its
+// ELEMENT's name is only an RM type, and any other plain DV_TEXT, such as a
+// participation's function, takes example; and a DV_PARSABLE takes
+// <example/> for an XML formalism, {} for a JSON one and example for any
+// other. A coded text never takes such a value: its text is its code's,
 // as below. Where an RM
 // rule narrows what the constraint leaves open, the value is taken from
 // what is left: a PARTY_REF's type is a party class name, a TERM_MAPPING's

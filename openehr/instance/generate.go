@@ -176,20 +176,8 @@ type generator struct {
 	// nowText is opts.Now as dateTimeDefault writes it, formatted on first
 	// use; "" until then.
 	nowText string
-	// enclosing is the locatable the walk is in, the nearest one that
-	// encloses whatever it builds now, or nil outside any. enclosingType is
-	// the RM type its OPT node names, the name setLocatableIdentity falls
-	// back to where the OPT gives the node no term. elementValue is the
-	// value the walk built as the value of enclosing, where that is an
-	// ELEMENT, or nil before it builds one: a plain DV_TEXT that is this
-	// value takes the ELEMENT's name (textDefault). openText is that value
-	// where its text is the open default textDefault wrote and no
-	// constraint has written one since, so settleElement writes it again
-	// from the name the ELEMENT ends with (noteOpenText).
-	enclosing     rm.Locatable
-	enclosingType string
-	elementValue  any
-	openText      *rm.DVText
+	// walkScope is the state that belongs to the locatable the walk is in.
+	walkScope
 	// memo holds, per template node, whether the walk visits each of its
 	// attributes (visits) and whether it needs content the template does
 	// not describe (needsUndescribed), locatableTypes, per RM type, whether
@@ -199,6 +187,105 @@ type generator struct {
 	memo           map[*tcimpl.CompiledNode]nodeMemo
 	locatableTypes map[string]bool
 	held           map[*tcimpl.CompiledNode][]string
+}
+
+// walkScope is the state of the walk that belongs to the locatable it is
+// in: walkNode saves it on entering a locatable and restores it on leaving.
+//
+// enclosing is that locatable, the nearest one that encloses whatever the
+// walk builds now, or nil outside any. enclosingType is the RM type its OPT
+// node names, the name setLocatableIdentity falls back to where the OPT
+// gives the node no term. rootType is the context RandomFill reads an
+// ELEMENT's name in (classifyName), set by the nearest enclosing archetype
+// root that is a party, a PERSON, ORGANISATION, GROUP, ROLE or AGENT, or
+// whose archetype's concept names a party class, such as a CLUSTER.person,
+// whose bare Name is then a person's name in a PERSON, an ORGANISATION or
+// a COMPOSITION alike; where no such root encloses the walk, it is the RM
+// type the OPT node of the nearest enclosing archetype root names
+// (enterRoot). elementValue is the value the walk
+// built as the value of enclosing, where that is an ELEMENT, or nil before
+// it builds one: a plain DV_TEXT that is this value takes the ELEMENT's
+// name (textDefault). openText is that value where its text is the open
+// default textDefault wrote and no constraint has written one since, so
+// settleElement writes it again from the name the ELEMENT ends with
+// (noteOpenText). openDate is that value under RandomFill where it is a
+// DV_DATE or a DV_DATE_TIME holding the generator's own value, which
+// settleElement draws again from the name (noteOpenDate), and dateRule the
+// C_DATE or C_DATE_TIME with no range the value is held to, or nil.
+type walkScope struct {
+	enclosing     rm.Locatable
+	enclosingType string
+	rootType      string
+	elementValue  any
+	openText      *rm.DVText
+	openDate      any
+	dateRule      constraints.PrimitiveConstraint
+}
+
+// enterRoot returns the context an ELEMENT's name is read in under an
+// archetype root of the RM type rootType and the archetype id archetypeID,
+// entered where the context was outer: rootType where it is a party's;
+// else the party class the archetype's concept names (conceptParty), so a
+// CLUSTER.person is a person's wherever it is; else outer where it is a
+// party's, so a party keeps its context through the other archetype roots
+// it holds; and else rootType.
+func enterRoot(outer, rootType, archetypeID string) string {
+	if isPartyType(rootType) {
+		return rootType
+	}
+	if party := conceptParty(archetypeID); party != "" {
+		return party
+	}
+	if isPartyType(outer) {
+		return outer
+	}
+	return rootType
+}
+
+// isPartyType reports whether rmType is a concrete PARTY class, one whose
+// root reads a bare Name as its own name (bareNameKind).
+func isPartyType(rmType string) bool {
+	switch rmType {
+	case "PERSON", "ORGANISATION", "GROUP", "ROLE", "AGENT":
+		return true
+	}
+	return false
+}
+
+// conceptParty returns the party class the concept of archetypeID names,
+// the part after the RM type and before the version, in any case: PERSON
+// for person, person_… or person-…, ORGANISATION for organisation or
+// organization or either with _… or -…, GROUP for group, group_… or
+// group-…, ROLE for role, role_… or role-…, and "" for any other concept
+// or an id with none. A - starts the specialisation of an ADL 1.4
+// specialised archetype, such as person-patient.
+func conceptParty(archetypeID string) string {
+	_, rest, ok := strings.Cut(archetypeID, ".")
+	if !ok {
+		return ""
+	}
+	concept, _, _ := strings.Cut(rest, ".")
+	switch {
+	case conceptIs(concept, "person"):
+		return "PERSON"
+	case conceptIs(concept, "organisation"), conceptIs(concept, "organization"):
+		return "ORGANISATION"
+	case conceptIs(concept, "group"):
+		return "GROUP"
+	case conceptIs(concept, "role"):
+		return "ROLE"
+	}
+	return ""
+}
+
+// conceptIs reports whether concept is word, or word followed by _ or -
+// and more, in any case.
+func conceptIs(concept, word string) bool {
+	n := len(word)
+	if len(concept) < n || !strings.EqualFold(concept[:n], word) {
+		return false
+	}
+	return len(concept) == n || concept[n] == '_' || concept[n] == '-'
 }
 
 // nextUID returns the next LOCATABLE.uid pointer. Honours
@@ -220,11 +307,12 @@ func (g *generator) walkNode(optNode *tcimpl.CompiledNode, rmValue any) error {
 		return nil
 	}
 	if l, ok := rmValue.(rm.Locatable); ok && !rm.IsTypedNil(rmValue) {
-		saved, savedType, savedValue, savedText := g.enclosing, g.enclosingType, g.elementValue, g.openText
-		g.enclosing, g.enclosingType, g.elementValue, g.openText = l, strings.TrimSpace(optNode.RMTypeName()), nil, nil
-		defer func() {
-			g.enclosing, g.enclosingType, g.elementValue, g.openText = saved, savedType, savedValue, savedText
-		}()
+		saved := g.walkScope
+		g.walkScope = walkScope{enclosing: l, enclosingType: strings.TrimSpace(optNode.RMTypeName()), rootType: saved.rootType}
+		if optNode.ArchetypeID() != "" {
+			g.rootType = enterRoot(saved.rootType, g.enclosingType, optNode.ArchetypeID())
+		}
+		defer func() { g.walkScope = saved }()
 	}
 	// Slots are leaf fill-points: the slot body is not in this OPT, and
 	// the caller composes it via REQ-101 builder Set calls. A slot the
@@ -1694,10 +1782,12 @@ func (g *generator) populatePrimitiveDefault(rmValue any) {
 		v.TerminologyID = rm.TerminologyID{Value: "local"}
 	case *rm.DVDate:
 		v.Value = g.temporalSentinel(v)
+		g.noteOpenDate(v, nil)
 	case *rm.DVTime:
 		v.Value = g.temporalSentinel(v)
 	case *rm.DVDateTime:
 		v.Value = g.temporalSentinel(v)
+		g.noteOpenDate(v, nil)
 	case *rm.DVDuration:
 		v.Value = g.temporalSentinel(v)
 	case *rm.DVBoolean:
@@ -1724,8 +1814,8 @@ func (g *generator) populatePrimitiveDefault(rmValue any) {
 	case *rm.DVEHRURI:
 		v.Value = ehrURIPlaceholder
 	case *rm.DVIdentifier:
-		v.ID = identifierExample
-		v.Issuer = new(issuerExample)
+		v.ID = g.identifierDefault()
+		v.Issuer = new(g.issuerDefault())
 	case *rm.DVParsable:
 		v.Value = "example"
 		v.Formalism = "text/plain"
@@ -1738,29 +1828,60 @@ const exampleText = "example"
 
 // textDefault is the text v, a plain DV_TEXT, takes where the template
 // leaves its value open: the name of the ELEMENT the walk is in where v is
-// that ELEMENT's value (elementValue), and exampleText otherwise, as a
+// that ELEMENT's value (valueName), and exampleText otherwise, as a
 // PARTICIPATION's function, an ISM_TRANSITION's reason or a
-// REFERENCE_RANGE's meaning has. A name that is only the RM type
-// setLocatableIdentity falls back to, where the OPT gives the ELEMENT no
-// term, names no concept, so it gives exampleText too. A DV_CODED_TEXT
-// never takes it: its text is its code's (useCodedText). Where the OPT
-// lists the ELEMENT's value before its name, the name read here is the
-// one the ELEMENT is built with, so settleElement writes the text again
-// once the walk has written the name (noteOpenText).
+// REFERENCE_RANGE's meaning has. A DV_CODED_TEXT never takes it: its text
+// is its code's (useCodedText). Where the OPT lists the ELEMENT's value
+// before its name, the name read here is the one the ELEMENT is built
+// with, so settleElement writes the text again once the walk has written
+// the name (noteOpenText, settledText).
 func (g *generator) textDefault(v *rm.DVText) string {
-	if g.enclosing == nil || g.elementValue != any(v) {
-		return exampleText
+	if name, ok := g.valueName(v); ok {
+		return name
+	}
+	return exampleText
+}
+
+// valueName returns the name of the ELEMENT the walk is in where v is that
+// ELEMENT's value (elementValue), and false where it is not, or where the
+// ELEMENT has no name or only the RM type setLocatableIdentity falls back
+// to where the OPT gives the ELEMENT no term, which names no concept.
+func (g *generator) valueName(v any) (string, bool) {
+	if g.enclosing == nil || g.elementValue != v {
+		return "", false
 	}
 	name := g.enclosing.GetName()
 	if name == nil || rm.IsTypedNil(name) {
-		return exampleText
+		return "", false
 	}
 	switch text := name.GetValue(); text {
 	case "", g.enclosingType, rmTypeOf(g.enclosing):
-		return exampleText
+		return "", false
 	default:
+		return text, true
+	}
+}
+
+// settledText is the text v, the plain DV_TEXT value of the ELEMENT the
+// walk is in whose text is still the open default (openText), takes once
+// the ELEMENT's name is final. Under ExampleFill it is textDefault's.
+// Under RandomFill, where the ELEMENT has a name (valueName), it is a value
+// that fits the name, read in the context the walk is in (rootType,
+// classifyCached, semanticText), or else the name, a space and a
+// number (fallbackText); it is drawn once, here. An ELEMENT with no name
+// keeps exampleText.
+func (g *generator) settledText(v *rm.DVText) string {
+	if g.opts.ValueFill != RandomFill {
+		return g.textDefault(v)
+	}
+	name, ok := g.valueName(v)
+	if !ok {
+		return exampleText
+	}
+	if text, ok := g.valueSampler.semanticText(classifyCached(name, g.rootType), name); ok {
 		return text
 	}
+	return g.valueSampler.fallbackText(name)
 }
 
 // noteOpenText records whether the text the walk has just written on v
@@ -1780,20 +1901,124 @@ func (g *generator) noteOpenText(v any, open bool) {
 	}
 }
 
+// noteOpenDate records, under RandomFill, v as the open date of the
+// ELEMENT the walk is in (openDate) where v is that ELEMENT's value and a
+// DV_DATE or a DV_DATE_TIME whose value is the generator's own: the
+// default populatePrimitiveDefault writes (rule nil), or a draw under a
+// C_DATE or C_DATE_TIME with no range (rule that constraint). A value any
+// other constraint writes is not open, and forgets the record.
+// settleElement draws it again from the ELEMENT's name (settleDate).
+func (g *generator) noteOpenDate(v any, rule constraints.PrimitiveConstraint) {
+	if g.opts.ValueFill != RandomFill || g.elementValue != v {
+		return
+	}
+	switch v.(type) {
+	case *rm.DVDate, *rm.DVDateTime:
+	default:
+		return
+	}
+	open := rule == nil
+	switch c := rule.(type) {
+	case constraints.CDate:
+		open = !c.Range.IsBounded()
+	case constraints.CDateTime:
+		open = !c.Range.IsBounded()
+	}
+	switch {
+	case open:
+		g.openDate, g.dateRule = v, rule
+	case g.openDate == v:
+		g.openDate, g.dateRule = nil, nil
+	}
+}
+
+// settleDate gives v, the open date of the ELEMENT the walk is in
+// (openDate), a date drawn for the kind of date the ELEMENT's name gives
+// (classifyCached, semanticDate): a birth date, a death date, a date in
+// the past or one in the future, counted from Options.Now. A DV_DATE takes
+// the date, and a DV_DATE_TIME the date at the clock time of Options.Now,
+// in UTC, RFC 3339. Under a C_DATE or C_DATE_TIME (dateRule) it takes the
+// first form the constraint accepts, the full one first (dateForms,
+// dateTimeForms), each on its side of Options.Now at its own precision, so
+// a past date written as a year is not Now's year. The value is left as it is where the name gives no kind
+// of date, where the constraint accepts no form, and where v carries a
+// normal range or a normal status, which the walk has settled against the
+// value it holds.
+func (g *generator) settleDate(v any) {
+	name, ok := g.valueName(v)
+	if !ok {
+		return
+	}
+	kind := classifyCached(name, g.rootType)
+	if !kind.isDate() {
+		return
+	}
+	var value *string
+	var forms func(t, now time.Time, k valueKind) []string
+	switch d := v.(type) {
+	case *rm.DVDate:
+		if d.NormalRange != nil || d.NormalStatus != nil {
+			return
+		}
+		value, forms = &d.Value, dateForms
+	case *rm.DVDateTime:
+		if d.NormalRange != nil || d.NormalStatus != nil {
+			return
+		}
+		value, forms = &d.Value, dateTimeForms
+	default:
+		return
+	}
+	t, ok := g.valueSampler.semanticDate(kind, g.opts.Now)
+	if !ok {
+		return
+	}
+	written := forms(t, g.opts.Now, kind)
+	if g.dateRule == nil {
+		*value = written[0]
+		return
+	}
+	if s, ok := firstAccepted(g.dateRule, false, written).(string); ok {
+		*value = s
+	}
+}
+
 // openString reports whether cs leaves a string open: it lists no string
 // and has no pattern, so it gives no example of its own.
 func openString(cs constraints.CString) bool {
 	return len(cs.List) == 0 && cs.Pattern == ""
 }
 
-// identifierExample is the id a DV_IDENTIFIER takes where the template
-// leaves it open: a fixed identifier of a recognisable shape, a prefix and
-// a zero-padded number, the same under both value fills.
+// identifierExample is the id a DV_IDENTIFIER takes under ExampleFill
+// where the template leaves it open: a fixed identifier of a recognisable
+// shape, a prefix and a zero-padded number.
 const identifierExample = "ID-0001"
 
-// issuerExample is the issuer a DV_IDENTIFIER takes where the template
-// allows one and leaves it open.
+// issuerExample is the issuer a DV_IDENTIFIER takes under ExampleFill where
+// the template allows one and leaves it open.
 const issuerExample = "Example issuer"
+
+// identifierDefault is the id populatePrimitiveDefault gives a
+// DV_IDENTIFIER: identifierExample under ExampleFill, and under RandomFill
+// a drawn one of the same shape, "ID-" and six digits (identifier).
+func (g *generator) identifierDefault() string {
+	if g.opts.ValueFill == RandomFill {
+		return g.valueSampler.identifier()
+	}
+	return identifierExample
+}
+
+// issuerDefault is the issuer populatePrimitiveDefault gives a
+// DV_IDENTIFIER: issuerExample under ExampleFill, and under RandomFill a
+// drawn organisation name. settleIssuer then holds it to the OPT.
+func (g *generator) issuerDefault() string {
+	if g.opts.ValueFill == RandomFill {
+		if s, ok := g.valueSampler.semanticText(kindOrganisationName, ""); ok {
+			return s
+		}
+	}
+	return issuerExample
+}
 
 // openStringDefault returns the value attr of rmValue takes where the
 // template leaves it open, and whether it has one of its own rather than
@@ -1810,11 +2035,17 @@ func (g *generator) openStringDefault(rmValue any, attr string) (string, bool) {
 			return g.textDefault(v), true
 		}
 	case *rm.DVIdentifier:
-		switch attr {
-		case "id":
-			return identifierExample, true
-		case "issuer":
-			return issuerExample, true
+		// The value populatePrimitiveDefault gave it, so a RandomFill draw
+		// is made once.
+		switch {
+		case attr == "id" && v.ID != "":
+			return v.ID, true
+		case attr == "id":
+			return g.identifierDefault(), true
+		case attr == "issuer" && v.Issuer != nil && *v.Issuer != "":
+			return *v.Issuer, true
+		case attr == "issuer":
+			return g.issuerDefault(), true
 		}
 	}
 	return "", false
@@ -1822,7 +2053,7 @@ func (g *generator) openStringDefault(rmValue any, attr string) (string, bool) {
 
 // settleIssuer keeps the issuer of id, a DV_IDENTIFIER whose OPT node is
 // opt, within the OPT: populatePrimitiveDefault gives every DV_IDENTIFIER
-// issuerExample, and the walk replaces it where it visits a C_STRING on
+// an issuer (issuerDefault), and the walk replaces it where it visits a C_STRING on
 // the issuer. An issuer the OPT prohibits is left out. One the OPT's
 // C_STRING rejects, as where the policy does not visit an optional issuer
 // the OPT lists values for, takes the C_STRING's own example
@@ -3146,6 +3377,9 @@ func (g *generator) applyPrimitiveExample(leaf *tcimpl.CompiledNode, rmValue any
 		return err
 	}
 	ex = g.leafValue(rmValue, attr, pc, ex)
+	if attr == "" || attr == "value" {
+		g.noteOpenDate(rmValue, pc)
+	}
 	if cs, ok := pc.(constraints.CString); ok {
 		if def, ok := g.openStringDefault(rmValue, attr); ok {
 			// A C_STRING that gives no example of its own leaves the
@@ -4393,14 +4627,14 @@ func (g *generator) placeholderElement() *rm.Element {
 // group, where the OPT's constraint on its text admits the rubric
 // (useCodedText). A plain DV_TEXT value whose text is still the open
 // default textDefault wrote (openText) takes it again from the name the
-// walk has now written for e, which the OPT can list after the value. opt
+// walk has now written for e, which the OPT can list after the value
+// (settledText); under RandomFill an open DV_DATE or DV_DATE_TIME value
+// (openDate) is drawn again from that name too (settleDate). opt
 // is the OPT node of e, or nil for an ELEMENT built from the BMM alone.
 func (g *generator) settleElement(opt *tcimpl.CompiledNode, e *rm.Element) {
-	if text, ok := e.Value.(*rm.DVText); ok && text != nil && text == g.openText {
-		text.Value = g.textDefault(text)
-	}
 	if e.Value != nil && !rm.IsTypedNil(e.Value) {
 		if !valueGivesWay(opt) {
+			g.settleOpenValue(e)
 			e.NullFlavour = nil
 			e.NullReason = nil
 			return
@@ -4433,7 +4667,21 @@ func (g *generator) settleElement(opt *tcimpl.CompiledNode, e *rm.Element) {
 	// carry one of value and null_flavour wins: a value as for a silent
 	// ELEMENT.value.
 	if g.fillElementValue(e) {
+		g.settleOpenValue(e)
 		e.NullReason = nil
+	}
+}
+
+// settleOpenValue writes the value e keeps again from the name the walk
+// has now written for e, where that value is still the generator's own: a
+// plain DV_TEXT with the open default (openText, settledText), and under
+// RandomFill a DV_DATE or DV_DATE_TIME (openDate, settleDate).
+func (g *generator) settleOpenValue(e *rm.Element) {
+	if text, ok := e.Value.(*rm.DVText); ok && text != nil && text == g.openText {
+		text.Value = g.settledText(text)
+	}
+	if g.openDate != nil && any(e.Value) == g.openDate {
+		g.settleDate(g.openDate)
 	}
 }
 

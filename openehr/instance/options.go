@@ -161,7 +161,9 @@ const (
 	ExampleFill ValueFill = iota
 	// RandomFill draws each leaf from within its constraint (in-range
 	// magnitudes, value-set-member codes, enumeration entries), valid by
-	// construction and varying between calls. Use [Options.ValueSource]
+	// construction and varying between calls, and gives an open text,
+	// date or identifier a plausible value read from its ELEMENT's name,
+	// as the package documentation describes. Use [Options.ValueSource]
 	// to make a run reproducible.
 	RandomFill
 )
@@ -209,7 +211,10 @@ type Options struct {
 	// Now is the clock for unconstrained date-times: every DV_DATE_TIME
 	// whose OPT node carries no primitive constraint and gets no OPT
 	// value, such as HISTORY.origin, EVENT.time, ACTION.time and
-	// EVENT_CONTEXT.start_time. Zero is read as the current time. Generate
+	// EVENT_CONTEXT.start_time. Under RandomFill a date or date-time that
+	// is an ELEMENT's value and whose ELEMENT's name gives a kind of date,
+	// such as Date of birth, is drawn in whole days from Now instead, at
+	// Now's clock time. Zero is read as the current time. Generate
 	// writes every date-time it takes from Now in UTC, whatever zone Now
 	// carries; tests pin it for determinism.
 	Now time.Time
