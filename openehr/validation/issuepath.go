@@ -138,6 +138,46 @@ func (p issuePath) String() string {
 	return last.text
 }
 
+// size returns the length of the path as [issuePath.String] writes it,
+// without writing it.
+func (p issuePath) size() int {
+	if p.n == 0 {
+		return len("/")
+	}
+	size := 0
+	steps := p.stack.steps[:p.n]
+	for i := range steps {
+		size += steps[i].size()
+	}
+	return size
+}
+
+// isAttributesOf reports whether p is written as the path its first from
+// steps span, below the root, followed by the attributes names in order,
+// reading p's steps without writing it: an item step whose predicate writes
+// nothing ([predicateNone]) is passed over, as [issuePath.String] passes it
+// over, and any other item step is no attribute. It reports false where p
+// spans no step past from.
+func (p issuePath) isAttributesOf(from int, names []string) bool {
+	if p.n <= from {
+		return false
+	}
+	for i := from; i < p.n; i++ {
+		s := &p.stack.steps[i]
+		if s.isItem {
+			if s.item.kind == predicateNone {
+				continue
+			}
+			return false
+		}
+		if len(names) == 0 || s.attr != names[0] {
+			return false
+		}
+		names = names[1:]
+	}
+	return len(names) == 0
+}
+
 // join writes the path with segments appended in order, in one step; the
 // segments together are a sub-path that begins with "/", such as
 // "/archetype_details", or "/", "language" and "/defining_code". Below the

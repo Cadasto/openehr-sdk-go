@@ -13,6 +13,7 @@ package validation
 // engine is the driver only.
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -134,7 +135,24 @@ type engine struct {
 	// refused content is: the absence is the one report for the member
 	// ([engine.withdrawInside]). Nil until one is met, so a call with no
 	// report records none.
+	//
+	// Both refused and absent are read only by the end of the visit of a
+	// node whose rules found something they may withdraw. Under a cap on the
+	// issues a call keeps, the walk records a path in either only where a
+	// finding of such a visit still open lies at or below it, and drops it
+	// once no such finding does ([engine.records], [engine.dropUnread]).
 	absent []string
+	// pathReaders holds, outermost first, the findings of the open visits
+	// whose node's rules found something the end of the visit may withdraw
+	// by its path ([rulesRange].byPath), under a cap on the issues alone:
+	// with none, the walk records every path, and reads none of them.
+	pathReaders []pathReader
+	// readers holds, outermost first, the open visits of the nodes whose
+	// rules found a list empty that the template may report too
+	// ([engine.withdrawGivenWay]): inside that list's attribute, the
+	// template's issues are read by their path, so the cap leaves none of
+	// them out ([findings].readTemplate).
+	readers []rulesRange
 	// ancestry holds the values with an identity ([hasIdentity]) the walk is
 	// inside, outermost first: the one record a cycle is detected against.
 	ancestry []any
@@ -200,6 +218,7 @@ type engine struct {
 func newEngine(lim Limits) *engine {
 	lim = lim.withDefaults()
 	return &engine{
+		found:    findings{cap: lim.Issues},
 		maxDepth: lim.Depth,
 		maxNodes: lim.Nodes,
 		ancestry: make([]any, 0, 16),
@@ -209,10 +228,19 @@ func newEngine(lim Limits) *engine {
 	}
 }
 
-// result returns what the walk found: its issues, in walk order, and its
-// coverage.
+// result returns what the walk found: its issues, in walk order, the first
+// [Limits.Issues] of them where the call caps them, with the count of the
+// others, and its coverage. Every issue the walk reports is an [Error], so
+// the call is OK only where it found none, kept or not.
 func (e *engine) result() Result {
-	r := resultFromIssues(e.found.issues)
+	issues, omitted := e.found.issues, e.found.omitted
+	if c := e.found.cap; c > 0 && len(issues) > c {
+		omitted += len(issues) - c
+		issues = slices.Clone(issues[:c])
+	}
+	r := resultFromIssues(issues)
+	r.OK = r.OK && omitted == 0
+	r.Omitted = omitted
 	r.Coverage = Coverage{
 		Stopped:     e.stoppedAt,
 		External:    e.external,
@@ -428,11 +456,13 @@ func (e *engine) walk(n engineNode) {
 		return
 	}
 	if slices.Contains(e.ancestry, n.value) {
-		e.found.emit(Issue{
-			Path:   n.path.String(),
-			Code:   "cyclic_value",
-			Detail: fmt.Sprintf("the walk reached this %s again inside itself; it is not entered again", n.rmType),
-		})
+		if !e.found.omits(LayerNone) {
+			e.found.emit(Issue{
+				Path:   n.path.String(),
+				Code:   "cyclic_value",
+				Detail: fmt.Sprintf("the walk reached this %s again inside itself; it is not entered again", n.rmType),
+			})
+		}
 		return
 	}
 	e.ancestry = append(e.ancestry, n.value)
@@ -499,8 +529,9 @@ func primitiveLeaf(value any, a *engineAttr) bool {
 // reports `max_nodes` at n's path and ends the walk ([engine.spendVisit]).
 // Otherwise visit checks
 // the node against the template node it binds to, if any: its identity and
-// its RM type ([identityIssue], [rmTypeIssue]); then it runs the RM rules of
-// the node's class, recording the class as visited; then, at a template
+// its RM type ([findings.checkIdentity], [findings.checkRMType]); then it
+// runs the RM rules of the node's class, recording the class as visited;
+// then, at a template
 // leaf, the template's value constraint ([checkLeaf]). Last it visits the
 // node's attributes: those of a value of a registered RM class
 // ([rmaccess.Covers]), and those the template declares on any value it
@@ -546,13 +577,23 @@ func (e *engine) visit(n engineNode) {
 	}
 	rulesFrom := len(e.found.issues)
 	entry, class := classOf(n.rmType)
+	byPath := n.bound != nil || n.missing != nil
+	e.found.byPath = byPath
 	e.found.checkInvariants(n.value, n.rmType, n.path, entry.rules)
+	e.found.byPath = false
 	rulesTo := len(e.found.issues)
-	var held *heldJudgement
+	var rules rulesRange // most nodes' rules find nothing, which needs no record
+	if rulesTo > rulesFrom {
+		rules = e.openRules(n, rulesFrom, rulesTo, byPath)
+	}
+	held := false
 	if n.bound != nil {
 		n.bound, held = e.checkLeaf(n, scalar, class)
 	}
 	if n.bound == nil && !rmaccess.Covers(n.value) {
+		if rules.to > rules.from {
+			e.closeRules(rules, rulesTo)
+		}
 		return
 	}
 	if n.depth >= e.maxDepth {
@@ -567,34 +608,139 @@ func (e *engine) visit(n engineNode) {
 			})
 			e.stoppedAt = append(e.stoppedAt, at)
 		}
+		if rules.to > rules.from {
+			e.closeRules(rules, rulesTo)
+		}
 		return
 	}
 	refusedFrom, absentFrom := len(e.refused), len(e.absent)
-	e.visitAttributes(n, class, entry)
-	if held != nil {
-		e.settle(held)
+	e.visitAttributes(n, class, entry, rules.reads)
+	if held {
+		e.settle()
 	}
 	if n.bound != nil && rulesTo > rulesFrom {
 		rulesTo = e.withdrawGivenWay(n, rulesFrom, rulesTo)
 	}
 	if refusals := e.refused[refusedFrom:]; len(refusals) > 0 && rulesTo > rulesFrom {
-		rulesTo = e.withdrawInside(rulesFrom, rulesTo, refusals)
+		rulesTo = e.withdrawInside(n.path, rulesFrom, rulesTo, refusals)
 	}
 	if absent := e.absent[absentFrom:]; len(absent) > 0 && rulesTo > rulesFrom {
-		e.withdrawInside(rulesFrom, rulesTo, absent)
+		rulesTo = e.withdrawInside(n.path, rulesFrom, rulesTo, absent)
+	}
+	if rules.to > rules.from {
+		e.closeRules(rules, rulesTo)
+		if rules.byPath && e.found.cap > 0 {
+			e.refused = e.dropUnread(e.refused, refusedFrom)
+			e.absent = e.dropUnread(e.absent, absentFrom)
+		}
 	}
 }
 
-// withdrawInside removes, from the issues the walk reported at positions
-// from up to to, each one whose path is at or below one of under, the paths
-// of content the template refused or of an attribute a decode's report named
-// ([isAtOrBelow]), and returns where the issues kept from that range now
-// end; the issues after to keep their order.
-func (e *engine) withdrawInside(from, to int, under []string) int {
+// rulesRange is the run of issues the rules of one node reported, at
+// positions from up to to, from the end of the rules to the end of the
+// node's visit ([engine.visit]).
+type rulesRange struct {
+	from, to int
+	// byPath is set where the end of the visit may withdraw the issues by
+	// their path or their rule: the node is bound to a template node, or the
+	// call's report of missing members names something at or below it. The
+	// issues are then pending until the end of the visit
+	// ([findings].pending), and those past the cap are stubs
+	// ([findings.omitsRule]).
+	byPath bool
+	// reads is set where one of the issues is a finding that gives way to
+	// the template's report of its list ([engine.withdrawGivenWay]), which
+	// the walk reads inside that list's attribute ([engine.readsAt]). The
+	// run is then the innermost of readers until the visit ends.
+	reads bool
+}
+
+// openRules returns the run of issues from up to to, not empty, that the
+// rules of node n reported, with byPath as [findings].byPath was while they
+// ran, and records what the rest of the visit reads of it. The visit closes
+// the run it opens ([engine.closeRules]).
+func (e *engine) openRules(n engineNode, from, to int, byPath bool) rulesRange {
+	r := rulesRange{from: from, to: to, byPath: byPath}
+	if byPath && e.found.cap > 0 {
+		e.pathReaders = append(e.pathReaders, pathReader{at: n.path, from: from, to: to, size: -1})
+	}
+	if n.bound != nil && slices.ContainsFunc(e.found.issues[from:to], isListMemberFinding) {
+		r.reads = true
+		e.readers = append(e.readers, r)
+	}
+	return r
+}
+
+// closeRules ends the run r of issues the rules of a node reported, which
+// now ends at end, once the node's visit has withdrawn what it withdraws:
+// each stub left in it is counted as omitted and dropped, and the issues
+// after it keep their order. Nothing after the run is pending on a position
+// inside it.
+func (e *engine) closeRules(r rulesRange, end int) {
+	if r.reads {
+		e.readers = e.readers[:len(e.readers)-1]
+	}
+	if !r.byPath {
+		return
+	}
+	f := &e.found
+	if f.cap > 0 {
+		e.pathReaders = e.pathReaders[:len(e.pathReaders)-1]
+	}
+	f.pending -= r.to - r.from
+	issues := f.issues
+	kept := issues[:r.from]
+	for _, iss := range issues[r.from:end] {
+		if isStub(iss) {
+			f.omitted++
+			continue
+		}
+		kept = append(kept, iss)
+	}
+	if len(kept) == end {
+		return
+	}
+	kept = append(kept, issues[end:]...)
+	clear(issues[len(kept):])
+	f.issues = kept
+}
+
+// readsAt reports whether the walk, visiting the attribute name of the node
+// of the innermost visit readers holds, reads the template's issues by their
+// path: the node's rules found the list name empty, or found that and the
+// absence of name as the list's alternative, a finding the template's report
+// of either withdraws ([engine.withdrawGivenWay]).
+func (e *engine) readsAt(name string) bool {
+	r := e.readers[len(e.readers)-1]
+	return slices.ContainsFunc(e.found.issues[r.from:r.to], func(iss Issue) bool {
+		if !isListMemberFinding(iss) {
+			return false
+		}
+		m := listMemberRules[iss.Rule]
+		return m.list == name || m.alternative != "" && m.alternative == name
+	})
+}
+
+// withdrawInside removes, from the issues the rules of the node at at
+// reported at positions from up to to, each one whose path is at or below
+// one of under, the paths of content the template refused or of an
+// attribute a decode's report named ([isAtOrBelow]), and returns where the
+// issues kept from that range now end; the issues after to keep their
+// order. A stub's path is the node's path followed by its own
+// ([stubAtOrBelow]).
+func (e *engine) withdrawInside(at issuePath, from, to int, under []string) int {
 	issues := e.found.issues
 	kept := issues[:from]
+	size := -1
 	for _, iss := range issues[from:to] {
-		if !slices.ContainsFunc(under, func(u string) bool { return isAtOrBelow(iss.Path, u) }) {
+		inside := func(u string) bool { return isAtOrBelow(iss.Path, u) }
+		if isStub(iss) {
+			if size < 0 {
+				size = at.size()
+			}
+			inside = func(u string) bool { return stubAtOrBelow(at, size, iss.Path, u) }
+		}
+		if !slices.ContainsFunc(under, inside) {
 			kept = append(kept, iss)
 		}
 	}
@@ -616,21 +762,31 @@ func isAtOrBelow(path, under string) bool {
 	return ok && (rest == "" || rest[0] == '/' || rest[0] == '[')
 }
 
+// stubAtOrBelow reports what isAtOrBelow reports of the path a stub stands
+// for, at.join(sub), and under, without writing that path: at is the path
+// of the node whose rules reported the stub, whose written length is size,
+// and under the path of content below that node, which the walk wrote while
+// the node's steps were on its path stack, so it begins with the node's
+// path. Below the root, the stub's path is the node's followed by sub; at
+// the root, sub stands alone, and "/" where it is empty.
+func stubAtOrBelow(at issuePath, size int, sub, under string) bool {
+	if at.n == 0 {
+		return isAtOrBelow(cmp.Or(sub, "/"), under)
+	}
+	return len(under) >= size && isAtOrBelow(sub, under[size:])
+}
+
 // checkIdentityAndType checks node n against the template node it binds to:
 // its archetype_node_id against the node's pin, then its RM type against the
 // node's. It reports whether the node is a
 // scalar leaf ([scalarLeaf]), a Go primitive under an AOM 1.4 short name,
 // which has no RM type to match.
 func (e *engine) checkIdentityAndType(n engineNode) (scalar bool) {
-	if iss, ok := identityIssue(n.bound, n.value, n.path); ok {
-		e.found.emit(iss)
-	}
+	e.found.checkIdentity(n.bound, n.value, n.path)
 	if scalar = scalarLeaf(n.bound, n.value); scalar {
 		return true
 	}
-	if iss, ok := rmTypeIssue(n.bound, n.value, n.path); ok {
-		e.found.emit(iss)
-	}
+	e.found.checkRMType(n.bound, n.value, n.path)
 	return false
 }
 
@@ -643,25 +799,26 @@ func (e *engine) checkIdentityAndType(n engineNode) (scalar bool) {
 // attributes are walked with the RM rules alone. A scalar leaf with no
 // primitive constraint, a C_PRIMITIVE_OBJECT with no item, allows any value
 // of its type and checks nothing. Where a part of the value
-// the constraint reads is absent, checkLeaf also returns the judgement the
-// walk holds until it has visited the node's attributes, and nil otherwise.
+// the constraint reads is absent, checkLeaf also reports that the walk holds
+// the judgement until it has visited the node's attributes
+// ([engine.settle]).
 // A CONSTRAINT_REF names a value set outside the SDK and checks nothing
 // locally: its path is listed in [Coverage.External], and the bound value's
 // attributes are visited against the node as at any other. A
 // C_CODE_REFERENCE that names a reference set and lists no code is listed
 // there too ([boundOutside]), and is judged by its code phrase as any other.
-func (e *engine) checkLeaf(n engineNode, scalar bool, class string) (*tcimpl.CompiledNode, *heldJudgement) {
+func (e *engine) checkLeaf(n engineNode, scalar bool, class string) (_ *tcimpl.CompiledNode, held bool) {
 	if n.bound.IsSlot() {
-		return nil, nil
+		return nil, false
 	}
 	pc := n.bound.PrimitiveConstraint()
 	if pc == nil {
 		if scalar {
-			return nil, nil
+			return nil, false
 		}
-		return n.bound, nil
+		return n.bound, false
 	}
-	held := e.judgeLeaf(n, class, pc)
+	held = e.judgeLeaf(n, class, pc)
 	if boundOutside(pc) {
 		e.external = append(e.external, n.path.String())
 	}
@@ -694,7 +851,7 @@ var constrainedParts = map[string][][]string{
 	"DV_ORDINAL":   {{"symbol", "defining_code", "code_string"}, {"value"}},
 }
 
-// The positions in [constrainedParts] of the parts [appendLeftIssues] tells
+// The positions in [constrainedParts] of the parts [leftJudgement] tells
 // apart.
 const (
 	quantityUnits = 0 // a DV_QUANTITY's units
@@ -711,17 +868,49 @@ func (s partSet) has(i int) bool {
 	return s&(1<<i) != 0
 }
 
+// partSteps holds, for each absent part of a value, the number of the
+// attributes that lead from the value to the first absent step on the way to
+// the part, where the RM rules report it: entry i for the part at position i
+// of its class's list in [constrainedParts], which a [partSet] has room for.
+type partSteps [8]uint8
+
 // heldJudgement is the judgement of a primitive constraint whose parts the
 // RM rules may still report as absent, held by the walk until it has
 // visited the node's attributes ([engine.judgeLeaf], [engine.settle]).
 type heldJudgement struct {
-	// parts holds the issue path of each absent part.
-	parts []string
+	// node is the path of the node judged, a handle valid until the end of
+	// the node's visit, where the judgement is settled; value is the node's
+	// value and pc the constraint, which judges the whole value there when
+	// it needs to.
+	node  issuePath
+	value any
+	pc    constraints.PrimitiveConstraint
+	// absent holds the absent parts; parts is the list of the parts of the
+	// value's class ([constrainedParts]) and steps, for each absent part,
+	// how many of its attributes lead to where the RM rules report it.
+	absent partSet
+	parts  [][]string
+	steps  partSteps
 	// from and to bound, in the issues the walk reported, those the
 	// constraint drew on what the absent parts leave.
 	from, to int
-	// whole holds the issues the constraint draws on the whole value.
-	whole []Issue
+	// past is set when those issues lay past the cap when the walk judged
+	// the node ([findings.pastCap]), and so does every issue the judgement
+	// may draw: the walk then wrote none of them, and left counts those it
+	// drew on what the parts leave.
+	past bool
+	left int
+	// hits is where, in the walk's record of the `required` reported at
+	// the absent parts of the judgements it holds ([findings].hits), those
+	// reported since the walk judged the node begin.
+	hits int
+}
+
+// heldHit is a `required` the walk reported, or left out past the cap, at
+// an absent part of a judgement it holds: the judgement's position in
+// [findings].held and the part's in its class's list.
+type heldHit struct {
+	judgement, part int
 }
 
 // judgeLeaf applies the primitive constraint pc to node n, of the bare RM
@@ -729,31 +918,51 @@ type heldJudgement struct {
 // attributes and a part of the value pc reads is absent
 // ([engine.absentParts]), the RM rules may report that part, and their
 // `required` there then stands for pc's finding: judgeLeaf reports what pc
-// judges of what the absent parts leave ([appendLeftIssues]) and returns
-// what pc judges of the whole value, which the walk holds until it has
-// visited the attributes and seen whether each absent part was reported
-// ([engine.settle]). Otherwise pc judges the whole value at once, as at the
-// depth limit, where the attributes are not visited, and judgeLeaf returns
-// nil.
-func (e *engine) judgeLeaf(n engineNode, class string, pc constraints.PrimitiveConstraint) *heldJudgement {
-	absent, parts := e.absentParts(n, class)
+// judges of what the absent parts leave ([leftJudgement]), holds the
+// judgement until the walk has visited the attributes and seen whether each
+// absent part was reported ([engine.settle]), and returns true. Otherwise pc
+// judges the whole value at once, as at the depth limit, where the
+// attributes are not visited, and judgeLeaf returns false. Where the issues
+// it would report lie past the cap, it counts them and writes none of them,
+// neither path nor detail.
+func (e *engine) judgeLeaf(n engineNode, class string, pc constraints.PrimitiveConstraint) bool {
+	absent, steps := e.absentParts(n, class)
 	if absent == 0 {
-		e.found.issues = appendPrimitiveIssues(e.found.issues, n.value, n.path, pc)
-		return nil
+		e.found.reportPrimitive(n.value, n.path, pc)
+		return false
 	}
-	from := len(e.found.issues)
-	e.found.issues = appendLeftIssues(e.found.issues, n, class, absent, pc)
-	return &heldJudgement{
-		parts: parts,
-		from:  from,
-		to:    len(e.found.issues),
-		whole: appendPrimitiveIssues(nil, n.value, n.path, pc),
+	f := &e.found
+	h := heldJudgement{
+		node:   n.path,
+		value:  n.value,
+		pc:     pc,
+		absent: absent,
+		parts:  constrainedParts[class],
+		steps:  steps,
+		from:   len(f.issues),
+		hits:   len(f.hits),
 	}
+	// What the judgement reports, and what it may report in its place,
+	// lands where the first of its issues would: past the cap, so are all.
+	h.past = f.pastCap() && !f.reads(LayerTemplate)
+	if value, left, ok := leftJudgement(n.value, class, absent, pc); ok {
+		if h.past {
+			h.left = len(primitiveViolations(left, value))
+		} else {
+			f.issues = appendPrimitiveIssues(f.issues, value, n.path, left)
+		}
+	}
+	h.to = len(f.issues)
+	// Until settle, the issues of the judgement may be replaced.
+	f.pending += h.to - h.from
+	f.held = append(f.held, h)
+	return true
 }
 
-// appendLeftIssues appends to issues what the primitive constraint pc,
-// bound to node n of the bare RM class class, judges of what the absent
-// parts of n's value leave:
+// leftJudgement returns what the primitive constraint pc, bound to a value
+// of the bare RM class class, judges of what the absent parts of value
+// leave: the value and the constraint that judges it, with ok set, and ok
+// unset where nothing is left to judge:
 //
 //   - of a CODE_PHRASE, the terminology: a C_CODE_PHRASE, or the one a
 //     C_CODE_REFERENCE carries, judges it by its own rule, its code list set
@@ -771,29 +980,29 @@ func (e *engine) judgeLeaf(n engineNode, class string, pc constraints.PrimitiveC
 //
 // Any other constraint is left nothing to judge: those of a DV_COUNT, a
 // DV_BOOLEAN and a temporal short name read the one part.
-func appendLeftIssues(issues []Issue, n engineNode, class string, absent partSet, pc constraints.PrimitiveConstraint) []Issue {
+func leftJudgement(value any, class string, absent partSet, pc constraints.PrimitiveConstraint) (any, constraints.PrimitiveConstraint, bool) {
 	switch class {
 	case "CODE_PHRASE":
 		if cp, ok := constraints.CodePhraseOf(pc); ok {
-			return appendPrimitiveIssues(issues, n.value, n.path, constraints.CodePhrase{Terminology: cp.Terminology})
+			return value, constraints.CodePhrase{Terminology: cp.Terminology}, true
 		}
 	case "DV_QUANTITY":
 		if q, ok := pc.(constraints.DvQuantity); ok && !absent.has(quantityUnits) {
-			return appendPrimitiveIssues(issues, n.value, n.path, unboundedMagnitudes(q))
+			return value, unboundedMagnitudes(q), true
 		}
 	case "DV_ORDINAL":
-		in, ok := ordinalOf(n.value)
+		in, ok := ordinalOf(value)
 		if !ok || (absent.has(ordinalSymbol) && absent.has(ordinalValue)) {
-			return issues
+			return nil, nil, false
 		}
 		if absent.has(ordinalSymbol) {
-			return appendPrimitiveIssues(issues, in.Value, n.path, pc)
+			return in.Value, pc, true
 		}
 		if !ordinalAdmitsSymbol(pc, in.Symbol) {
-			return appendPrimitiveIssues(issues, n.value, n.path, pc)
+			return value, pc, true
 		}
 	}
-	return issues
+	return nil, nil, false
 }
 
 // unboundedMagnitudes returns a copy of q whose entries' magnitude ranges
@@ -821,61 +1030,129 @@ func ordinalAdmitsSymbol(pc constraints.PrimitiveConstraint, symbol constraints.
 
 // absentParts returns the parts of node n's value, of the bare RM class
 // class, that a primitive constraint reads ([constrainedParts]) and that are
-// absent where the RM rules may report them, with the issue path of each, in
-// the order of the class's list. They may when the walk visits the node's
-// attributes, which it does on a value of a registered RM class short of the
-// depth limit. A part is absent when the generated access reads a step on
-// the way to it as absent, nil, a nil pointer, an empty string or a value
-// struct it reads as empty, such as an omitted ordinal symbol, or when the
-// call's report of missing members names a step ([WithMissing]): a number
-// or a boolean is absent only where the report names it, its zero being a
-// value in a value built in Go. The part's path is the path of the first
-// absent step, where the RM rules report a missing mandatory attribute.
-// Whether they do depends on the role of the node that holds the step, a
+// absent where the RM rules may report them, with, for each, how many of
+// its attributes lead to the first absent step on the way to it, where the
+// RM rules report a missing mandatory attribute. They may when the walk
+// visits the node's attributes, which it does on a value of a registered RM
+// class short of the depth limit. A part is absent when the generated access
+// reads a step on the way to it as absent, nil, a nil pointer, an empty
+// string or a value struct it reads as empty, such as an omitted ordinal
+// symbol, or when the call's report of missing members names a step
+// ([WithMissing]): a number or a boolean is absent only where the report
+// names it, its zero being a value in a value built in Go. Whether the RM
+// rules report it depends on the role of the node that holds the step, a
 // DV_SCALE symbol's code_string being one they let be blank, and on whether
 // the walk reaches the step before a limit stops it: the walk sees that once
 // it has visited the attributes ([engine.settle]). A primitive leaf is read
-// without its value ([rmaccess.Peek]), and a path is written only for an
-// absent part, so nothing is allocated while no part is absent.
-func (e *engine) absentParts(n engineNode, class string) (absent partSet, paths []string) {
+// without its value ([rmaccess.Peek]), and no path is written, so nothing
+// is allocated.
+func (e *engine) absentParts(n engineNode, class string) (absent partSet, steps partSteps) {
 	parts, ok := constrainedParts[class]
 	if !ok || n.depth >= e.maxDepth || !rmaccess.Covers(n.value) {
-		return 0, nil
+		return 0, steps
 	}
-	for i, steps := range parts {
-		value, path, missing := n.value, n.path, n.missing
-		for _, name := range steps {
-			path = e.path.attribute(path, name)
+	for i, names := range parts {
+		value, missing := n.value, n.missing
+		for k, name := range names {
 			missing = missing.child(name)
 			v, present, leaf := rmaccess.Peek(value, name)
 			if !present || missing.marked() || (!leaf && (v == nil || rmaccess.IsTypedNilPointer(v))) {
 				absent |= 1 << i
-				paths = append(paths, path.String())
+				steps[i] = uint8(k + 1)
 				break
 			}
 			value = v
 		}
 	}
-	return absent, paths
+	return absent, steps
 }
 
-// settle settles the judgement h held at a node once the walk has visited
-// the node's attributes. Where the walk reported each absent part as
-// `required`, those findings stand for the constraint's, and the issues the
-// constraint drew on what the parts leave stay as they are. Where it did
-// not report one, because the part is one the RM rules let be blank or a
-// limit stopped the walk before it reached the part, the issues the
-// constraint draws on the whole value take their place, so each part is
-// reported either way, in walk order. No issue at or before h's was removed
-// while the attributes were visited: a node below withdraws only issues
-// reported after its own visit began ([engine.withdrawInside]).
-func (e *engine) settle(h *heldJudgement) {
-	later := e.found.issues[h.to:]
-	for _, part := range h.parts {
-		if !slices.ContainsFunc(later, func(iss Issue) bool { return iss.Code == "required" && iss.Path == part }) {
-			e.found.issues = slices.Replace(e.found.issues, h.from, h.to, h.whole...)
-			return
+// noteRequired records a `required` the walk reports, or leaves out past
+// the cap, at path, where it is at an absent part of a judgement the walk
+// holds ([findings].hits). It compares path with the part's path by their
+// steps ([issuePath.isAttributesOf]) and writes neither. path is below the
+// node of each judgement held, whose visit is open.
+//
+// [findings.checkMandatory] is the one caller. Below a held node the walk
+// applies the Reference Model rules alone, since a primitive constraint's
+// leaf declares no attribute, so no template `required` lands at a part; and
+// no constrained part is a list, so a nil item's `required` never does.
+func (f *findings) noteRequired(path issuePath) {
+	for j := range f.held {
+		h := &f.held[j]
+		for i, names := range h.parts {
+			if h.absent.has(i) && path.isAttributesOf(h.node.n, names[:h.steps[i]]) {
+				f.hits = append(f.hits, heldHit{judgement: j, part: i})
+			}
 		}
+	}
+}
+
+// settle settles the innermost judgement the walk holds once it has visited
+// the attributes of the judgement's node. Where the walk reported each
+// absent part as `required`, those findings stand for the constraint's, and
+// the issues the constraint drew on what the parts leave stay as they are.
+// Where it did not report one, because the part is one the RM rules let be
+// blank or a limit stopped the walk before it reached the part, the issues
+// the constraint draws on the whole value take their place, so each part is
+// reported either way, in walk order. A `required` a trial reported and
+// withdrew is no report ([engine.truncate]). No issue at or before the
+// judgement's was removed while the attributes were visited: a node below
+// withdraws only issues reported after its own visit began
+// ([engine.withdrawInside]).
+//
+// Under a cap, an issue of the judgement that can never be among the first
+// cap issues the call keeps is counted as omitted and not kept, and a
+// finding of the whole value that takes the place of the judgement's is
+// written only where it may be among them: every issue the walk holds before
+// it is kept ahead of it but the pending ones, which all lie before the
+// judgement's at its settling, and so is every issue of the judgement before
+// it. Where the judgement's issues lay past the cap when the walk judged the
+// node, none was written, and settle counts those that stand.
+func (e *engine) settle() {
+	f := &e.found
+	j := len(f.held) - 1
+	h := f.held[j]
+	clear(f.held[j:]) // the value and the constraint are not kept past the judgement
+	f.held = f.held[:j]
+	f.pending -= h.to - h.from
+	reported := true
+	for i := range h.parts {
+		if h.absent.has(i) && !slices.Contains(f.hits[h.hits:], heldHit{judgement: j, part: i}) {
+			reported = false
+			break
+		}
+	}
+	later := slices.DeleteFunc(f.hits[h.hits:], func(hit heldHit) bool { return hit.judgement == j })
+	f.hits = f.hits[:h.hits+len(later)]
+	if h.past {
+		if reported {
+			f.omitted += h.left
+		} else {
+			f.omitted += len(primitiveViolations(h.pc, h.value))
+		}
+		return
+	}
+	// room is how many issues of the judgement, from its first, may still be
+	// among the first cap, -1 for all: the issue at from+i is past the cap
+	// once from+i, less the pending issues before it, reaches cap.
+	room := -1
+	if f.cap > 0 && !f.reads(LayerTemplate) {
+		room = max(0, f.cap+f.pending-h.from)
+	}
+	if !reported {
+		whole := primitiveViolations(h.pc, h.value)
+		n := len(whole)
+		if room >= 0 {
+			n = min(n, room)
+		}
+		f.omitted += len(whole) - n
+		f.issues = slices.Replace(f.issues, h.from, h.to, appendViolationIssues(nil, whole[:n], h.node)...)
+		return
+	}
+	if room >= 0 && h.to-h.from > room {
+		f.omitted += h.to - h.from - room
+		f.issues = slices.Delete(f.issues, h.from+room, h.to)
 	}
 }
 
@@ -915,7 +1192,15 @@ func (e *engine) settle(h *heldJudgement) {
 // injects only attributes the template does not declare, so a name the
 // template declares is never also an injected one, and no class's table
 // walks more attributes than the mark holds ([attrMarks]).
-func (e *engine) visitAttributes(n engineNode, class string, entry classEntry) {
+//
+// reads is set where n's rules found a list empty that the template may
+// report too ([rulesRange].reads): inside that list's attribute, or its
+// alternative's, where the template declares it, the walk reads the
+// template's issues by their path, so the cap leaves none of them out
+// ([findings].readTemplate). An attribute visited from the class's table
+// carries no template declaration, so the template reports nothing inside
+// it, and the walk reads nothing there.
+func (e *engine) visitAttributes(n engineNode, class string, entry classEntry, reads bool) {
 	var table *classAttributeTable
 	if rmaccess.Covers(n.value) {
 		table = entry.attrs
@@ -937,7 +1222,14 @@ func (e *engine) visitAttributes(n engineNode, class string, entry classEntry) {
 			}
 			a, visited := declaredAttr(n, decl, walked)
 			if visited {
+				open := reads && e.readsAt(a.name)
+				if open {
+					e.found.readTemplate++
+				}
 				e.visitAttribute(&n, class, &a)
+				if open {
+					e.found.readTemplate--
+				}
 			} else if decl.NotInRM() {
 				e.leaveOutNotInRM(n.path, decl.Name(), leftOutFrom)
 			}
@@ -1123,7 +1415,7 @@ func (e *engine) visitReading(n *engineNode, class string, a *engineAttr) {
 		return
 	}
 	attrPath := e.path.attribute(n.path, a.name)
-	if reported && a.mandatory {
+	if reported && a.mandatory && e.records(attrPath) {
 		e.absent = append(e.absent, attrPath.String())
 	}
 	if a.decl == nil && (r.leaf || primitiveLeaf(r.value, a)) {
@@ -1240,7 +1532,7 @@ func (e *engine) visitDeclaredSingle(n *engineNode, a *engineAttr, r *attrReadin
 		return
 	}
 	if isProhibited(a.decl) {
-		e.refuse(prohibitedIssue(a.decl, n.value, attrPath))
+		e.refuse(attrPath, func() Issue { return prohibitedIssue(a.decl, n.value, attrPath) })
 		return
 	}
 	children := allowedChildren(a.decl)
@@ -1251,7 +1543,7 @@ func (e *engine) visitDeclaredSingle(n *engineNode, a *engineAttr, r *attrReadin
 	var buf [4]*tcimpl.CompiledNode
 	tier := rmbind.Tier(buf[:0], children, r.value, anyChild)
 	if len(tier) == 0 {
-		e.refuse(typeRefusal(a.decl, children, r.value, attrPath))
+		e.refuse(attrPath, func() Issue { return typeRefusal(a.decl, children, r.value, attrPath) })
 		return
 	}
 	at := engineNode{value: r.value, rmType: runtimeRMType(r.value, a.rmType), path: attrPath, role: role, depth: n.depth + 1, bound: tier[0], missing: r.missing}
@@ -1266,13 +1558,11 @@ func (e *engine) visitDeclaredSingle(n *engineNode, a *engineAttr, r *attrReadin
 // its bound child, a child the template allows that admits the value's type.
 // A slot child whose assertions the value's archetype id does not satisfy
 // refuses it instead: that is reported once, as `slot_fill`
-// ([slotRefusal]), and the value is not walked.
+// ([slotRefuses]), and the value is not walked.
 func (e *engine) admitSingle(decl *tcimpl.CompiledAttribute, v engineNode) {
-	if v.bound.IsSlot() {
-		if refusal, refused := slotRefusal(decl, v.bound, v.value, v.path); refused {
-			e.refuse(refusal)
-			return
-		}
+	if v.bound.IsSlot() && slotRefuses(v.bound, v.value) {
+		e.refuse(v.path, func() Issue { return slotRefusal(decl, v.bound, v.value, v.path) })
+		return
 	}
 	e.walk(v)
 }
@@ -1293,7 +1583,7 @@ func (e *engine) admitSingle(decl *tcimpl.CompiledAttribute, v engineNode) {
 // each child's occurrences. A list the template leaves optional by its
 // existence ([optionalList]) has its children counted when it is absent
 // too; while it holds no item, absent or present, the children counted are
-// those that ask a list for a member ([appendMissingChildIssues]), and its
+// those that ask a list for a member ([engine.reportOccurrences]), and its
 // child count is not reported: canonical JSON leaves out most empty optional
 // lists, and canonical XML every empty list, so the two are judged alike.
 // Then each
@@ -1313,12 +1603,12 @@ func (e *engine) visitDeclaredItems(n *engineNode, a *engineAttr, r *attrReading
 		if optionalList(a.decl) {
 			// No item binds to any child, so each child that asks the
 			// list for a member is missing.
-			e.found.issues = appendMissingChildIssues(e.found.issues, a.decl, attrPath)
+			e.reportOccurrences(a.decl, tcimpl.ChildNodes(a.decl), nil, attrPath, true)
 		}
 		return
 	}
 	if r.count > 0 && isProhibited(a.decl) {
-		e.refuse(prohibitedIssue(a.decl, n.value, attrPath))
+		e.refuse(attrPath, func() Issue { return prohibitedIssue(a.decl, n.value, attrPath) })
 		return
 	}
 	children := tcimpl.ChildNodes(a.decl)
@@ -1339,38 +1629,39 @@ func (e *engine) visitDeclaredItems(n *engineNode, a *engineAttr, r *attrReading
 		for i, item := range r.items {
 			switch {
 			case bound[i] == nil:
-				e.refuse(unboundItemIssue(a.decl, children, item, byNodeID[i], e.path.item(attrPath, e.preds[from+i])))
+				itemPath := e.path.item(attrPath, e.preds[from+i])
+				e.refuse(itemPath, func() Issue { return unboundItemIssue(a.decl, children, item, byNodeID[i], itemPath) })
 			case !slices.Contains(allowed, bound[i]):
 				// The child's occurrences, reported with the counts below,
 				// are the one report for the item.
-				e.refused = append(e.refused, e.path.item(attrPath, e.preds[from+i]).String())
+				if itemPath := e.path.item(attrPath, e.preds[from+i]); e.records(itemPath) {
+					e.refused = append(e.refused, itemPath.String())
+				}
 			default:
 				admitted[i] = true
 			}
 		}
 	}
-	countIssue, countOut := childCountIssue(a.decl, r.count, attrPath)
-	var occurrences []Issue
-	switch {
-	case r.count == 0 && optionalList(a.decl):
-		// An empty optional list reads as an absent one: its child count
-		// is not reported, and its children are counted as an absent
-		// list's are.
+	countOut := childCountOut(a.decl, r.count)
+	// An empty optional list reads as an absent one: its child count is not
+	// reported, and its children are counted as an absent list's are.
+	missing := r.count == 0 && optionalList(a.decl)
+	if missing {
 		countOut = false
-		occurrences = appendMissingChildIssues(nil, a.decl, attrPath)
-	case binds:
-		occurrences = appendOccurrenceIssues(nil, a.decl, children, bound, attrPath)
 	}
+	counted := missing || binds
 	if r.count == 0 && (a.shape.multiValued() || a.decl.Cardinality() == template.Multiple) {
 		// The template reports the container itself by its child count, or
 		// by the occurrences of a child that has no id of its own, which are
 		// written at the container's path ([optChildPaths]).
-		e.checkEmpty(n, a, attrPath, countOut || reportsAt(occurrences, attrPath))
+		e.checkEmpty(n, a, attrPath, countOut || counted && occurrencesAtList(a.decl, children, bound, missing))
 	}
-	if countOut {
-		e.found.emit(countIssue)
+	if countOut && !e.found.omits(LayerTemplate) {
+		e.found.emit(childCountIssue(a.decl, r.count, attrPath))
 	}
-	e.found.issues = append(e.found.issues, occurrences...)
+	if counted {
+		e.reportOccurrences(a.decl, children, bound, attrPath, missing)
+	}
 	switch {
 	case len(children) == 0:
 		e.walkUnconstrained(n, a, r, attrPath, role)
@@ -1413,7 +1704,7 @@ func (e *engine) dropBindings(m bindingMark) {
 // reading the generator's Required policy shares makes it ask for the
 // container too. While the list holds no item, absent or present, only the
 // children that ask a list for a member are counted
-// ([appendMissingChildIssues]), and the list's own child count, which binds
+// ([engine.reportOccurrences]), and the list's own child count, which binds
 // only a container that exists (ADL 1.4: "optional, but if present"), is
 // not reported, since canonical JSON leaves out most empty optional lists,
 // and canonical XML every empty list. A list the template requires by its
@@ -1424,43 +1715,169 @@ func optionalList(attr *tcimpl.CompiledAttribute) bool {
 	return attr.Cardinality() == template.Multiple && !tcimpl.LowerAtLeastOne(attr.Existence())
 }
 
-// appendMissingChildIssues appends to issues, for the multi-valued
-// attribute attr at attrPath, which holds no item, the occurrences issue of
-// each child that asks such a list for a member
-// ([tcimpl.MandatoryListChildren]), the one the example generator's
-// Required policy builds members of: no item binds to it, so it appears 0
-// times. The issue is the one [appendOccurrenceIssues] writes for a child
-// the items miss ([occurrencesIssue]), at the path the child has among all the attribute's
-// children ([optChildPaths]). A list the template prohibits, one of
-// primitive values, and the children of an attribute the template writes
-// as single-valued draw none.
-func appendMissingChildIssues(issues []Issue, attr *tcimpl.CompiledAttribute, attrPath issuePath) []Issue {
-	children := tcimpl.ChildNodes(attr)
+// reportOccurrences reports, for the multi-valued attribute attr at
+// attrPath, whose OPT children are children and whose items bind to the
+// children bound holds, a `cardinality` issue, rule occurrences, for each
+// child the template counts outside its occurrences ([outOfOccurrences]),
+// unless the call leaves it out past its cap ([findings.omits]). Where
+// missing is set, the list holds no item, and the children counted are
+// those that ask such a list for a member ([tcimpl.MandatoryListChildren]),
+// the ones the example generator's Required policy builds members of: no
+// item binds to one, so it appears 0 times. A list the template prohibits,
+// one of primitive values, and the children of an attribute the template
+// writes as single-valued draw none of those. A child is written at the
+// path it has among all the attribute's children ([optChildPaths]), which
+// are written only for an issue the call keeps.
+func (e *engine) reportOccurrences(attr *tcimpl.CompiledAttribute, children, bound []*tcimpl.CompiledNode, attrPath issuePath, missing bool) {
 	var childPath []string
-	for c := range tcimpl.MandatoryListChildren(attr) {
+	for i, got := range outOfOccurrences(attr, children, bound, missing) {
+		if e.found.omits(LayerTemplate) {
+			continue
+		}
 		if childPath == nil {
 			childPath = optChildPaths(attrPath.String(), children)
 		}
-		issues = append(issues, occurrencesIssue(childPath[slices.Index(children, c)], c, 0, attr))
+		e.found.emit(occurrencesIssue(childPath[i], children[i], got, attr))
 	}
-	return issues
 }
 
-// reportsAt reports whether one of issues is at path. The path is written
-// only when there is an issue to compare it with.
-func reportsAt(issues []Issue, path issuePath) bool {
-	if len(issues) == 0 {
-		return false
+// refuse reports content the template does not admit, at path, which the
+// walk does not enter: the one issue build returns, built only where the
+// call keeps it ([findings.omits]). The content's path is recorded in
+// refused as [engine.records] says.
+func (e *engine) refuse(path issuePath, build func() Issue) {
+	if !e.found.omits(LayerTemplate) {
+		e.found.emit(build())
 	}
-	at := path.String()
-	return slices.ContainsFunc(issues, func(iss Issue) bool { return iss.Path == at })
+	if e.records(path) {
+		e.refused = append(e.refused, path.String())
+	}
 }
 
-// refuse reports iss, the one issue for content the template does not admit,
-// at the path of that content, which the walk does not enter.
-func (e *engine) refuse(iss Issue) {
-	e.found.emit(iss)
-	e.refused = append(e.refused, iss.Path)
+// records reports whether the walk records path, of refused content or of an
+// attribute read as absent, in refused or absent. With no cap on the issues,
+// it always does: the issue that reports the content holds the same string,
+// written once. Under a cap that issue may be left out, so the walk records
+// the path only where it may withdraw a finding by it: a finding of an open
+// visit's rules, which the end of that visit may withdraw by its path
+// ([engine].pathReaders), lies at or below path. The rules of a node report
+// all their findings before the walk visits the node's attributes, so every
+// finding path can withdraw is known when the walk records it, and path,
+// which lies below each open visit's node, is never written to tell.
+func (e *engine) records(path issuePath) bool {
+	return e.found.cap == 0 || e.readsAtOrBelow(path)
+}
+
+// pathReader is the run of findings, at positions from up to to of the
+// issues, that the rules of the node at at reported, which the end of the
+// node's visit may withdraw by their path; size is the written length of at
+// once read ([issuePath.size]), -1 before.
+type pathReader struct {
+	at             issuePath
+	from, to, size int
+}
+
+// readsAtOrBelow reports whether a finding of an open visit's rules
+// ([engine].pathReaders) may lie at or below path, a path below the node of
+// each open visit, which it reads by its steps without writing it
+// ([tailAtOrBelow]). What a finding's path adds to its node's is a stub's own
+// path ([findings.omitsRule]), or what follows the node's written path in an
+// issue's: a rule's finding is at its node's path or below it by attributes.
+// Where an issue's path is shorter than its node's, it reports true.
+func (e *engine) readsAtOrBelow(path issuePath) bool {
+	for i := range e.pathReaders {
+		r := &e.pathReaders[i]
+		for _, iss := range e.found.issues[r.from:r.to] {
+			tail := iss.Path
+			switch {
+			case isStub(iss):
+				if r.at.n == 0 {
+					tail = cmp.Or(tail, "/") // at the root a sub-path stands alone
+				}
+			case r.at.n > 0:
+				if r.size < 0 {
+					r.size = r.at.size()
+				}
+				if len(tail) < r.size {
+					return true
+				}
+				tail = tail[r.size:]
+			}
+			if tailAtOrBelow(path, r.at.n, tail) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// tailAtOrBelow reports whether a path that runs along the first from steps
+// of p, written, and then reads tail can lie at or below p, reading p's
+// steps after from without writing them. An attribute's step must begin what
+// is left of tail as "/name". An item's predicate, which begins with "[",
+// is taken to match wherever what is left of tail begins with "[", and one
+// written as nothing matches nothing. So it reports true wherever
+// [isAtOrBelow] does on the written paths, and is exact where tail holds no
+// predicate past the steps it matched. Where p spans no step past from, any
+// path along p is at or below it.
+func tailAtOrBelow(p issuePath, from int, tail string) bool {
+	for i := from; i < p.n; i++ {
+		s := &p.stack.steps[i]
+		if s.isItem {
+			if s.item.kind == predicateNone {
+				continue
+			}
+			return tail != "" && tail[0] == '['
+		}
+		name, ok := strings.CutPrefix(tail, "/")
+		if !ok {
+			return false
+		}
+		if tail, ok = strings.CutPrefix(name, s.attr); !ok {
+			return false
+		}
+	}
+	return tail == "" || tail[0] == '/' || tail[0] == '['
+}
+
+// dropUnread drops, from records, refused or absent, the paths recorded
+// since position from that no finding of an open visit's rules lies at or
+// below any more, under a cap on the issues, once the visit whose findings
+// they were recorded for has ended ([engine.records]), and returns what is
+// left. Each path it reads was recorded inside the visit of the node of each
+// open visit, so it begins with that node's path ([stubAtOrBelow]).
+func (e *engine) dropUnread(records []string, from int) []string {
+	kept := records[:from]
+	for _, path := range records[from:] {
+		if e.readsString(path) {
+			kept = append(kept, path)
+		}
+	}
+	clear(records[len(kept):])
+	return kept
+}
+
+// readsString reports what [engine.readsAtOrBelow] reports, exactly, of a
+// path already written.
+func (e *engine) readsString(path string) bool {
+	for i := range e.pathReaders {
+		r := &e.pathReaders[i]
+		for _, iss := range e.found.issues[r.from:r.to] {
+			if !isStub(iss) {
+				if isAtOrBelow(iss.Path, path) {
+					return true
+				}
+				continue
+			}
+			if r.size < 0 {
+				r.size = r.at.size()
+			}
+			if stubAtOrBelow(r.at, r.size, iss.Path, path) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // checkAbsent reports the attribute a of node n, which the template declares
@@ -1476,8 +1893,10 @@ func (e *engine) refuse(iss Issue) {
 // attribute that class does not list draws no RM finding, whatever
 // mandatory bit the compiled template carries for it.
 func (e *engine) checkAbsent(n *engineNode, a *engineAttr, attrPath issuePath) {
-	if iss, required := absentIssue(a.decl, n.value, attrPath, a.shape != shapeSingle); required {
-		e.found.emit(iss)
+	if templateRequires(a.decl) {
+		if !e.found.omits(LayerTemplate) {
+			e.found.emit(absentIssue(a.decl, n.value, attrPath, a.shape != shapeSingle))
+		}
 		return
 	}
 	if a.mandatory {
@@ -1498,8 +1917,10 @@ func (e *engine) checkAbsent(n *engineNode, a *engineAttr, attrPath issuePath) {
 // no mandatory rule, as the RM rules alone read it, however the template
 // declares it.
 func (e *engine) checkEmpty(n *engineNode, a *engineAttr, attrPath issuePath, reported bool) {
-	if iss, required := emptyIssue(a.decl, n.value, attrPath, asksForMember(n, a.name)); required {
-		e.found.emit(iss)
+	if templateAsksForMember(a.decl, asksForMember(n, a.name)) {
+		if !e.found.omits(LayerTemplate) {
+			e.found.emit(emptyIssue(a.decl, n.value, attrPath))
+		}
 		return
 	}
 	if a.mandatory && a.shape.multiValued() && !reported {

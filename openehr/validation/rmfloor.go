@@ -180,12 +180,98 @@ func ValidateRMDemographic(party rm.Party) Result {
 // findings is what the Reference Model rules report into during one walk:
 // the issues, in the order the walk found them, and the class of every node
 // whose rules ran. The rule bodies are its methods, so each reports where the
-// walk is; it holds no walk state of its own.
+// walk is. It also holds what the cap on the issues a call keeps
+// ([Limits.Issues]) needs to tell whether an issue about to be reported can
+// be left out, which the walk keeps up to date ([findings.omits]).
 type findings struct {
 	issues []Issue
 	// visited holds the class of every node whose rules ran, by its index
 	// in the inventory's rules ([classRules]), for [Coverage.Unevaluated].
 	visited indexSet
+
+	// cap is the most issues the call keeps, 0 for no cap.
+	cap int
+	// omitted counts the issues found and left out of issues: those past
+	// the cap that no later step of the walk reads, each counted once
+	// nothing can withdraw it but a trial ([walkMark]).
+	omitted int
+	// pending counts the issues held in issues that a later step may still
+	// withdraw by their path or replace: those of the rules of a node whose
+	// visit is open, where [findings].byPath was set while they ran, and
+	// those of a judgement the walk holds ([heldJudgement]).
+	pending int
+	// byPath is set while the rules of a node run whose findings the end of
+	// its visit may withdraw by their path or their rule: a node the
+	// template binds, or one the call's report of missing members names
+	// something at or below ([engine.visit]).
+	byPath bool
+	// readTemplate counts the open places where a later step reads the
+	// template's issues by their path: an attribute of a node whose rules
+	// found its list empty, inside which the template's report of the list
+	// withdraws that finding ([engine.withdrawGivenWay]).
+	readTemplate int
+	// held holds the judgements the walk holds, outermost first
+	// ([heldJudgement]), and hits, in walk order, each `required` reported
+	// below their nodes, or left out past the cap, at one of their absent
+	// parts ([findings.noteRequired]): what settling each reads of the
+	// issues reported below its node ([engine.settle]), so that the walk
+	// writes no issue there for it. A trial withdraws the hits it recorded
+	// as it withdraws the issues ([walkMark]).
+	held []heldJudgement
+	hits []heldHit
+}
+
+// stubDetail marks a stub ([findings.omitsRule]): an issue past the cap,
+// held in issues only until the end of its node's visit, whose Path holds
+// what its path adds to the node's. No issue's detail is ever this text.
+const stubDetail = "\x00stub"
+
+// pastCap reports whether no issue reported now can be among the first cap
+// issues the call keeps, whatever the walk withdraws later: the issues
+// reported so far that nothing can withdraw but a trial the new issue is in
+// too are cap or more, and an issue added later only lands after them.
+func (f *findings) pastCap() bool {
+	return f.cap > 0 && len(f.issues)+f.omitted-f.pending >= f.cap
+}
+
+// omits reports whether an issue of layer that the walk is about to report
+// can be left out of what the call keeps: it lies past the cap
+// ([findings.pastCap]), and no open step reads issues of its kind by their
+// path. It then counts the issue as omitted, and the caller writes nothing
+// of it, neither path nor detail. A check outside the rules of a node's
+// class asks it; the rules ask [findings.omitsRule].
+func (f *findings) omits(layer Layer) bool {
+	if !f.pastCap() || f.reads(layer) {
+		return false
+	}
+	f.omitted++
+	return true
+}
+
+// reads reports whether an open step reads the issues of layer reported
+// now by their path ([findings].readTemplate).
+func (f *findings) reads(layer Layer) bool {
+	return layer == LayerTemplate && f.readTemplate > 0
+}
+
+// omitsRule reports, as [findings.omits] does for an issue of the RM layer,
+// whether the issue a rule of a node's class is about to report, of code and
+// under rule, can be left out. Where the end of the node's visit may
+// withdraw the node's findings ([findings].byPath), it holds a stub in place
+// of the issue: its code and rule, and as its path sub, what the issue's
+// path adds to the node's, "" for the node's own path. A stub costs no path
+// and no detail, and the end of the visit counts it as omitted unless it
+// withdraws it ([engine.closeRules]).
+func (f *findings) omitsRule(code, rule, sub string) bool {
+	if !f.pastCap() || f.reads(LayerRM) {
+		return false
+	}
+	if f.byPath {
+		f.emit(Issue{Path: sub, Code: code, Layer: LayerRM, Rule: rule, Detail: stubDetail})
+		return true
+	}
+	f.omitted++
+	return true
 }
 
 // floorRole is what the RM rules know of a node from where it sits, beyond
@@ -221,9 +307,19 @@ func childRole(class string, role floorRole, attr string) floorRole {
 }
 
 // emit appends i to the issues found. Every issue of an RM rule is an
-// [Error], the zero Severity, so no site sets it.
+// [Error], the zero Severity, so no site sets it. An issue a node's rules
+// report while [findings].byPath is set is pending until the end of the
+// node's visit.
 func (f *findings) emit(i Issue) {
 	f.issues = append(f.issues, i)
+	if f.byPath {
+		f.pending++
+	}
+}
+
+// isStub reports whether iss is a stub ([findings.omitsRule]).
+func isStub(iss Issue) bool {
+	return iss.Detail == stubDetail
 }
 
 // checkMandatory applies the mandatory-presence rule to the RM-mandatory
@@ -239,33 +335,44 @@ func (f *findings) emit(i Issue) {
 // value the node's role lets be blank ([mayBeBlank]). No invariant the
 // inventory says this rule decides, such as LOCATABLE.Archetype_node_id_valid,
 // is about one of those, so each is decided on every class subject to it
-// ([invariantChecks]).
+// ([invariantChecks]). A `required` it reports, or leaves out past the cap,
+// is noted for each judgement the walk holds at whose absent part it lies
+// ([findings.noteRequired]), as checkNilItem's is.
 func (f *findings) checkMandatory(rmType, attr string, attrPath issuePath, multiValued, present bool, items int) {
+	if !present && len(f.held) > 0 {
+		f.noteRequired(attrPath)
+	}
 	switch {
 	case !present && multiValued:
-		f.emit(Issue{
-			Path:   attrPath.String(),
-			Code:   "required",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: fmt.Sprintf("RM-mandatory multi-valued attribute %q absent on %s", attr, rmType),
-		})
+		if !f.omits(LayerRM) {
+			f.emit(Issue{
+				Path:   attrPath.String(),
+				Code:   "required",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: fmt.Sprintf("RM-mandatory multi-valued attribute %q absent on %s", attr, rmType),
+			})
+		}
 	case !present:
-		f.emit(Issue{
-			Path:   attrPath.String(),
-			Code:   "required",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: fmt.Sprintf("RM-mandatory attribute %q absent on %s", attr, rmType),
-		})
+		if !f.omits(LayerRM) {
+			f.emit(Issue{
+				Path:   attrPath.String(),
+				Code:   "required",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: fmt.Sprintf("RM-mandatory attribute %q absent on %s", attr, rmType),
+			})
+		}
 	case multiValued && items == 0:
-		f.emit(Issue{
-			Path:   attrPath.String(),
-			Code:   "cardinality",
-			Layer:  LayerRM,
-			Rule:   ruleCardinality,
-			Detail: fmt.Sprintf("RM-mandatory multi-valued attribute %q must be non-empty on %s", attr, rmType),
-		})
+		if !f.omits(LayerRM) {
+			f.emit(Issue{
+				Path:   attrPath.String(),
+				Code:   "cardinality",
+				Layer:  LayerRM,
+				Rule:   ruleCardinality,
+				Detail: fmt.Sprintf("RM-mandatory multi-valued attribute %q must be non-empty on %s", attr, rmType),
+			})
+		}
 	}
 }
 
@@ -279,13 +386,15 @@ func (f *findings) checkMandatory(rmType, attr string, attrPath issuePath, multi
 // empty, and toward the visit limit as one visit. A nil item the template
 // refuses is reported by the template's rule alone.
 func (f *findings) checkNilItem(rmType, attr string, itemPath issuePath) {
-	f.emit(Issue{
-		Path:   itemPath.String(),
-		Code:   "required",
-		Layer:  LayerRM,
-		Rule:   ruleMandatory,
-		Detail: fmt.Sprintf("item of %q on %s holds no RM value", attr, rmType),
-	})
+	if !f.omits(LayerRM) {
+		f.emit(Issue{
+			Path:   itemPath.String(),
+			Code:   "required",
+			Layer:  LayerRM,
+			Rule:   ruleMandatory,
+			Detail: fmt.Sprintf("item of %q on %s holds no RM value", attr, rmType),
+		})
+	}
 }
 
 // runtimeRMType resolves the RM type to descend into: the value's runtime
@@ -344,13 +453,15 @@ func (f *findings) checkArchetypeRoot(value any, rmType string, path issuePath, 
 		return
 	}
 	if l.GetArchetypeDetails() == nil {
-		f.emit(Issue{
-			Path:   path.join("/archetype_details"),
-			Code:   "is_archetype_root",
-			Layer:  LayerRM,
-			Rule:   rule,
-			Detail: rmType + " is an archetype root, so archetype_details must be present (RM Is_archetype_root, LOCATABLE.Archetyped_valid)",
-		})
+		if !f.omitsRule("is_archetype_root", rule, "/archetype_details") {
+			f.emit(Issue{
+				Path:   path.join("/archetype_details"),
+				Code:   "is_archetype_root",
+				Layer:  LayerRM,
+				Rule:   rule,
+				Detail: rmType + " is an archetype root, so archetype_details must be present (RM Is_archetype_root, LOCATABLE.Archetyped_valid)",
+			})
+		}
 	}
 }
 
@@ -381,13 +492,15 @@ func (f *findings) checkArchetypedValid(value any, rmType string, path issuePath
 	if !isArchetypeID(l.GetArchetypeNodeID()) {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.join("/archetype_details"),
-		Code:   "is_archetype_root",
-		Layer:  LayerRM,
-		Rule:   ruleArchetypedValid,
-		Detail: bareClass(rmType) + " has an archetype id as archetype_node_id, so it is an archetype root and archetype_details must be present (RM LOCATABLE.Archetyped_valid)",
-	})
+	if !f.omitsRule("is_archetype_root", ruleArchetypedValid, "/archetype_details") {
+		f.emit(Issue{
+			Path:   path.join("/archetype_details"),
+			Code:   "is_archetype_root",
+			Layer:  LayerRM,
+			Rule:   ruleArchetypedValid,
+			Detail: bareClass(rmType) + " has an archetype id as archetype_node_id, so it is an archetype root and archetype_details must be present (RM LOCATABLE.Archetyped_valid)",
+		})
+	}
 }
 
 // isArchetypeID reports whether id parses as an ARCHETYPE_ID
@@ -426,13 +539,15 @@ func (f *findings) checkArchetypeRootID(value any, rmType string, path issuePath
 	if nodeID == "" || d.ArchetypeID.Value == "" || nodeID == d.ArchetypeID.Value {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.join("/archetype_details/archetype_id/value"),
-		Code:   "archetype_root_id",
-		Layer:  LayerRM,
-		Rule:   ruleArchetypeRootID,
-		Detail: bareClass(rmType) + " carries archetype_details, so it is an archetype root and archetype_details.archetype_id must equal archetype_node_id (RM LOCATABLE.archetype_node_id)",
-	})
+	if !f.omitsRule("archetype_root_id", ruleArchetypeRootID, "/archetype_details/archetype_id/value") {
+		f.emit(Issue{
+			Path:   path.join("/archetype_details/archetype_id/value"),
+			Code:   "archetype_root_id",
+			Layer:  LayerRM,
+			Rule:   ruleArchetypeRootID,
+			Detail: bareClass(rmType) + " carries archetype_details, so it is an archetype root and archetype_details.archetype_id must equal archetype_node_id (RM LOCATABLE.archetype_node_id)",
+		})
+	}
 }
 
 // checkArchetyped enforces the floor on an ARCHETYPED node, wherever it sits:
@@ -454,22 +569,26 @@ func (f *findings) checkArchetyped(value any, path issuePath) {
 		return
 	}
 	if a.ArchetypeID.Value == "" {
-		f.emit(Issue{
-			Path:   path.join("/archetype_id/value"),
-			Code:   "required",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: "ARCHETYPED.archetype_id must carry a non-empty value",
-		})
+		if !f.omitsRule("required", ruleMandatory, "/archetype_id/value") {
+			f.emit(Issue{
+				Path:   path.join("/archetype_id/value"),
+				Code:   "required",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: "ARCHETYPED.archetype_id must carry a non-empty value",
+			})
+		}
 	}
 	if a.RMVersion == "" {
-		f.emit(Issue{
-			Path:   path.join("/rm_version"),
-			Code:   "rm_version_valid",
-			Layer:  LayerRM,
-			Rule:   ruleRMVersionValid,
-			Detail: "ARCHETYPED.rm_version must be non-empty (RM Rm_version_valid)",
-		})
+		if !f.omitsRule("rm_version_valid", ruleRMVersionValid, "/rm_version") {
+			f.emit(Issue{
+				Path:   path.join("/rm_version"),
+				Code:   "rm_version_valid",
+				Layer:  LayerRM,
+				Rule:   ruleRMVersionValid,
+				Detail: "ARCHETYPED.rm_version must be non-empty (RM Rm_version_valid)",
+			})
+		}
 	}
 }
 
@@ -519,14 +638,16 @@ func (f *findings) checkDVQuantity(value any, path issuePath) {
 		return
 	}
 	if q.Precision != nil && int(*q.Precision) < -1 {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   rulePrecisionRange,
-			Detail: "DV_QUANTITY.precision must be ≥ -1 (-1 = no limit)",
-			Value:  constraints.Redact(*q.Precision),
-		})
+		if !f.omitsRule("rm_invariant", rulePrecisionRange, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   rulePrecisionRange,
+				Detail: "DV_QUANTITY.precision must be ≥ -1 (-1 = no limit)",
+				Value:  constraints.Redact(*q.Precision),
+			})
+		}
 	}
 }
 
@@ -583,17 +704,19 @@ func (f *findings) checkDVProportion(value any, path issuePath) {
 	}
 	kind := rm.ProportionKind(p.Type)
 	if !isProportionKind(kind) {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleProportionType,
-			Detail: "DV_PROPORTION.type must be a PROPORTION_KIND, 0 to 4 (RM Type_validity)",
-			Value:  constraints.Redact(p.Type),
-		})
+		if !f.omitsRule("rm_invariant", ruleProportionType, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleProportionType,
+				Detail: "DV_PROPORTION.type must be a PROPORTION_KIND, 0 to 4 (RM Type_validity)",
+				Value:  constraints.Redact(p.Type),
+			})
+		}
 	}
 	f.checkProportionPrecision(p, path)
-	if (kind == rm.ProportionKindPkFraction || kind == rm.ProportionKindPkIntegerFraction) && !isIntegral(p) {
+	if (kind == rm.ProportionKindPkFraction || kind == rm.ProportionKindPkIntegerFraction) && !isIntegral(p) && !f.omitsRule("rm_invariant", ruleProportionFraction, "") {
 		issue := Issue{
 			Path:  path.String(),
 			Code:  "rm_invariant",
@@ -611,34 +734,40 @@ func (f *findings) checkDVProportion(value any, path issuePath) {
 		f.emit(issue)
 	}
 	if kind == rm.ProportionKindPkUnitary && p.Denominator != 1 {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleProportionUnitary,
-			Detail: "DV_PROPORTION.denominator must be 1 on a unitary proportion (RM Unitary_validity)",
-			Value:  constraints.Redact(p.Denominator),
-		})
+		if !f.omitsRule("rm_invariant", ruleProportionUnitary, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleProportionUnitary,
+				Detail: "DV_PROPORTION.denominator must be 1 on a unitary proportion (RM Unitary_validity)",
+				Value:  constraints.Redact(p.Denominator),
+			})
+		}
 	}
 	if kind == rm.ProportionKindPkPercent && p.Denominator != 100 {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleProportionPercent,
-			Detail: "DV_PROPORTION.denominator must be 100 on a percent (RM Percent_validity)",
-			Value:  constraints.Redact(p.Denominator),
-		})
+		if !f.omitsRule("rm_invariant", ruleProportionPercent, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleProportionPercent,
+				Detail: "DV_PROPORTION.denominator must be 100 on a percent (RM Percent_validity)",
+				Value:  constraints.Redact(p.Denominator),
+			})
+		}
 	}
 	if p.Denominator == 0 {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleProportionDenominator,
-			Detail: "DV_PROPORTION.denominator must not be 0 (RM Valid_denominator)",
-			Value:  constraints.Redact(p.Denominator),
-		})
+		if !f.omitsRule("rm_invariant", ruleProportionDenominator, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleProportionDenominator,
+				Detail: "DV_PROPORTION.denominator must not be 0 (RM Valid_denominator)",
+				Value:  constraints.Redact(p.Denominator),
+			})
+		}
 	}
 }
 
@@ -650,24 +779,28 @@ func (f *findings) checkProportionPrecision(p rm.DVProportion, path issuePath) {
 	}
 	switch prec := int(*p.Precision); {
 	case prec < -1:
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   rulePrecisionRange,
-			Detail: "DV_PROPORTION.precision must be ≥ -1 (-1 = no limit)",
-			Value:  constraints.Redact(*p.Precision),
-		})
-	case prec == 0:
-		if fractional := nonIntegralOperands(p); fractional != "" {
+		if !f.omitsRule("rm_invariant", rulePrecisionRange, "") {
 			f.emit(Issue{
 				Path:   path.String(),
 				Code:   "rm_invariant",
 				Layer:  LayerRM,
-				Rule:   ruleProportionPrecision,
-				Detail: "DV_PROPORTION.precision is 0, which requires a whole-number numerator and denominator (RM Precision_validity); not integral: " + fractional,
-				Value:  constraints.Redact([2]float64{float64(p.Numerator), float64(p.Denominator)}),
+				Rule:   rulePrecisionRange,
+				Detail: "DV_PROPORTION.precision must be ≥ -1 (-1 = no limit)",
+				Value:  constraints.Redact(*p.Precision),
 			})
+		}
+	case prec == 0:
+		if fractional := nonIntegralOperands(p); fractional != "" {
+			if !f.omitsRule("rm_invariant", ruleProportionPrecision, "") {
+				f.emit(Issue{
+					Path:   path.String(),
+					Code:   "rm_invariant",
+					Layer:  LayerRM,
+					Rule:   ruleProportionPrecision,
+					Detail: "DV_PROPORTION.precision is 0, which requires a whole-number numerator and denominator (RM Precision_validity); not integral: " + fractional,
+					Value:  constraints.Redact([2]float64{float64(p.Numerator), float64(p.Denominator)}),
+				})
+			}
 		}
 	}
 }
@@ -733,14 +866,16 @@ func (f *findings) checkTemporalValue(value any, rmType string, path issuePath, 
 	if !ok || valid || text == "" {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.String(),
-		Code:   "rm_invariant",
-		Layer:  LayerRM,
-		Rule:   rule,
-		Detail: rmType + ".value must be a valid ISO 8601 value (RM Value_valid)",
-		Value:  constraints.Redact(text),
-	})
+	if !f.omitsRule("rm_invariant", rule, "") {
+		f.emit(Issue{
+			Path:   path.String(),
+			Code:   "rm_invariant",
+			Layer:  LayerRM,
+			Rule:   rule,
+			Detail: rmType + ".value must be a valid ISO 8601 value (RM Value_valid)",
+			Value:  constraints.Redact(text),
+		})
+	}
 }
 
 // checkElementNullFlavour enforces the RM invariant
@@ -757,21 +892,25 @@ func (f *findings) checkElementNullFlavour(value any, path issuePath) {
 	hasNullFlavour := e.NullFlavour != nil
 	switch {
 	case hasValue && hasNullFlavour:
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleNullFlavourIndicated,
-			Detail: "ELEMENT carries both value and null_flavour; exactly one must be present (RM Inv_null_flavour_indicated)",
-		})
+		if !f.omitsRule("rm_invariant", ruleNullFlavourIndicated, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleNullFlavourIndicated,
+				Detail: "ELEMENT carries both value and null_flavour; exactly one must be present (RM Inv_null_flavour_indicated)",
+			})
+		}
 	case !hasValue && !hasNullFlavour:
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleNullFlavourIndicated,
-			Detail: "ELEMENT carries neither value nor null_flavour; exactly one must be present (RM Inv_null_flavour_indicated)",
-		})
+		if !f.omitsRule("rm_invariant", ruleNullFlavourIndicated, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleNullFlavourIndicated,
+				Detail: "ELEMENT carries neither value nor null_flavour; exactly one must be present (RM Inv_null_flavour_indicated)",
+			})
+		}
 	}
 }
 
@@ -811,27 +950,31 @@ func (f *findings) checkDVInterval(value any, rmType string, path issuePath) {
 		return
 	}
 	if detail, apart := notStrictlyComparable(lower, upper); apart {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleIntervalLimits,
-			Detail: detail,
-		})
+		if !f.omitsRule("rm_invariant", ruleIntervalLimits, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleIntervalLimits,
+				Detail: detail,
+			})
+		}
 		return
 	}
 	order, ok := orderBounds(lower, upper)
 	if !ok || !order.inverted {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.String(),
-		Code:   "rm_invariant",
-		Layer:  LayerRM,
-		Rule:   ruleIntervalLimits,
-		Detail: "DV_INTERVAL<" + order.class + ">: lower must be ≤ upper",
-		Value:  constraints.Redact(order.magnitudes),
-	})
+	if !f.omitsRule("rm_invariant", ruleIntervalLimits, "") {
+		f.emit(Issue{
+			Path:   path.String(),
+			Code:   "rm_invariant",
+			Layer:  LayerRM,
+			Rule:   ruleIntervalLimits,
+			Detail: "DV_INTERVAL<" + order.class + ">: lower must be ≤ upper",
+			Value:  constraints.Redact(order.magnitudes),
+		})
+	}
 }
 
 // checkIntervalFlags enforces BASE Interval's Lower_included_valid and
@@ -856,13 +999,15 @@ func (f *findings) checkIntervalFlags(value any, rmType string, path issuePath) 
 		if !intervalFlagSet(value, side.end+"_unbounded") || !intervalFlagSet(value, side.end+"_included") {
 			continue
 		}
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   side.code,
-			Layer:  LayerRM,
-			Rule:   side.rule,
-			Detail: class + "." + side.end + "_included must be false when " + side.end + "_unbounded is true (BASE " + side.invariant + ")",
-		})
+		if !f.omitsRule(side.code, side.rule, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   side.code,
+				Layer:  LayerRM,
+				Rule:   side.rule,
+				Detail: class + "." + side.end + "_included must be false when " + side.end + "_unbounded is true (BASE " + side.invariant + ")",
+			})
+		}
 	}
 }
 
@@ -893,31 +1038,37 @@ func (f *findings) checkObjectRef(value any, path issuePath) {
 		return
 	}
 	if _, present := rmaccess.Single(value, "id"); !present {
-		f.emit(Issue{
-			Path:   path.join("/id"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: "OBJECT_REF.id must be present",
-		})
+		if !f.omitsRule("rm_invariant", ruleMandatory, "/id") {
+			f.emit(Issue{
+				Path:   path.join("/id"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: "OBJECT_REF.id must be present",
+			})
+		}
 	}
 	if ref.GetType() == "" {
-		f.emit(Issue{
-			Path:   path.join("/type"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: "OBJECT_REF.type must be non-empty",
-		})
+		if !f.omitsRule("rm_invariant", ruleMandatory, "/type") {
+			f.emit(Issue{
+				Path:   path.join("/type"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: "OBJECT_REF.type must be non-empty",
+			})
+		}
 	}
 	if ref.GetNamespace() == "" {
-		f.emit(Issue{
-			Path:   path.join("/namespace"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleMandatory,
-			Detail: "OBJECT_REF.namespace must be non-empty",
-		})
+		if !f.omitsRule("rm_invariant", ruleMandatory, "/namespace") {
+			f.emit(Issue{
+				Path:   path.join("/namespace"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleMandatory,
+				Detail: "OBJECT_REF.namespace must be non-empty",
+			})
+		}
 	}
 }
 
@@ -947,31 +1098,37 @@ func (f *findings) checkPartyIdentified(value any, path issuePath) {
 		return
 	}
 	if p.Name == nil && p.Identifiers == nil && p.ExternalRef == nil {
-		f.emit(Issue{
-			Path:   path.String(),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   rulePartyBasicValidity,
-			Detail: "PARTY_IDENTIFIED has none of name, identifiers and external_ref; at least one must be present (RM Basic_validity)",
-		})
+		if !f.omitsRule("rm_invariant", rulePartyBasicValidity, "") {
+			f.emit(Issue{
+				Path:   path.String(),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   rulePartyBasicValidity,
+				Detail: "PARTY_IDENTIFIED has none of name, identifiers and external_ref; at least one must be present (RM Basic_validity)",
+			})
+		}
 	}
 	if p.Name != nil && *p.Name == "" {
-		f.emit(Issue{
-			Path:   path.join("/name"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   rulePartyNameValid,
-			Detail: "PARTY_IDENTIFIED.name is present but empty (RM Name_valid)",
-		})
+		if !f.omitsRule("rm_invariant", rulePartyNameValid, "/name") {
+			f.emit(Issue{
+				Path:   path.join("/name"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   rulePartyNameValid,
+				Detail: "PARTY_IDENTIFIED.name is present but empty (RM Name_valid)",
+			})
+		}
 	}
 	if p.Identifiers != nil && len(p.Identifiers) == 0 {
-		f.emit(Issue{
-			Path:   path.join("/identifiers"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   rulePartyIdentifiersValid,
-			Detail: "PARTY_IDENTIFIED.identifiers is present but empty (RM Identifiers_valid)",
-		})
+		if !f.omitsRule("rm_invariant", rulePartyIdentifiersValid, "/identifiers") {
+			f.emit(Issue{
+				Path:   path.join("/identifiers"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   rulePartyIdentifiersValid,
+				Detail: "PARTY_IDENTIFIED.identifiers is present but empty (RM Identifiers_valid)",
+			})
+		}
 	}
 }
 
@@ -998,13 +1155,15 @@ func (f *findings) checkTermMappings(value any, path issuePath) {
 		return
 	}
 	if ms != nil && len(ms) == 0 {
-		f.emit(Issue{
-			Path:   path.join("/mappings"),
-			Code:   "mappings_valid",
-			Layer:  LayerRM,
-			Rule:   ruleMappingsValid,
-			Detail: "DV_TEXT.mappings present but empty",
-		})
+		if !f.omitsRule("mappings_valid", ruleMappingsValid, "/mappings") {
+			f.emit(Issue{
+				Path:   path.join("/mappings"),
+				Code:   "mappings_valid",
+				Layer:  LayerRM,
+				Rule:   ruleMappingsValid,
+				Detail: "DV_TEXT.mappings present but empty",
+			})
+		}
 	}
 }
 
@@ -1025,14 +1184,16 @@ func (f *findings) checkTermMapping(value any, path issuePath) {
 	switch m.Match {
 	case ">", "=", "<", "?":
 	default:
-		f.emit(Issue{
-			Path:   path.join("/match"),
-			Code:   "term_mapping_match",
-			Layer:  LayerRM,
-			Rule:   ruleTermMappingMatch,
-			Detail: "TERM_MAPPING.match must be one of {'>', '=', '<', '?'}",
-			Value:  constraints.Redact(m.Match),
-		})
+		if !f.omitsRule("term_mapping_match", ruleTermMappingMatch, "/match") {
+			f.emit(Issue{
+				Path:   path.join("/match"),
+				Code:   "term_mapping_match",
+				Layer:  LayerRM,
+				Rule:   ruleTermMappingMatch,
+				Detail: "TERM_MAPPING.match must be one of {'>', '=', '<', '?'}",
+				Value:  constraints.Redact(m.Match),
+			})
+		}
 	}
 }
 
@@ -1048,13 +1209,15 @@ func (f *findings) checkTermMapping(value any, path issuePath) {
 // list's length, so the issue's Value stays empty.
 func (f *findings) checkLinks(value any, rmType string, path issuePath) {
 	if n, present := rmaccess.Len(value, "links"); present && n == 0 {
-		f.emit(Issue{
-			Path:   path.join("/links"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleLinksValid,
-			Detail: bareClass(rmType) + ".links is present but holds no item (RM Links_valid)",
-		})
+		if !f.omitsRule("rm_invariant", ruleLinksValid, "/links") {
+			f.emit(Issue{
+				Path:   path.join("/links"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleLinksValid,
+				Detail: bareClass(rmType) + ".links is present but holds no item (RM Links_valid)",
+			})
+		}
 	}
 }
 
@@ -1072,13 +1235,15 @@ func (f *findings) checkEventContextLocation(value any, path issuePath) {
 		return
 	}
 	if s, ok := v.(*string); ok && s != nil && *s == "" {
-		f.emit(Issue{
-			Path:   path.join("/location"),
-			Code:   "rm_invariant",
-			Layer:  LayerRM,
-			Rule:   ruleLocationValid,
-			Detail: "EVENT_CONTEXT.location is present but empty (RM location_valid)",
-		})
+		if !f.omitsRule("rm_invariant", ruleLocationValid, "/location") {
+			f.emit(Issue{
+				Path:   path.join("/location"),
+				Code:   "rm_invariant",
+				Layer:  LayerRM,
+				Rule:   ruleLocationValid,
+				Detail: "EVENT_CONTEXT.location is present but empty (RM location_valid)",
+			})
+		}
 	}
 }
 
@@ -1102,13 +1267,15 @@ func (f *findings) checkDVEHRURIScheme(value any, path issuePath) {
 	if strings.EqualFold(u.Scheme(), ehrScheme) {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.String(),
-		Code:   "rm_invariant",
-		Layer:  LayerRM,
-		Rule:   ruleEHRSchemeValid,
-		Detail: "DV_EHR_URI.value must use the ehr scheme (RM Scheme_valid)",
-	})
+	if !f.omitsRule("rm_invariant", ruleEHRSchemeValid, "") {
+		f.emit(Issue{
+			Path:   path.String(),
+			Code:   "rm_invariant",
+			Layer:  LayerRM,
+			Rule:   ruleEHRSchemeValid,
+			Detail: "DV_EHR_URI.value must use the ehr scheme (RM Scheme_valid)",
+		})
+	}
 }
 
 // listMembers is what an RM rule that asks a list for a member reads: the
@@ -1165,13 +1332,15 @@ func (f *findings) checkListMembers(value any, rmType string, path issuePath, ru
 	n, present := rmaccess.Len(value, m.list)
 	if m.alternative == "" {
 		if present && n == 0 {
-			f.emit(Issue{
-				Path:   path.join("/" + m.list),
-				Code:   "rm_invariant",
-				Layer:  LayerRM,
-				Rule:   rule,
-				Detail: fmt.Sprintf("%s.%s is present but holds no item (RM %s)", bareClass(rmType), m.list, rule),
-			})
+			if !f.omitsRule("rm_invariant", rule, "/"+m.list) {
+				f.emit(Issue{
+					Path:   path.join("/" + m.list),
+					Code:   "rm_invariant",
+					Layer:  LayerRM,
+					Rule:   rule,
+					Detail: fmt.Sprintf("%s.%s is present but holds no item (RM %s)", bareClass(rmType), m.list, rule),
+				})
+			}
 		}
 		return
 	}
@@ -1181,11 +1350,13 @@ func (f *findings) checkListMembers(value any, rmType string, path issuePath, ru
 	if _, kept := rmaccess.Single(value, m.alternative); kept {
 		return
 	}
-	f.emit(Issue{
-		Path:   path.String(),
-		Code:   "rm_invariant",
-		Layer:  LayerRM,
-		Rule:   rule,
-		Detail: fmt.Sprintf("%s has no item in %s and no %s; one of them must be present (RM %s)", bareClass(rmType), m.list, m.alternative, rule),
-	})
+	if !f.omitsRule("rm_invariant", rule, "") {
+		f.emit(Issue{
+			Path:   path.String(),
+			Code:   "rm_invariant",
+			Layer:  LayerRM,
+			Rule:   rule,
+			Detail: fmt.Sprintf("%s has no item in %s and no %s; one of them must be present (RM %s)", bareClass(rmType), m.list, m.alternative, rule),
+		})
+	}
 }

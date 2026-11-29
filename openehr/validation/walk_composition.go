@@ -10,6 +10,7 @@ package validation
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,15 +55,18 @@ func boundOutside(pc constraints.PrimitiveConstraint) bool {
 	return isConstraintRef(pc)
 }
 
+// slotRefuses reports whether the slot child slot refuses val, the value of
+// a single-valued attribute: the value's archetype id is empty or does not
+// satisfy the slot's assertions. The value is then not walked.
+func slotRefuses(slot *tcimpl.CompiledNode, val any) bool {
+	archetypeID := locatableArchetypeNodeID(val)
+	return archetypeID == "" || !slot.AllowsArchetypeID(archetypeID)
+}
+
 // slotRefusal returns the `slot_fill` issue that refuses val, the value of
 // the single-valued attribute attr at attrPath, under the slot child slot,
-// with refused set, when the value's archetype id is empty or does not
-// satisfy the slot's assertions. The value is then not walked.
-func slotRefusal(attr *tcimpl.CompiledAttribute, slot *tcimpl.CompiledNode, val any, attrPath issuePath) (refusal Issue, refused bool) {
-	archetypeID := locatableArchetypeNodeID(val)
-	if archetypeID != "" && slot.AllowsArchetypeID(archetypeID) {
-		return refusal, false
-	}
+// which refuses it ([slotRefuses]).
+func slotRefusal(attr *tcimpl.CompiledAttribute, slot *tcimpl.CompiledNode, val any, attrPath issuePath) Issue {
 	return Issue{
 		Path:     attrPath.String(),
 		Code:     "slot_fill",
@@ -70,7 +74,7 @@ func slotRefusal(attr *tcimpl.CompiledAttribute, slot *tcimpl.CompiledNode, val 
 		Rule:     ruleSlot,
 		Detail:   fmt.Sprintf("RM value %s under %q does not satisfy slot %s", describeLocatableID(val), attr.Name(), slot.NodeID()),
 		Severity: Error,
-	}, true
+	}
 }
 
 // typeRefusal returns the issue that refuses val, the value of the
@@ -124,15 +128,11 @@ func formatAllowedTypes(children []*tcimpl.CompiledNode) string {
 // absentIssue returns the issue the template reports for the attribute attr
 // of parentRM, at attrPath, when the instance lacks it and the template
 // requires it by its existence ([templateRequires]): `required`, on the
-// template layer, rule existence, with required set. A multi-valued
-// attribute is described as one, and is required whatever its counts ask:
-// its existence asks for the container, which an absent list is not. The
-// RM's requirement is not read here: the walk reads it from the value's
-// class ([engine.checkAbsent]).
-func absentIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePath, multiValued bool) (iss Issue, required bool) {
-	if !templateRequires(attr) {
-		return iss, false
-	}
+// template layer, rule existence. A multi-valued attribute is described as
+// one, and is required whatever its counts ask: its existence asks for the
+// container, which an absent list is not. The RM's requirement is not read
+// here: the walk reads it from the value's class ([engine.checkAbsent]).
+func absentIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePath, multiValued bool) Issue {
 	detail := fmt.Sprintf("required attribute %q absent on %s", attr.Name(), describeRMType(parentRM))
 	if multiValued {
 		detail = fmt.Sprintf("required multi-valued attribute %q absent on %s", attr.Name(), describeRMType(parentRM))
@@ -144,7 +144,7 @@ func absentIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePat
 		Rule:     ruleExistence,
 		Detail:   detail,
 		Severity: Error,
-	}, true
+	}
 }
 
 // emptyIssue returns the issue the template reports for the multi-valued
@@ -153,13 +153,10 @@ func absentIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePat
 // its existence requires the list, and its cardinality, or the occurrences
 // of a child it allows, asks for at least one member
 // ([tcimpl.AsksForMember]), or an RM rule of parentRM's class makes the list
-// hold a member (rmAsks): `required`, on the template layer, rule existence,
-// with required set. The RM's requirement is not read here: the walk reads
-// it from the value's class ([engine.checkEmpty]).
-func emptyIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePath, rmAsks bool) (iss Issue, required bool) {
-	if !templateAsksForMember(attr, rmAsks) {
-		return iss, false
-	}
+// hold a member: `required`, on the template layer, rule existence. The
+// RM's requirement is not read here: the walk reads it from the value's
+// class ([engine.checkEmpty]).
+func emptyIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePath) Issue {
 	return Issue{
 		Path:     attrPath.String(),
 		Code:     "required",
@@ -167,17 +164,21 @@ func emptyIssue(attr *tcimpl.CompiledAttribute, parentRM any, attrPath issuePath
 		Rule:     ruleExistence,
 		Detail:   fmt.Sprintf("required multi-valued attribute %q is empty on %s", attr.Name(), describeRMType(parentRM)),
 		Severity: Error,
-	}, true
+	}
+}
+
+// childCountOut reports whether the OPT pins a child-count interval on the
+// multi-valued attribute attr that n items fall outside.
+func childCountOut(attr *tcimpl.CompiledAttribute, n int) bool {
+	cm := attr.ChildMultiplicity()
+	return cm != nil && outOfMultiplicityInterval(n, cm)
 }
 
 // childCountIssue returns the `cardinality` issue for the multi-valued
-// attribute attr at attrPath, which holds n items, when the OPT pins a
-// child-count interval n falls outside, with out set.
-func childCountIssue(attr *tcimpl.CompiledAttribute, n int, attrPath issuePath) (iss Issue, out bool) {
+// attribute attr at attrPath, whose n items fall outside the child-count
+// interval the OPT pins ([childCountOut]).
+func childCountIssue(attr *tcimpl.CompiledAttribute, n int, attrPath issuePath) Issue {
 	cm := attr.ChildMultiplicity()
-	if cm == nil || !outOfMultiplicityInterval(n, cm) {
-		return iss, false
-	}
 	return Issue{
 		Path:     attrPath.String(),
 		Code:     "cardinality",
@@ -185,7 +186,7 @@ func childCountIssue(attr *tcimpl.CompiledAttribute, n int, attrPath issuePath) 
 		Rule:     ruleCardinality,
 		Detail:   fmt.Sprintf("attribute %q has %d children; OPT cardinality %s", attr.Name(), n, formatInterval(cm)),
 		Severity: Error,
-	}, true
+	}
 }
 
 // appendBoundPredicates appends to preds the predicate of each of the items
@@ -215,34 +216,52 @@ func appendBoundPredicates(preds []predicate, items []any, bound []*tcimpl.Compi
 	return preds
 }
 
-// appendOccurrenceIssues appends to issues a `cardinality` issue, rule
-// occurrences, for each of children, the OPT children of the multi-valued
-// attribute attr at attrPath, that pins an occurrences interval the number
-// of items bound to it falls outside; bound holds the child each item binds
-// to. A child whose occurrences the items miss is written with its own
-// predicate ([optChildPaths]).
-func appendOccurrenceIssues(issues []Issue, attr *tcimpl.CompiledAttribute, children, bound []*tcimpl.CompiledNode, attrPath issuePath) []Issue {
-	var childPath []string
-	for i, c := range children {
-		occ := c.Occurrences()
-		if occ == nil {
-			continue
+// outOfOccurrences yields, in OPT order, the index among children, the OPT
+// children of the multi-valued attribute attr, of each child the template
+// counts outside its occurrences, with the number of items bound to it.
+// Where missing is set, the list holds no item and the children counted are
+// those that ask such a list for a member ([tcimpl.MandatoryListChildren]),
+// each bound 0 times. Otherwise each child that pins an occurrences interval
+// is counted, against the items bound holds bound to it.
+func outOfOccurrences(attr *tcimpl.CompiledAttribute, children, bound []*tcimpl.CompiledNode, missing bool) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		if missing {
+			for c := range tcimpl.MandatoryListChildren(attr) {
+				if !yield(slices.Index(children, c), 0) {
+					return
+				}
+			}
+			return
 		}
-		got := 0
-		for _, b := range bound {
-			if b == c {
-				got++
+		for i, c := range children {
+			occ := c.Occurrences()
+			if occ == nil {
+				continue
+			}
+			got := 0
+			for _, b := range bound {
+				if b == c {
+					got++
+				}
+			}
+			if outOfMultiplicityInterval(got, occ) && !yield(i, got) {
+				return
 			}
 		}
-		if !outOfMultiplicityInterval(got, occ) {
-			continue
-		}
-		if childPath == nil {
-			childPath = optChildPaths(attrPath.String(), children)
-		}
-		issues = append(issues, occurrencesIssue(childPath[i], c, got, attr))
 	}
-	return issues
+}
+
+// occurrencesAtList reports whether one of the occurrences issues
+// [outOfOccurrences] yields would be written at the path of the list
+// itself: that of a child that declares no id, which has no predicate of
+// its own ([optChildPaths]). No path is written to tell.
+func occurrencesAtList(attr *tcimpl.CompiledAttribute, children, bound []*tcimpl.CompiledNode, missing bool) bool {
+	for i := range outOfOccurrences(attr, children, bound, missing) {
+		if optChildID(children[i]) == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // occurrencesIssue is the `cardinality` issue, rule occurrences, at path
@@ -293,6 +312,26 @@ func childIdentity(c *tcimpl.CompiledNode) string {
 	return c.RMTypeName()
 }
 
+// reportPrimitive reports what appendPrimitiveIssues appends, each issue
+// unless the call leaves it out past its cap ([findings.omits]); the path
+// is written only for an issue it reports.
+func (f *findings) reportPrimitive(rmValue any, path issuePath, pc constraints.PrimitiveConstraint) {
+	for _, v := range primitiveViolations(pc, rmValue) {
+		if f.omits(LayerTemplate) {
+			continue
+		}
+		f.emit(Issue{
+			Path:     path.String(),
+			Code:     "primitive_" + string(v.Code),
+			Layer:    LayerTemplate,
+			Rule:     string(v.Code),
+			Detail:   v.Detail,
+			Severity: Error,
+			Value:    v.Value,
+		})
+	}
+}
+
 // appendPrimitiveIssues runs the REQ-103 primitive constraint pc against
 // the RM value bound to its node, at path, and appends to issues one Issue
 // per Violation; the path is written only when there is one.
@@ -301,7 +340,13 @@ func childIdentity(c *tcimpl.CompiledNode) string {
 // The violation's Detail is value-free, and the value it read moves
 // over to Issue.Value unchanged, still redacted (REQ-168).
 func appendPrimitiveIssues(issues []Issue, rmValue any, path issuePath, pc constraints.PrimitiveConstraint) []Issue {
-	violations := primitiveViolations(pc, rmValue)
+	return appendViolationIssues(issues, primitiveViolations(pc, rmValue), path)
+}
+
+// appendViolationIssues appends to issues one Issue per violation of a
+// primitive constraint, at path, as [appendPrimitiveIssues] does; the path
+// is written only when there is one.
+func appendViolationIssues(issues []Issue, violations []constraints.Violation, path issuePath) []Issue {
 	if len(violations) == 0 {
 		return issues
 	}
@@ -713,11 +758,12 @@ func describeLocatableID(v any) string {
 	return describeRMType(v)
 }
 
-// identityIssue returns node_id_mismatch / archetype_id_mismatch, with ok
-// set, when the RM's archetype_node_id disagrees with the OPT-pinned id at
-// this node. Archetype-root nodes compare against ArchetypeID(); inner nodes
+// checkIdentity reports node_id_mismatch / archetype_id_mismatch when the
+// RM's archetype_node_id disagrees with the OPT-pinned id at this node,
+// unless the call leaves it out past its cap ([findings.omits]).
+// Archetype-root nodes compare against ArchetypeID(); inner nodes
 // (at-code-pinned) compare against NodeID().
-func identityIssue(opt *tcimpl.CompiledNode, rmValue any, path issuePath) (iss Issue, ok bool) {
+func (f *findings) checkIdentity(opt *tcimpl.CompiledNode, rmValue any, path issuePath) {
 	if opt.IsSlot() {
 		// Slot fit is by the parsed REQ-103 archetype-id assertion
 		// grammar (RM-type-prefix fallback when no includes parsed).
@@ -726,65 +772,66 @@ func identityIssue(opt *tcimpl.CompiledNode, rmValue any, path issuePath) (iss I
 		// is not expected to match the filling archetype's
 		// archetype_node_id, so a direct identity check here would
 		// false-positive on every legitimate slot fill.
-		return iss, false
+		return
 	}
 	id := locatableArchetypeNodeID(rmValue)
 	if id == "" {
-		return iss, false
+		return
 	}
 	if want := opt.ArchetypeID(); want != "" {
-		if id == want {
-			return iss, false
+		if id == want || f.omits(LayerTemplate) {
+			return
 		}
-		return Issue{
+		f.emit(Issue{
 			Path:     path.join("/archetype_node_id"),
 			Code:     "archetype_id_mismatch",
 			Layer:    LayerTemplate,
 			Rule:     ruleIdentity,
 			Detail:   fmt.Sprintf("archetype_node_id %q does not match template archetype id %q at %s", id, want, path.String()),
 			Severity: Error,
-		}, true
+		})
+		return
 	}
-	if want := opt.NodeID(); want != "" && id != want {
-		return Issue{
+	if want := opt.NodeID(); want != "" && id != want && !f.omits(LayerTemplate) {
+		f.emit(Issue{
 			Path:     path.join("/archetype_node_id"),
 			Code:     "node_id_mismatch",
 			Layer:    LayerTemplate,
 			Rule:     ruleIdentity,
 			Detail:   fmt.Sprintf("archetype_node_id %q does not match template node_id %q at %s", id, want, path.String()),
 			Severity: Error,
-		}, true
+		})
 	}
-	return iss, false
 }
 
-// rmTypeIssue returns rm_type_mismatch, with ok set, when the concrete RM
-// type does not conform to the compiled OPT node's RMTypeName. Conformance is
-// the pinned BMM's class hierarchy, as the compile recorded it for the node
+// checkRMType reports rm_type_mismatch when the concrete RM type does not
+// conform to the compiled OPT node's RMTypeName, unless the call leaves it
+// out past its cap ([findings.omits]). Conformance is the pinned BMM's class
+// hierarchy, as the compile recorded it for the node
 // ([rmbind.ConformsToNode]), for an abstract and a concrete ancestor alike: a node
 // declared as ITEM_STRUCTURE admits ITEM_TREE, one declared as DV_TEXT
 // admits DV_CODED_TEXT.
-func rmTypeIssue(opt *tcimpl.CompiledNode, rmValue any, path issuePath) (iss Issue, ok bool) {
+func (f *findings) checkRMType(opt *tcimpl.CompiledNode, rmValue any, path issuePath) {
 	want := opt.RMTypeName()
 	if want == "" {
-		return iss, false
+		return
 	}
 	got := describeRMType(rmValue)
 	if got == want {
-		return iss, false
+		return
 	}
-	if rmbind.ConformsToNode(opt, got) || intervalRMTypeMatches(got, want, rmValue) {
-		return iss, false
+	if rmbind.ConformsToNode(opt, got) || intervalRMTypeMatches(got, want, rmValue) || f.omits(LayerTemplate) {
+		return
 	}
 	at := path.String()
-	return Issue{
+	f.emit(Issue{
 		Path:     at,
 		Code:     "rm_type_mismatch",
 		Layer:    LayerTemplate,
 		Rule:     ruleType,
 		Detail:   fmt.Sprintf("RM type %s does not satisfy template RM type %s at %s", got, want, at),
 		Severity: Error,
-	}, true
+	})
 }
 
 // intervalRMTypeMatches reports whether a concrete interval RM type

@@ -339,13 +339,21 @@ type Result struct {
 	// equivalent to len(r.Issues) == 0.
 	OK bool
 
-	// Issues is the full list of issues in a stable per-validator order
+	// Issues is the list of issues in a stable per-validator order
 	// (composition walk order for [ValidateComposition]; lint layer order
 	// for aqlvalidation.Validate). Empty when a validator found nothing;
 	// never nil after a validator call (zero-length allocation is
 	// acceptable). May be non-empty while OK is true when it holds only
-	// Warning-severity issues.
+	// Warning-severity issues. A [Validator] whose [Limits] cap the issues
+	// keeps only the first ones here; Omitted counts the rest.
 	Issues []Issue
+
+	// Omitted is the number of issues the call found and left out of
+	// Issues, past the cap [Limits.Issues] sets: the issues a call with no
+	// cap reports after those Issues holds. It is 0 when the call keeps
+	// every issue, which every call with no cap does, the package-level
+	// functions included.
+	Omitted int
 
 	// Coverage says what the validator did not check, so a caller can tell
 	// "no issue found" from "everything checked", and which Reference Model

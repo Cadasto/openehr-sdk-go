@@ -118,6 +118,15 @@ func (v codedValue) path(nodePath issuePath) string {
 	return nodePath.join("/", v.rule.attr)
 }
 
+// sub returns what [codedValue.path] adds to the node's path, for a stub
+// ([findings.omitsRule]).
+func (v codedValue) sub() string {
+	if v.rule.codedText {
+		return "/" + v.rule.attr + "/defining_code"
+	}
+	return "/" + v.rule.attr
+}
+
 // checkCodedInvariants runs, of the coded invariants, those in rules on the
 // node value, whose runtime class is rmType, at path. rules are the coded
 // invariants the inventory says the class is subject to and the RM rules
@@ -128,6 +137,9 @@ func (f *findings) checkCodedInvariants(value any, rmType string, path issuePath
 	for _, v := range codedValues(value) {
 		if !slices.Contains(rules, v.rule) || v.rule.holds(v.code) {
 			continue
+		}
+		if f.pastCap() && f.omitsRule("code_not_in_value_set", v.rule.name(), v.sub()) {
+			continue // the rule's name and sub are written only past the cap
 		}
 		f.emit(Issue{
 			Path:   v.path(path),
