@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-11-29
+
+Fifty-fifth `v0.x` minor: a validator can cap the issues one call keeps, and `RandomFill` writes plausible names, dates and identifiers where a template leaves a value open.
+
+### Added
+
+- **`validation.Limits.Issues` and `Result.Omitted`** keep the first N issues of a call and count the rest, so a body that breaks one rule in many places no longer grows the result without bound (REQ-171).
+
+### Changed
+
+- **`instance.RandomFill`** gives an open text, date or identifier a value that fits its ELEMENT's name and party, such as a person's name or a birth date, so every `RandomFill` body changes for a given seed (REQ-107).
+
 ## [0.54.0] - 2026-11-27
 
 Fifty-fourth `v0.x` minor: ROLE.performer is optional, canonical JSON and XML leave out an empty mandatory member held by value, canonical XML encodes with fewer allocations, and a Web Template is read-only once made. **Breaking:** `rm.Role.Performer` is a pointer.
