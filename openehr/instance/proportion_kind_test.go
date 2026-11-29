@@ -623,12 +623,14 @@ func eachProportionIntervalRun(t *testing.T, lower, upper string, fill instance.
 // precision its side admits and that needs no whole numbers, not the one
 // the walk drew: the lower side admits an optional precision 0 or 2 and
 // the upper side the numerators -90 to -80, so where the pair is put in
-// order (the upper bound then sits at -80) the lower bound takes the upper
-// one's numerator, a real number, with no precision 0 and no rounding to a
-// whole number, even where the walk drew precision 0. The upper bound's
-// numerator is drawn to two decimals, so about one in a hundred is a whole
-// number by chance: a lower bound rounded to whole numbers shows as most
-// of the adopted numerators being whole, not as one of them.
+// order the upper bound moves to -80 and the lower bound takes the
+// numerator the walk drew for the upper bound before that move, a real
+// number, with no precision 0 and no rounding to a whole number, even where
+// the walk drew precision 0. The instance no longer holds that drawn
+// numerator, so no pair can be held to it. It is drawn to two decimals, so
+// about one in a hundred is a whole number by chance: a lower bound rounded
+// to whole numbers shows as most of the adopted numerators being whole, not
+// as one of them.
 func TestREQ107_ProportionIntervalAdoptionKeepsThePrecisionItChooses(t *testing.T) {
 	r, closed, noEnd := instance.RealRange, instance.Closed, instance.NoEnd
 	ratio := instance.IntList(0)
