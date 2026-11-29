@@ -1,6 +1,6 @@
 ---
 kind: plan
-harvested_through: 2026-11-27T00:21:25Z
+harvested_through: 2026-11-29T15:50:28Z
 ---
 # Backlog
 
@@ -34,7 +34,7 @@ Code in openehr/instance and internal/templatecompile where a value the generato
 
 ## One copy of each rule: the code defaults and the magnitude draw (REQ-107)
 Code in openehr/instance where a default rule or a magnitude draw lives in two places, so a change to one copy leaves the other behind. Lane: maintenance. Size: S each.
-- openehr/instance/generate.go:2227 · fillCodeDefault / codeDefaultFor / heldCodes remain a second, build-time default path for language, encoding and charset beside codedRules (coded_settle.go:61); they share only languageCode() and utf8Code(), not the table, so the two could be one · by: sdd-implementer · from: feat/generator-writer-gaps
+- openehr/instance/generate.go:2458 · fillCodeDefault / codeDefaultFor / heldCodes remain a second, build-time default path for language, encoding and charset beside codedRules (coded_settle.go:61); they share only languageCode() and utf8Code(), not the table, so the two could be one · by: sdd-implementer · from: feat/generator-writer-gaps
 - openehr/instance/sample.go:413 · Under RandomFill a DV_COUNT magnitude, and a DV_PROPORTION numerator, whose range has both bounds still comes from the plain C_INTEGER or C_REAL draw (sampleValue), so it can be 0 or a bound (the pin 'upper DV_COUNT 0'), where a quantity magnitude with the same range is drawn away from 0 and both bounds (magnitude, :431) · from: #493
 
 ## RM floor: the invariants not yet evaluated (REQ-112, REQ-171)
