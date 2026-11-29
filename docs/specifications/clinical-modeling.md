@@ -1636,7 +1636,7 @@ The generator is the inverse of validation: the same compiled-OPT walk, in the o
 
 The generator is the single skeleton-and-populate engine the composition builder (REQ-101), tests, examples, and data seeding all consume.
 The root is whatever RM class the OPT's root `rm_type_name` declares: an archetype-root class (`COMPOSITION`, an ENTRY, a `PARTY`, …), a content or structure class (`SECTION`, `GENERIC_ENTRY`, `CLUSTER`, `ELEMENT`, an item structure, …), a `PARTY_RELATIONSHIP`, a data value or a `CODE_PHRASE`.
-Output is **synthetic example data**: valid as § Contract below says, not clinically meaningful.
+Output is **synthetic example data**: valid as § Contract below says, plausible but not clinically meaningful.
 
 ### Contract
 
@@ -1901,19 +1901,23 @@ Under every policy, a primitive leaf the generator writes for an OPT primitive c
 - the template's `<constraints>` set a default value that validates on the data value that holds it and keeps the RM rules § *Trust model* names, which takes that default under either `ValueFill` (§ *Trust model*);
 - the OPT leaves it open, where the list below decides.
 
-Under either `ValueFill`, where the OPT leaves one of these values open, with no constraint of its own or a `C_STRING` that has neither a list nor a pattern, the generator writes a value that carries a meaning:
+Where the OPT leaves one of these values open, with no constraint of its own or a `C_STRING` that has neither a list nor a pattern, the generator writes a value that carries a meaning: under `ExampleFill` it **MUST** write the one each bullet names, and under `RandomFill` the plausible one a bullet names where it names one:
 
-- the `value` of a plain `DV_TEXT` that is an ELEMENT's `value`: the name the generator writes for that ELEMENT, or `example` where that name is only the RM type of an ELEMENT the OPT gives no term;
+- the `value` of a plain `DV_TEXT` that is an ELEMENT's `value`: under `ExampleFill` the name the generator writes for that ELEMENT; under `RandomFill` a value that **SHOULD** fit that name, read in the context of the RM type of the nearest archetype root that holds the ELEMENT, such as a person's name for `Full name` in a `PERSON` or a group's name for `Name` in a `GROUP`, drawn once from the name the ELEMENT ends with, and where the generator knows no kind of value for the name, the value **MUST** be the name, a space and a number from 1 to 9999; under either, `example` where that name is only the RM type of an ELEMENT the OPT gives no term.
+  The kinds of value the generator knows, demographic (names, addresses, contacts), generic (notes, identifiers, device details) and clinical (medications, diagnoses, procedures, body sites and the like), their English values, and the rules that read a name in English, Dutch or German are the implementation's choice;
 - the `value` of any other plain `DV_TEXT`, such as a PARTICIPATION's `function`, an ISM_TRANSITION's `reason` or a REFERENCE_RANGE's `meaning`: `example`, except the `function` of a participation *Optional RM attributes under `Large`* writes; a `DV_CODED_TEXT` keeps the text the third bullet of the list above gives it;
 - a `DV_PARSABLE`'s `value`: `<example/>` where its `formalism` is an XML media type (`text/xml`, `application/xml` or one with the `+xml` suffix), `{}` where it is a JSON one (`application/json`, `text/json` or one with the `+json` suffix), and `example` otherwise;
-- a `DV_IDENTIFIER`'s `id`: `ID-0001`, a fixed identifier of a recognisable shape;
-- a `DV_IDENTIFIER`'s `issuer`, wherever the OPT does not prohibit it: `Example issuer`, or, where the OPT's `C_STRING` on the issuer rejects that, the example that `C_STRING` gives.
+- a `DV_IDENTIFIER`'s `id`: under `ExampleFill` `ID-0001`, a fixed identifier of a recognisable shape; under `RandomFill` it **MUST** be `ID-` and six digits from `000001` to `999999`, drawn;
+- a `DV_IDENTIFIER`'s `issuer`, wherever the OPT does not prohibit it: `Example issuer` under `ExampleFill` and a drawn organisation name under `RandomFill`, or, under either, where the OPT's `C_STRING` on the issuer rejects that, the example that `C_STRING` gives.
 
-A `C_STRING` with a list or a pattern gives its own example, a list member or a string the pattern builds, which `ExampleFill` writes and from which `RandomFill` draws.
+A `C_STRING` with a list or a pattern gives its own example, a list member or a string the pattern builds, which `ExampleFill` writes and from which `RandomFill` draws: such a constraint, and an RM rule, **MUST** win over a value an ELEMENT's name gives.
 
 #### Clock
 
-Every `DV_DATE_TIME` the generator writes whose OPT node carries no primitive constraint and gets no OPT value, `HISTORY.origin`, `EVENT.time`, `ACTION.time` and `EVENT_CONTEXT.start_time` and `end_time` included, **MUST** take its value from `Options.Now`, written in UTC as RFC 3339.
+Every `DV_DATE_TIME` the generator writes whose OPT node carries no primitive constraint and gets no OPT value, `HISTORY.origin`, `EVENT.time`, `ACTION.time` and `EVENT_CONTEXT.start_time` and `end_time` included, **MUST** take its value from `Options.Now`, written in UTC as RFC 3339, except under `RandomFill` where it is an ELEMENT's `value` whose name gives a kind of date.
+There, and for a `DV_DATE` that is an ELEMENT's `value` with no primitive constraint, or one of either under a `C_DATE` or `C_DATE_TIME` with no range, `RandomFill` draws a date of that kind in whole days from `Options.Now`: a birth date **MUST** lie 15 to 95 years before it, a death date or a past date **MUST** lie before it, and a future date **MUST** lie after it.
+A `DV_DATE_TIME` takes that date at the clock time of `Options.Now`, in UTC as RFC 3339; under a `C_DATE` or `C_DATE_TIME` the value is the first form of it the constraint accepts, the full one first and then with fewer fields, or the draw § [Primitive-leaf value fill](#primitive-leaf-value-fill) gives where it accepts none.
+A constraint with a range, and a value with a normal range or a normal status, keep the value the walk gave them.
 
 #### Placeholders
 
@@ -2275,7 +2279,7 @@ The SDK **MUST** offer two fills, and read a `ValueFill` other than `RandomFill`
   So `0..1000` gives 500, `>=0` gives 10, `>30` with a precision of 0 gives 31, and no constraint gives 10.
   Under a `C_DV_QUANTITY` the magnitude is in the units of the entry `ExampleValue` takes them from.
   A constraint with a list keeps its `ExampleValue`, and so does one that rejects the magnitude this gives.
-- `RandomFill` draws each leaf from within its constraint (in-range magnitudes, value-set-member codes, enumeration entries), valid by construction and varying between calls.
+- `RandomFill` draws each leaf from within its constraint (in-range magnitudes, value-set-member codes, enumeration entries), valid by construction and varying between calls, and gives the open values § [Leaf values](#leaf-values) and § [Clock](#clock) name a plausible value; every draw comes from `Options.ValueSource`, so a fixed source **MUST** reproduce them all.
   A `DV_DURATION`'s `value` under a `C_DURATION` is a duration that is not zero: a count of one designator the constraint accepts it in, drawn, such as `P3Y` or `PT7H`.
   Where the constraint has no range, the count is from 1 to 12; where it has one, it is drawn among the counts of that designator inside the range, between its bounds or twelve from its one bound, a designator a bound is written in tried first.
   Else the value is the count 1 of the first designator, in written order, the constraint accepts, and else its `ExampleValue`.
