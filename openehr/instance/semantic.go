@@ -553,7 +553,7 @@ var exactNameKinds = map[string]valueKind{
 //nolint:misspell // Dutch and German words, spelled as templates write them.
 var nameRules = []nameRule{
 	rule(kindNone,
-		"type", "typ", "category", "kategorie", "categorie", "*status", "code", "indicator",
+		"type", "typ", "kind", "category", "kategorie", "categorie", "*status", "code", "indicator",
 		"accuracy", "age", "alter", "leeftijd", "duration", "dauer", "duur", "interval",
 		"period", "zeitraum", "number of", "anzahl", "aantal", "count", "certainty",
 		"sicherheit", "zekerheid", "severity", "schweregrad", "method", "methode", "mechanism",

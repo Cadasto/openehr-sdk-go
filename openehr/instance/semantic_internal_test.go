@@ -130,6 +130,7 @@ func TestClassifyName_corpusNames(t *testing.T) {
 		{name: "test123", want: kindNone},
 		{name: "Date", want: kindNone},
 		{name: "Address type", want: kindNone},
+		{name: "Kind of group", context: "GROUP", want: kindNone},
 		{name: "Age at onset", want: kindNone},
 		{name: "Blood group", want: kindNone},
 		{name: "Diagnostic certainty", want: kindNone},
