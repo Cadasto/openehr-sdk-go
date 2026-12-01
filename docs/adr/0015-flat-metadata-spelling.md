@@ -57,7 +57,7 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
 ## Consequences
 
 - **Interop.** FLAT whose only unmodelled surface was the metadata spelling decodes, the reference's composer keys round-trip, and its EVENT_CONTEXT keys decode; PROBE-086 and PROBE-105 compare them or hold them out as respellings.
-  What encode writes for the EVENT_CONTEXT optionals is what both CDRs keep on any template.
+  Encode writes end time, location and a facility that is a name alone in the `ctx/` forms both CDRs keep on any template; participations and any other facility stay in the underscore grammar, which EHRbase refuses on a template that does not constrain EVENT_CONTEXT.
 - **One vocabulary per field.** A FLAT author linter can state its required keys in `ctx/` terms with the real paths as accepted aliases.
 - **The alias table shadows Web Template paths.** A template that constrains a COMPOSITION-level `language` node has that key routed to `ctx/language`; it is the same RM attribute, which is why the table holds only attributes that are composition metadata.
 - **Two output spellings of the composer across bodies.** A bare-name composer writes `ctx/composer_name`; a referenced one writes `<root>/composer|name` and its reference.

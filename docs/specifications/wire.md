@@ -857,7 +857,7 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
 **STRUCTURED** is the same data as nested JSON keyed by the same segment `id`s, where every data value is wrapped in an **array** (even at cardinality `0..1` / `1..1`) and attribute suffixes appear as `|`-prefixed keys.
 A leaf's **bare** FLAT value is the array element itself.
 Where the same leaf also carries `|`-suffixes or nested members (a DV_MULTIMEDIA's uri beside its mandatory `|mediatype`, a DV_TEXT beside `|formatting`, any bare leaf carrying a `_`-attribute, § REQ-140), that element is an object.
-Template-driven encode **MUST** write a DV_MULTIMEDIA's bare value as its `""` member, and every other datatype's as its `|value` member, the reference implementation's spelling.
+Template-driven encode **MUST** write a DV_MULTIMEDIA's bare value as its `""` member, and every other datatype's as its `|value` member, which is the reference implementation's spelling.
 Two values never share one member: where the leaf also carries a `|value` of its own, the bare value **MUST** stay the `"|"` member, the `"|"+suffix` convention with the empty suffix the FLAT key spells, and so **MUST** a null bare value.
 Decode **MUST** read the `|value`, `"|"` and `""` members as the bare value at every datatype that has one, and refuse two of them that disagree (§ REQ-170); DV_CODED_TEXT, DV_ORDINAL and DV_SCALE have no bare value, and their `|value` is their own.
 OPT-free FLAT → STRUCTURED has no template to tell whether a leaf's datatype has a bare value, so it writes every bare value beside its leaf's members as the `"|"` member and never respells it.
@@ -1208,7 +1208,7 @@ An unrecognised `_`-segment and an unrecognised suffix inside a family are unmat
 
 #### Attributes out of scope
 
-Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar; what the grammar cannot carry either rides `|raw` (where a `|raw` carrier exists) or is a typed error, so a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
+Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar, or, for the EVENT_CONTEXT's end time, location and a facility that is a name alone, in its `ctx/` form (§ REQ-053 *Composition-level metadata*); what the grammar cannot carry either rides `|raw` (where a `|raw` carrier exists) or is a typed error, so a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
 Three attribute classes are deliberately **out of scope**, and they are the only three.
 The first is the `_uid` / `_link:N` / `_feeder_audit` of a **folded structural wrapper**, which the Web Template does not model as a node: an `ITEM_TREE`, `ITEM_LIST`, `ITEM_TABLE`, `ITEM_SINGLE` or `HISTORY`, or a lifted event, its `HISTORY`'s only event at `max: 1`, of any type (`EVENT`, `POINT_EVENT` or `INTERVAL_EVENT`).
 FLAT has no key for one, so encode drops those attributes with no error and decode can never read them back.
