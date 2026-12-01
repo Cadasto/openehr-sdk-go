@@ -305,8 +305,14 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 						t.Errorf("UnmarshalFlat error %q does not name %q", err, k)
 					}
 				}
-				if _, err := decodeFormat(t, "STRUCTURED", wt, ecBody(tc.extra), mode.opts...); !errors.Is(err, simplified.ErrUnknownPath) {
-					t.Errorf("STRUCTURED decode = %v, want ErrUnknownPath", err)
+				// STRUCTURED reaches decode with every segment indexed, so the
+				// underscore key is named in that spelling, under the root.
+				_, err = decodeFormat(t, "STRUCTURED", wt, ecBody(tc.extra), mode.opts...)
+				if !errors.Is(err, simplified.ErrUnknownPath) {
+					t.Fatalf("STRUCTURED decode = %v, want ErrUnknownPath", err)
+				}
+				if !strings.Contains(err.Error(), strconv.Quote(tc.keys[0])) || !strings.Contains(err.Error(), `"`+ecRoot) {
+					t.Errorf("STRUCTURED decode error %q does not name %q and the body key under %q", err, tc.keys[0], ecRoot)
 				}
 			})
 		}

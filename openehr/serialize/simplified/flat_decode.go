@@ -1239,16 +1239,27 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 		// The underscore facility is content, read by the party grammar, but
 		// the key it arrived under is recorded, its |name first, so a
 		// ctx/health_care_facility|name that disagrees with it is refused
-		// naming both ([applyContext]).
-		if rest, isFacility := strings.CutPrefix(rel, facilityBase); isFacility && (rest == "" || rest[0] == '|' || rest[0] == '/') {
-			if _, seen := ctxOrigin[facilityOrigin]; !seen || rest == "|name" {
-				ctxOrigin[facilityOrigin] = key
+		// naming both ([applyContext]). The facility segment's own `:0`, which
+		// STRUCTURED and OPT-free conversion write, is outside the metadata
+		// run [metadataRel] unindexes, so it is dropped here.
+		if rest, isFacility := strings.CutPrefix(rel, facilityBase); isFacility {
+			if tail := strings.TrimPrefix(rest, ":0"); facilityTail(tail) {
+				if _, seen := ctxOrigin[facilityOrigin]; !seen || tail == "|name" {
+					ctxOrigin[facilityOrigin] = key
+				}
 			}
 		}
 		content[key] = val
 		contentKeys = append(contentKeys, key)
 	}
 	return ctx, ctxOrigin, composer, content, contentKeys, nil
+}
+
+// facilityTail reports whether rest, what follows the underscore facility's
+// base in a root-relative key once its own `:0` is dropped, ends that key or
+// starts one of its suffixes or sub-paths, rather than a longer segment name.
+func facilityTail(rest string) bool {
+	return rest == "" || rest[0] == '|' || rest[0] == '/'
 }
 
 // checkTerminologyWitness reads a terminology witness of a coded metadata

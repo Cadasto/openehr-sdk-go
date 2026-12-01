@@ -199,7 +199,10 @@ func TestREQ053StructuredBareValueIsTheValueMember(t *testing.T) {
 	for _, id := range bareValueTemplates {
 		t.Run(id, func(t *testing.T) {
 			target := loadBareValueTarget(t, id)
-			encoded := encodedBareSpelling[id]
+			encoded, listed := encodedBareSpelling[id]
+			if !listed {
+				t.Fatalf("encodedBareSpelling has no entry for %s; add the member MarshalStructured writes there", id)
+			}
 			viaFlat, err := simplified.UnmarshalFlat(target.flat, target.wt, simplified.WithStrict())
 			if err != nil {
 				t.Fatalf("UnmarshalFlat(MarshalFlat, strict) = %v", err)
