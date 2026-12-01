@@ -9,7 +9,7 @@ date: 2026-07-14
 # ADR 0014 — The EHRbase `openEHR_SDK` is the reference for the Web Template and the FLAT and STRUCTURED spellings, with two id departures
 
 - **Status:** Accepted, 2026-07-14 — maintainer sign-off on the REQ-106 specification.
-- **Amended:** 2026-11-25: the scope covers the FLAT and STRUCTURED spellings the reference settles, and decision 2 takes in the two `id` spellings that depart from the reference's code.
+- **Amended:** 2026-11-25: the scope covers the FLAT and STRUCTURED spellings the reference settles, and decision 2 takes in the two `id` spellings that depart from the reference's code; 2026-12-02: decision 5 departs where the reference does not read its own spelling back.
 - **Introduces:** [REQ-106](../specifications/clinical-modeling.md#req-106--webtemplate-json-export) (Web Template JSON export). **Amends:** [REQ-053](../specifications/wire.md#req-053) (path segments). **Applies:** [REQ-013](../specifications/module-layout.md#req-013--building-block-independence) (building-block independence), [REQ-111](../specifications/clinical-modeling.md#req-111--public-compiled-template-bridge) (the export's input, and its [node names](../specifications/clinical-modeling.md#node-names-and-name-predicates), which let a reused archetype under one slot export), [REQ-103](../specifications/clinical-modeling.md#req-103--primitive-constraint-introspection) (the source of `inputs`), PROBE-075, PROBE-086, PROBE-105.
 - **Related:** [ADR 0015](0015-flat-metadata-spelling.md) (the composition-metadata spellings); the deviation registers [`webtemplate/deviations.md`](../../openehr/template/webtemplate/deviations.md) and [`simplified/deviations.md`](../../openehr/serialize/simplified/deviations.md).
 
@@ -41,6 +41,7 @@ The SDK's Web Template export, and the FLAT and STRUCTURED spellings the *Simpli
    Field order, absent optional fields and the packaging of localized strings are recorded deviations, not failures.
 4. **Fixtures.** The reference OPTs and Web Templates are vendored under `testkit/corpus/webtemplate/` from the pinned `openEHR_SDK` commit (Apache-2.0), with attribution in [`testkit/corpus/THIRD_PARTY_LICENSES.md`](../../testkit/corpus/THIRD_PARTY_LICENSES.md).
 5. **FLAT and STRUCTURED spellings.** Where the *Simplified Formats* specification names a mechanism but not its spelling, such as a leaf datatype's suffix set, the `_`-attribute suffix vocabulary or the `|value` member of a bare value beside its suffixes, the codecs write the reference's, pinned by the PROBE-086 corpus ([wire.md § REQ-053](../specifications/wire.md#req-053), [§ REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes)).
+   Where the reference writes a spelling that neither it nor another implementation reads back, the codec writes one both read, as a DV_MULTIMEDIA's bare value as the `""` member, and records it in its deviation register.
    Where neither the specification nor the reference spells a case, the codec chooses within the format's conventions, records the choice in its deviation register, and follows the reference if a spelling appears there later.
 
 The Better camelCase variant and output for more than one Web Template version are not produced.
