@@ -164,6 +164,9 @@
 // "dv_text": ["text"]. Where the leaf also carries suffixes or members, the
 // element is an object, and encode writes the bare value as its "|value"
 // member, as in "any": [{"|value": "text", "|formalism": "text/plain"}].
+// A multimedia value's uri is the exception: encode writes it as the ""
+// member, as in "any": [{"": "https://example.com", "|mediatype":
+// "application/pdf", "|size": 1024}], the spelling the CDRs read there.
 // Where the leaf also carries a "|value" of its own, or the bare value is
 // null, encode writes it as the "|" member instead, so two values never share
 // one member. Decode reads "|value", "|" and "" as the bare value of every
@@ -195,8 +198,8 @@
 // members as the "|" member, the FLAT key's own spelling, and never writes
 // "|value" for it. Each conversion then gives the other's output back as
 // written, and a bare value the leaf's datatype has no place for stays one
-// the decode refuses, in STRUCTURED as in FLAT. For the "|value" spelling,
-// encode the composition with [MarshalStructured].
+// the decode refuses, in STRUCTURED as in FLAT. For the "|value" and ""
+// spellings, encode the composition with [MarshalStructured].
 //
 // # Unmatched content
 //

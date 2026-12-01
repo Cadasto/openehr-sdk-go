@@ -796,7 +796,8 @@ survive), the deliberate refusals with the sentinel each boundary declares, and 
 vocabulary as array-valued members.
 
 **A bare leaf value beside the same leaf's members: the `|value` STRUCTURED member — closed
-2026-08-05 (REQ-140 Phase C3), respelled 2026-11-16 (issue 454).** STRUCTURED gives one array
+2026-08-05 (REQ-140 Phase C3), respelled 2026-11-16 (issue 454), DV_MULTIMEDIA's `""` since
+2026-12-01 (issue 532).** STRUCTURED gives one array
 element per FLAT segment, and that element is *either* the leaf's bare value or an object
 holding the segment's members — so a leaf spelled bare that also carries a `|suffix`
 (`…/dv_text` + `|formatting`), an underscore family (`…/dv_count/_normal_range/lower`, C0's
@@ -806,7 +807,10 @@ bare uri *and* RM-mandatory `|mediatype` / `|size`, and chose the `"|"` member, 
 `"|"+suffix` convention with the empty suffix. No reference CDR reads it: the reference
 implementation's template examples write `|value`, and another CDR writes `""`. Encode now
 writes `|value`, the reference's spelling ([ADR 0014](../../../docs/adr/0014-webtemplate-reference-implementation-lock.md)),
-and keeps `"|"` in two places: beside a `|value` of the leaf's own, so two values never share
+except at a DV_MULTIMEDIA, whose uri it writes as `""`: the reference's STRUCTURED reader
+refuses `|value` there (400 "Could not consume Parts"), and so does the other CDR (422), while
+both read `""` and keep the uri. Encode tells a DV_MULTIMEDIA by its element's `|mediatype`,
+a suffix no other datatype has. It keeps `"|"` in two places: beside a `|value` of the leaf's own, so two values never share
 a member, and for a null bare value. Decode reads `|value`, `"|"` and `""` as the bare value
 at every datatype that has one, and refuses two that disagree. OPT-free FLAT → STRUCTURED
 keeps `"|"` for every bare value beside its leaf's members: without a template it cannot tell
@@ -817,7 +821,8 @@ beside a coded text's `|code` as that coded text's `|value`. OPT-free STRUCTURED
 `"|"` and `""` as the bare key and `|value` as `x|value`, which the FLAT decode reads as the
 bare value of every datatype that has one and as the own `|value` of DV_CODED_TEXT,
 DV_ORDINAL and DV_SCALE. So both OPT-free round trips give a bare value back as written, and
-every document encode writes comes back exactly. A leaf carrying nothing but a bare value
+every document encode writes comes back exactly, except a DV_MULTIMEDIA's `""`, which comes
+back as `"|"`, the same value. A leaf carrying nothing but a bare value
 stays a bare scalar. Pinned in `structured_bare_value_test.go` against the
 `Test_dv_parsable_open_constraint` and `Test_dv_multimedia_open_constraint` corpus templates,
 in `bare_value_internal_test.go` at every datatype with a bare value and beside every suffix,

@@ -229,15 +229,18 @@ const (
 	// FLAT → STRUCTURED are both exact (REQ-053).
 	bareAsKey bareSpelling = false
 	// bareAsValue respells the bare value as [bareValueMember], the
-	// reference implementation's spelling ([spellBareValues]). Encode writes
-	// it, since encode writes a bare value only at a datatype that has one.
+	// reference implementation's spelling, or a DV_MULTIMEDIA's as
+	// [emptyBareMember] ([spellBareValues]). Encode writes it, since encode
+	// writes a bare value only at a datatype that has one.
 	bareAsValue bareSpelling = true
 )
 
 // bareValueMember is the STRUCTURED member encode gives a leaf's **bare** FLAT
 // value when that leaf also carries |suffixes or nested `_` attributes, so the
 // array element has to be an object: `|value`, the reference implementation's
-// spelling (ADR 0014).
+// spelling (ADR 0014). A DV_MULTIMEDIA's uri is the exception: encode writes
+// it as [emptyBareMember], since neither reference CDR reads `|value` there
+// (REQ-053, issue 532).
 //
 // A leaf carrying *only* a bare value stays a bare scalar in the array, which is
 // what every STRUCTURED body this codec has ever emitted looks like; the member
@@ -255,19 +258,29 @@ const (
 // [bareStructuredKey] ([bareAsKey]).
 const bareValueMember = "|" + bareValueSuffix
 
+// mediaTypeMember is the STRUCTURED member of a DV_MULTIMEDIA's media type,
+// the suffix [multimediaToFlat] writes for every DV_MULTIMEDIA, since its
+// media_type is RM-mandatory. No other datatype reads that suffix
+// ([allowedSuffixes]), so an element holding it is a DV_MULTIMEDIA's, and
+// [spellBareValues] tells the datatype by it.
+const mediaTypeMember = "|mediatype"
+
 // bareStructuredKey is the STRUCTURED member, `"|"`, that a bare value keeps
 // where its element also holds a `|value` suffix of its own: the `"|"+suffix`
 // convention with the empty suffix the FLAT key itself spells. The two values
 // then never share one member, and OPT-free conversion gives each back as
 // written. FLAT → STRUCTURED places every bare value here. OPT-free
 // conversion keeps it there ([bareAsKey]); encode moves it to
-// [bareValueMember] once every key is placed ([spellBareValues]), except a
-// null one and one beside a `|value` of its own. A ctx/ field keeps it too,
+// [bareValueMember], or a DV_MULTIMEDIA's to [emptyBareMember], once every
+// key is placed ([spellBareValues]), except a null one and one beside a
+// `|value` of its own. A ctx/ field keeps it too,
 // since ctx/setting has a `|value` of its own.
 const bareStructuredKey = "|"
 
 // emptyBareMember is the STRUCTURED member `""`, another spelling of a bare
 // value beside its leaf's members that decode reads as [bareStructuredKey].
+// Encode writes a DV_MULTIMEDIA's uri as it, the one spelling of it both
+// reference CDRs read ([spellBareValues]).
 const emptyBareMember = ""
 
 // isBareMember reports whether name is [bareStructuredKey] or
@@ -278,7 +291,10 @@ func isBareMember(name string) bool {
 }
 
 // spellBareValues moves the bare value of each element object in bares, which
-// holds it as [bareStructuredKey], to [bareValueMember], as encode writes it.
+// holds it as [bareStructuredKey], to [bareValueMember], as encode writes it,
+// or to [emptyBareMember] where the element is a DV_MULTIMEDIA's, one holding
+// [mediaTypeMember]: the reference writes `|value` there too, but neither it
+// nor another CDR reads it back, and both read `""` (REQ-053).
 // An element that also holds a |value suffix keeps [bareStructuredKey], so two
 // values never share one member. So does a null bare value, which carries
 // nothing and is absent wherever its key resolves (REQ-053), where a `|value`
@@ -293,7 +309,11 @@ func spellBareValues(bares []map[string]any) {
 			continue
 		}
 		delete(el, bareStructuredKey)
-		el[bareValueMember] = v
+		member := bareValueMember
+		if _, multimedia := el[mediaTypeMember]; multimedia {
+			member = emptyBareMember
+		}
+		el[member] = v
 	}
 }
 

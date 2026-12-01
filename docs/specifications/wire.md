@@ -856,15 +856,17 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
 **FLAT** is a single-level map of `path → primitive | object`.
 **STRUCTURED** is the same data as nested JSON keyed by the same segment `id`s, where every data value is wrapped in an **array** (even at cardinality `0..1` / `1..1`) and attribute suffixes appear as `|`-prefixed keys.
 A leaf's **bare** FLAT value is the array element itself.
-Where the same leaf also carries `|`-suffixes or nested members (a DV_MULTIMEDIA's uri beside its mandatory `|mediatype`, a DV_TEXT beside `|formatting`, any bare leaf carrying a `_`-attribute, § REQ-140), that element is an object, and template-driven encode **MUST** write the bare value as its `|value` member, the reference implementation's spelling.
+Where the same leaf also carries `|`-suffixes or nested members (a DV_MULTIMEDIA's uri beside its mandatory `|mediatype`, a DV_TEXT beside `|formatting`, any bare leaf carrying a `_`-attribute, § REQ-140), that element is an object.
+Template-driven encode **MUST** write a DV_MULTIMEDIA's bare value as its `""` member, and every other datatype's as its `|value` member, the reference implementation's spelling.
 Two values never share one member: where the leaf also carries a `|value` of its own, the bare value **MUST** stay the `"|"` member, the `"|"+suffix` convention with the empty suffix the FLAT key spells, and so **MUST** a null bare value.
 Decode **MUST** read the `|value`, `"|"` and `""` members as the bare value at every datatype that has one, and refuse two of them that disagree (§ REQ-170); DV_CODED_TEXT, DV_ORDINAL and DV_SCALE have no bare value, and their `|value` is their own.
 OPT-free FLAT → STRUCTURED has no template to tell whether a leaf's datatype has a bare value, so it writes every bare value beside its leaf's members as the `"|"` member and never respells it.
 OPT-free STRUCTURED → FLAT writes `"|"` and `""` as the bare key and `|value` as `x|value`, which FLAT decode reads by the leaf's datatype (*Input shorthands*, below).
-So both OPT-free round trips give a bare value back as written: FLAT → STRUCTURED → FLAT gives back `x` and `x|value`, and STRUCTURED → FLAT → STRUCTURED gives back `"|"` and `|value`, so every document encode writes comes back exactly; a `""` member comes back as `"|"`.
+So both OPT-free round trips give a bare value back as written: FLAT → STRUCTURED → FLAT gives back `x` and `x|value`, and STRUCTURED → FLAT → STRUCTURED gives back `"|"` and `|value`, and a `""` member as `"|"`, so a document encode writes comes back exactly but for a DV_MULTIMEDIA's `""`.
 Neither conversion changes what a body means: a bare value where the leaf's datatype has none, which encode never writes, stays the bare key decode refuses, in STRUCTURED as in FLAT.
 The member appears only where the alternative is a scalar/object collision: a leaf carrying nothing but a bare value **MUST** stay a bare scalar, so a leaf that cannot collide is spelled identically either way.
 *Reference-pinned:* the reference implementation's template examples write `|value` here, so [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) makes it the spelling encode writes; `""` is another implementation's, and `"|"` the one earlier releases of this codec wrote and OPT-free conversion keeps.
+A DV_MULTIMEDIA departs from the pin: the reference writes `|value` there too, but neither it nor the other implementation reads that back, and both read `""` (issue 532).
 Registered in the package [deviations register](../../openehr/serialize/simplified/deviations.md).
 
 #### Composition-level metadata
