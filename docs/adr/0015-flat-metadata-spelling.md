@@ -1,15 +1,15 @@
 ---
 kind: adr
 id: ADR-0015
-title: "FLAT composition metadata: `ctx/` for the six respelled scalars, real paths for the composer and the EVENT_CONTEXT optionals"
+title: "FLAT composition metadata: `ctx/` for the respelled fields, real paths for what `ctx/` cannot carry"
 status: accepted
 date: 2026-08-03
 ---
 
-# ADR 0015 — FLAT composition metadata: `ctx/` for the six respelled scalars, real paths for the composer and the EVENT_CONTEXT optionals
+# ADR 0015 — FLAT composition metadata: `ctx/` for the respelled fields, real paths for what `ctx/` cannot carry
 
 - **Status:** Accepted, 2026-08-03 — maintainer decision.
-- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals.
+- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals; 2026-12-02: decision 6 writes ctx/ where its default lands only on EVENT_CONTEXT, and reads ctx/ participations with the reference's fan-out.
 - **Amends:** [REQ-053](../specifications/wire.md#req-053) (*Composition-level metadata*, *The composer*), [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes) (the composer leaves its out-of-scope classes), [REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode) (the `ctx/` keys no field carries). **Applies:** the round-trip comparison of [REQ-052](../specifications/wire.md#req-052), PROBE-086, PROBE-089, PROBE-105.
 - **Related:** [ADR 0014](0014-webtemplate-reference-implementation-lock.md) pins the reference whose spellings this admits; the package deviation register is [`simplified/deviations.md`](../../openehr/serialize/simplified/deviations.md).
 
@@ -25,15 +25,17 @@ Two families do not fit a one-to-one respelling:
   A composer's `external_ref`, its `identifiers` and a PARTY_RELATED composer's `relationship` have no `ctx/` carrier.
   The reference and the *Simplified Formats* example write them at the composer's real path, `<root>/composer|id`, `|id_scheme`, `|id_namespace`, beside `<root>/composer|name`.
 - **The EVENT_CONTEXT optionals** (`health_care_facility`, `participations`, `end_time`, `location`).
-  The *Simplified Formats* specification lists `ctx/` forms for them with no suffix vocabulary; the reference writes and documents `<root>/context/_health_care_facility`, `_participation:N`, `_end_time` and `_location`, which is the underscore grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes).
+  The *Simplified Formats* specification lists `ctx/` forms for them with no suffix vocabulary; the reference writes `<root>/context/_health_care_facility`, `_participation:N`, `_end_time` and `_location`, the underscore grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes).
+  The reference also reads `ctx/end_time`, `ctx/location`, `ctx/health_care_facility|name` and `ctx/participation_*` as request defaults, each applied only where its field is empty, and applies the participations to every ENTRY without `other_participations` as well.
+  Measured on 2026-12-01, EHRbase refuses the underscore keys on a template that does not constrain EVENT_CONTEXT, and both EHRbase and FerroEHR keep the `ctx/` forms.
 
 The carrier chosen for each field fixes what decode accepts and encode writes, so it fixes the FLAT a caller stores, and cannot be taken back without breaking stored FLAT on one side.
 
 ## Decision
 
-**Six respelled scalars: read both spellings, write `ctx/`. The composer and the EVENT_CONTEXT optionals ride their real paths.**
+**Respelled fields: read both spellings, write `ctx/`. The composer, and the EVENT_CONTEXT optionals `ctx/` cannot carry, ride their real paths.**
 
-1. **Decode accepts either spelling** of language, territory, composer name, composer self, time and setting: the `ctx/` short form or the reference's real path.
+1. **Decode accepts either spelling** of language, territory, composer name, composer self, time, setting, end time and location: the `ctx/` short form or the reference's real path.
    A real path is normalised onto its `ctx/` field before any Web Template resolution, so the rest of decode sees one vocabulary; one alias table holds the respellings, so adding one is a reviewed edit.
 2. **Encode writes the `ctx/` form only,** except a composer that the `ctx/` forms cannot carry whole (decision 5).
 3. **A `|terminology` witness is checked, then discarded.**
@@ -43,21 +45,26 @@ The carrier chosen for each field fixes what decode accepts and encode writes, s
 5. **The composer's real path carries the whole composer.**
    Decode reads it, in the party grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes), beside the two `ctx/` forms, and a field given in both spellings must agree.
    Encode writes a composer that one `ctx/` form carries whole in that form, and any other composer whole at its real path with no `ctx/` composer key, so one body spells its composer one way.
-6. **The EVENT_CONTEXT optionals ride the underscore grammar,** on encode and decode, under the real `context` segment, with no special-case machinery and no `ctx/` short forms.
-   The `ctx/` sketches for them are unknown `ctx/` keys, unmatched content ([REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode)) that decode ignores by default and reports or refuses on request.
-   If a producer that writes them appears, accepting them is an addition to the alias table: accept, normalise onto the underscore spelling, refuse on disagreement.
+6. **The EVENT_CONTEXT optionals ride `ctx/` where its default lands on EVENT_CONTEXT alone,** and the underscore grammar under the real `context` segment otherwise.
+   Encode writes `ctx/end_time`, `ctx/location`, and `ctx/health_care_facility|name` for a facility that is a name alone.
+   It writes any other facility, and every participation, in the underscore grammar: a `ctx/` participation also fills every ENTRY in the reference, which adds data.
+   Decode reads both spellings of each, and a `ctx/` facility name beside the underscore facility must be its name, which is then kept whole.
+   Decode reads `ctx/participation_name`, `_function` and `_mode` as the reference does, as defaults that fill the EVENT_CONTEXT's participations and each ENTRY's `other_participations` where the body leaves them empty.
+   Every other `ctx/` key for these fields is unmatched content ([REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode)).
 
 The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata* and *The composer*.
 
 ## Consequences
 
-- **Interop.** FLAT whose only unmodelled surface was the metadata spelling decodes, and the reference's composer and EVENT_CONTEXT keys round-trip; PROBE-086 and PROBE-105 compare them.
-- **One vocabulary per field.** A FLAT author linter can state its required keys in `ctx/` terms with the real paths as accepted aliases, and has one spelling for the context optionals.
+- **Interop.** FLAT whose only unmodelled surface was the metadata spelling decodes, the reference's composer keys round-trip, and its EVENT_CONTEXT keys decode; PROBE-086 and PROBE-105 compare them or hold them out as respellings.
+  What encode writes for the EVENT_CONTEXT optionals is what both CDRs keep on any template.
+- **One vocabulary per field.** A FLAT author linter can state its required keys in `ctx/` terms with the real paths as accepted aliases.
 - **The alias table shadows Web Template paths.** A template that constrains a COMPOSITION-level `language` node has that key routed to `ctx/language`; it is the same RM attribute, which is why the table holds only attributes that are composition metadata.
 - **Two output spellings of the composer across bodies.** A bare-name composer writes `ctx/composer_name`; a referenced one writes `<root>/composer|name` and its reference.
   A consumer that reads only `ctx/composer_name` misses the second kind.
   A PARTY_IDENTIFIED composer with nothing to write, or with an empty name, is refused: written as nothing, it would read back as PARTY_SELF.
-- **The `ctx/` sketches are not honoured on input.** A hand-written body that uses `ctx/participation…` loses those fields unless the caller asks for the report or the refusal; no known producer writes them.
+- **`ctx/` participations reach every ENTRY on input.** A body with `ctx/participation_*` decodes, as in the reference, with those participations on every ENTRY that has none of its own; a caller who wants them on the context alone writes `<root>/context/_participation:N`.
+  The other `ctx/` keys for these fields, such as `ctx/participation_id` and `ctx/health_care_facility|id`, are lost unless the caller asks for the report or the refusal.
 
 ## Alternatives considered
 
@@ -66,7 +73,8 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
 - **Accept both and write both.** Rejected: two keys for one value invite divergence and make the codec non-idempotent unless always written in step.
 - **Write the reference's real paths for every field.** Rejected: a breaking output change that contradicts the specification's `ctx/` guidance; parity on those keys, if ever wanted, belongs behind an output-dialect option.
 - **Prefer one spelling silently when both appear.** Rejected: a body carrying two languages is defective, and guessing corrupts metadata invisibly.
-- **New `ctx/` short forms for the EVENT_CONTEXT optionals and the composer's reference.** Rejected: it invents a suffix vocabulary the specification does not define, diverges from the reference, and forks the party grammar into two spellings.
+- **The underscore grammar for every EVENT_CONTEXT optional, the decision until 2026-12-02.** Rejected: EHRbase refuses those keys on a template that does not constrain EVENT_CONTEXT.
+  `ctx/` forms for the participations and for the whole facility or the composer's reference are rejected too: the participations would add data to every ENTRY, and the rest needs a suffix vocabulary the specification does not define, which forks the party grammar into two spellings.
 
 ## Traceability
 

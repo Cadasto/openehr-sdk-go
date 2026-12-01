@@ -850,7 +850,7 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
   Every other substituted subtype (the value's dynamic type differing from the leaf's declared type) rides `|raw`.
   The inverse substitution — an uncoded `DV_TEXT` at a `DV_CODED_TEXT` leaf — stays the `|other` open-value-set form.
 - Structural levels are removed relative to the canonical path: container attributes (`content`, `data`, `events`, `items`, …) are elided, and the `ITEM_STRUCTURE` family, `HISTORY`, and single unnamed `EVENT`s are collapsed.
-- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`), as *Composition-level metadata* below sets out.
+- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location`, `health_care_facility` and participations), as *Composition-level metadata* below sets out.
 - Optional RM attributes the template does not constrain use an underscore prefix (`_uid`, `_link`, `_normal_range`, …) — the normative attribute vocabulary and value grammar are [§ REQ-140](#req-140--underscore-prefixed-rm-attributes); the `|raw` suffix embeds a pre-serialized canonical RM fragment, which **MUST** carry `_type`.
 
 **FLAT** is a single-level map of `path → primitive | object`.
@@ -871,7 +871,7 @@ Registered in the package [deviations register](../../openehr/serialize/simplifi
 
 #### Composition-level metadata
 
-The reference implementation spells six of the `ctx/` fields as real paths under the template root, carrying the same information ([ADR 0015](../adr/0015-flat-metadata-spelling.md)):
+The reference implementation spells eight of the `ctx/` fields as real paths under the template root, carrying the same information ([ADR 0015](../adr/0015-flat-metadata-spelling.md)):
 
 | Field | `ctx/` short form | Real path | Implied terminology |
 |---|---|---|---|
@@ -881,13 +881,28 @@ The reference implementation spells six of the `ctx/` fields as real paths under
 | composer self | `ctx/composer_self` | `<root>/composer_self` | |
 | time | `ctx/time` | `<root>/context/start_time`, or its `\|value`, as any DV_DATE_TIME's bare value | |
 | setting | `ctx/setting\|code` and `ctx/setting\|value` | `<root>/context/setting\|code` and `\|value` | `openehr` |
+| end time | `ctx/end_time` | `<root>/context/_end_time`, or its `\|value` (§ REQ-140) | |
+| location | `ctx/location` | `<root>/context/_location` (§ REQ-140) | |
 
 Decode **MUST** accept either spelling of a field in the table, reading a real path whose segments carry the index `:0`, the template root's own segment included (`<root>:0/composer:0|name`), as the unindexed spelling and refusing any other index there: each of these attributes is single-valued, and OPT-free STRUCTURED → FLAT conversion writes every segment with an index.
 Encode **MUST** write only the `ctx/` form, except a composer it writes at its real path (*The composer*, below), refusing a populated setting the `ctx/setting` pair cannot carry rather than omitting it; an all-zero setting writes nothing.
 Where two keys for one field disagree, the codec **MUST** refuse rather than choose: two spellings with different values, a real-path `|terminology` other than the one the table implies (a matching one is discarded), and a `composer_self: true` beside a name, an identifier or a relationship, which PARTY_SELF does not have.
 `openehr` is the only terminology a setting can carry, since EVENT_CONTEXT's `Setting_valid` requires its code to belong to the openEHR `setting` group, as `ISO_639-1` is for a language.
 
-The `ctx/` short forms the *Simplified Formats* spec sketches for the EVENT_CONTEXT optionals (participations, `health_care_facility`, `end_time`, `location`) are not part of this contract: those attributes ride the underscore grammar under the real `context` segment (§ REQ-140, [ADR 0015](../adr/0015-flat-metadata-spelling.md)).
+The `ctx/` forms of the other two EVENT_CONTEXT optionals carry only part of what their underscore spelling under the real `context` segment carries (§ REQ-140, [ADR 0015](../adr/0015-flat-metadata-spelling.md)):
+
+| Field | Encode writes | Decode reads |
+|---|---|---|
+| health care facility | `ctx/health_care_facility\|name` for a PARTY_IDENTIFIED holding a name and nothing else; any other facility whole at `<root>/context/_health_care_facility` | both spellings; beside the underscore facility, the `ctx/` name is checked against its name, and the underscore facility is kept whole |
+| participations | `<root>/context/_participation:N` | that, and `ctx/participation_name`, `ctx/participation_function` and `ctx/participation_mode`, each with an optional `:N`, as defaults |
+
+Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` that is not the name of the underscore facility beside it.
+Each index of the `ctx/` participation keys is one PARTICIPATION, and a key with no index is the `:0` one.
+Its `function` is required, its `mode` names a member of the openEHR `participation mode` group by code or by rubric, and its performer is a PARTY_IDENTIFIED with the name, or PARTY_SELF where no name is given.
+Decode **MUST** give these participations, as the reference implementation gives its request defaults, to the EVENT_CONTEXT where the body gives it no `_participation`, and to every ENTRY whose `other_participations` the body leaves empty.
+Encode keeps participations in the underscore grammar, since a reader that applies the `ctx/` keys as defaults would add them to every ENTRY that has none.
+A `ctx/` field of the EVENT_CONTEXT builds one where the body builds none, as `ctx/time` does.
+Every other `ctx/participation_*` key, and `ctx/health_care_facility|id`, is unmatched content (§ REQ-170).
 
 ##### A bare setting
 
@@ -1166,10 +1181,10 @@ The codec **MUST** support, in **both** directions — encode emitting every pop
 | ISM_TRANSITION (an ACTION's in-context `ism_transition` node or a per-step `ism_transition[atNNNN]` node) | `_reason:N` | DV_TEXT — the DV_TEXT leaf grammar, one key per reason; the corpus writes the bare value |
 | INSTRUCTION | `_wf_definition` | DV_PARSABLE per [§ REQ-053 *Leaf datatypes*](#leaf-datatypes) — written `\|value` + `\|formalism`, the spelling of ITS-REST 1.1.0 *Simplified Formats* § INSTRUCTION and of the corpus; decode reads the value bare too |
 | ACTION | `_instruction_details` | INSTRUCTION_DETAILS — `\|composition_uid` and `\|activity_id`, both RM-mandatory, and `\|path`. Decode builds `instruction_id` as a LOCATABLE_REF of namespace `local` and type `INSTRUCTION`, its `id` a HIER_OBJECT_ID from `\|composition_uid` and its `path` from `\|path`, an empty `\|path` read as absent. Encode writes `\|path` only when it is not empty. Any other suffix is unmatched content, the reference's `\|instruction_uid`, `\|wt_path`, `\|instruction_index` and `\|activity_index` among them |
-| EVENT_CONTEXT (under the real `context` segment) | `_health_care_facility` | PARTY_IDENTIFIED (below) |
+| EVENT_CONTEXT (under the real `context` segment) | `_health_care_facility` | PARTY_IDENTIFIED (below); encode writes a facility that is a name alone as `ctx/health_care_facility\|name` (§ REQ-053 *Composition-level metadata*) |
 | | `_participation:N` | PARTICIPATION (below) |
-| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` (§ REQ-053 *Input shorthands*) |
-| | `_location` | bare value (String) |
+| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` (§ REQ-053 *Input shorthands*); encode writes `ctx/end_time` (§ REQ-053 *Composition-level metadata*) |
+| | `_location` | bare value (String); encode writes `ctx/location` (§ REQ-053 *Composition-level metadata*) |
 | DV_ORDERED leaf | `_normal_range` | DV_INTERVAL — `/lower` + `/upper` carrying the anchor datatype's own suffix form, `\|lower_included`, `\|upper_included`, `\|lower_unbounded`, `\|upper_unbounded` |
 | | `_other_reference_ranges:N` | REFERENCE_RANGE — the interval grammar (the RM's intervening `range` level **elided**) + `/meaning` (DV_TEXT / DV_CODED_TEXT) |
 | DV_TEXT / DV_CODED_TEXT leaf | `_mapping:N` | TERM_MAPPING — `\|match`, `/target\|code` + `\|terminology`, `/purpose` (DV_CODED_TEXT) |
