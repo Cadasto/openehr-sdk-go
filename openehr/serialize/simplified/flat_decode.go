@@ -619,6 +619,14 @@ func unmappedReads(rmType, suffix string) bool {
 // Template `setting` node: the same RM attribute either way, and `rmpath`
 // leaves `…/context/setting` unresolvable so encode cannot double-spell it.
 //
+// `context/_end_time` and `context/_location` joined on 2026-12-02 (issue
+// 532), when encode moved EVENT_CONTEXT's end_time and location to ctx/end_time
+// and ctx/location (ADR 0015 decision 6). The underscore spellings stay the
+// REQ-140 grammar's, and each carries exactly what its ctx/ form does. The
+// health care facility is not here: its underscore spelling carries a whole
+// party, which ctx/health_care_facility|name cannot, so [applyContext]
+// compares the two names instead.
+//
 // The composer's other real-path keys stay out, because no ctx/ field carries
 // them: `composer|id` / `|id_scheme` / `|id_namespace` / `|type` (its
 // external_ref), `composer/_identifier:N` and `composer/relationship`. They
@@ -634,6 +642,8 @@ var metadataAliases = map[string]string{
 	"context/start_time":    "ctx/time",
 	"context/setting|code":  "ctx/setting|code",
 	"context/setting|value": "ctx/setting|value",
+	"context/_end_time":     ctxEndTime,
+	"context/_location":     ctxLocation,
 }
 
 // metadataAliasTerminology pins the terminology each respelled coded field
@@ -677,10 +687,14 @@ var metadataOwnedBaseCtx = map[string]string{
 // metadataOwnedBaseType is the RM type of each ctx/-owned base, EVENT_CONTEXT's
 // own attribute type, whether or not the template carries a node for it. A
 // suffix in that type's suffix set is one the decode reads, and the ctx/ form
-// cannot carry it; any other suffix is unmatched content (REQ-170).
+// cannot carry it; any other suffix is unmatched content (REQ-170). It also
+// types `context/_end_time`, an alias whose "" is absent and whose |value is
+// the alias, as at the start time (REQ-140); that leaf is not ctx/-owned, so
+// its other suffixes reach the underscore grammar.
 var metadataOwnedBaseType = map[string]string{
 	"context/setting": "DV_CODED_TEXT", "context/start_time": "DV_DATE_TIME",
 	"language": "CODE_PHRASE", "territory": "CODE_PHRASE",
+	"context/_end_time": "DV_DATE_TIME",
 }
 
 // ctxSettingBare is the bare spelling of ctx/setting, which names a member of
@@ -694,14 +708,72 @@ const (
 	settingBase           = "context/setting"
 )
 
+// The ctx/ short forms of the EVENT_CONTEXT optionals (REQ-053, ADR 0015
+// decision 6). ctxEndTime and ctxLocation carry end_time and location whole,
+// and ctxFacilityName a facility that is a name alone. facilityBase is the
+// facility's underscore spelling below the template root, and facilityOrigin
+// the ctxOrigin entry that records the body key it arrived under, for
+// [applyContext] to name beside ctxFacilityName.
+const (
+	ctxEndTime      = "ctx/end_time"
+	ctxLocation     = "ctx/location"
+	ctxFacilityName = "ctx/health_care_facility|name"
+	facilityBase    = "context/_health_care_facility"
+	facilityOrigin  = facilityBase
+)
+
+// ctxParticipationPrefix starts each ctx/ participation key the decode reads,
+// `ctx/participation_<field>` or `ctx/participation_<field>:N`, and
+// ctxParticipationFields are the fields read ([ctxParticipationKey]).
+const ctxParticipationPrefix = "ctx/participation_"
+
+var ctxParticipationFields = map[string]bool{"name": true, "function": true, "mode": true}
+
 // ctxFields are the ctx/ keys the decode reads into context (REQ-053). Any
-// other ctx/ key is unmatched content (REQ-170), except [ctxSettingBare] and
-// [ctxSettingTerminology], which the decode also reads.
+// other ctx/ key is unmatched content (REQ-170), except [ctxSettingBare],
+// [ctxSettingTerminology] and the participation keys [ctxParticipationKey]
+// reads.
 var ctxFields = map[string]bool{
 	"ctx/language": true, "ctx/territory": true,
 	"ctx/composer_name": true, "ctx/composer_self": true,
 	"ctx/time":         true,
 	"ctx/setting|code": true, "ctx/setting|value": true,
+	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true,
+}
+
+// ctxParticipationKey reads key as a ctx/ participation key: its field, and
+// the index it carries, 0 where it carries none, as the reference reads it.
+// isParticipation is false for a key the decode does not read as one, such
+// as `ctx/participation_id` or one with a |suffix: that key is unmatched
+// content (REQ-170). An index that is not a decimal, or that passes
+// [maxRepeatIndex], is refused naming the key.
+func ctxParticipationKey(key string) (field string, index int, isParticipation bool, err error) {
+	rest, ok := strings.CutPrefix(key, ctxParticipationPrefix)
+	if !ok || strings.ContainsAny(rest, "|/") {
+		return "", 0, false, nil
+	}
+	field, idx, indexed := strings.Cut(rest, ":")
+	if !ctxParticipationFields[field] {
+		return "", 0, false, nil
+	}
+	if !indexed {
+		return field, 0, true, nil
+	}
+	n, convErr := strconv.Atoi(idx)
+	if convErr != nil || n < 0 || strconv.Itoa(n) != idx {
+		return "", 0, true, fmt.Errorf("%w: invalid :index %q in %q", ErrUnknownPath, idx, key)
+	}
+	if n > maxRepeatIndex {
+		return "", 0, true, fmt.Errorf("%w: %q :index %d exceeds bound %d", ErrUnknownPath, key, n, maxRepeatIndex)
+	}
+	return field, n, true, nil
+}
+
+// ctxParticipationSpelling is the one ctx/ key a participation field and
+// index are recorded under, so its unindexed and `:0` spellings meet in
+// [putCtx].
+func ctxParticipationSpelling(field string, index int) string {
+	return ctxParticipationPrefix + field + ":" + strconv.Itoa(index)
 }
 
 // metadataSegPaths are the root-relative segment paths the metadata spellings
@@ -970,6 +1042,9 @@ func MetadataWitnessSpellings() []string {
 // ctxOrigin records, per normalised ctx/ key, the body key the value arrived
 // under, so an error names the spelling the payload actually used rather than a
 // ctx/ form its author may never have written.
+// It also records, under [facilityOrigin], a body key of the underscore
+// health care facility, which stays content. A ctx/ participation key is
+// recorded under the one spelling [ctxParticipationSpelling] gives it.
 //
 // A real path that contradicts an explicit ctx/ entry is an error rather than a
 // precedence rule: preferring either silently would corrupt composition
@@ -1003,17 +1078,32 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 	for _, key := range keys {
 		val := flat[key]
 		if strings.HasPrefix(key, "ctx/") {
+			// A ctx/ participation key is one field of the PARTICIPATION
+			// its index names, recorded under one spelling so that `:0`
+			// and no index meet as two spellings of one key (REQ-053).
+			if field, index, isParticipation, err := ctxParticipationKey(key); isParticipation {
+				if err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				if val == nil {
+					continue
+				}
+				if err := putCtx(ctx, ctxOrigin, ctxParticipationSpelling(field, index), val, key); err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				continue
+			}
 			if key != ctxSettingBare && key != ctxSettingTerminology && !ctxFields[key] {
 				sink.add(key)
 				continue
 			}
 			// A ctx/ field the decode reads that holds null is absent
 			// (REQ-053): a null ctx/language is a missing one. ctx/time
-			// spells the start time, a DV_DATE_TIME, so a "" there is
-			// absent as a "" at the start time's real path is (below), and
-			// neither spelling's "" disagrees with the other's time. Every
-			// other ctx/ field keeps its reading of "".
-			if val == nil || (key == "ctx/time" && val == "") {
+			// and ctx/end_time spell DV_DATE_TIMEs, so a "" there is
+			// absent as a "" at their real paths is (below), and neither
+			// spelling's "" disagrees with the other's time. Every other
+			// ctx/ field keeps its reading of "".
+			if val == nil || ((key == "ctx/time" || key == ctxEndTime) && val == "") {
 				continue
 			}
 			if key == ctxSettingBare {
@@ -1145,6 +1235,15 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 		if tail, isComposer := composerTail(rel); isComposer {
 			putComposerKey(composer, tail, val, key)
 			continue
+		}
+		// The underscore facility is content, read by the party grammar, but
+		// the key it arrived under is recorded, its |name first, so a
+		// ctx/health_care_facility|name that disagrees with it is refused
+		// naming both ([applyContext]).
+		if rest, isFacility := strings.CutPrefix(rel, facilityBase); isFacility && (rest == "" || rest[0] == '|' || rest[0] == '/') {
+			if _, seen := ctxOrigin[facilityOrigin]; !seen || rest == "|name" {
+				ctxOrigin[facilityOrigin] = key
+			}
 		}
 		content[key] = val
 		contentKeys = append(contentKeys, key)
@@ -1287,6 +1386,24 @@ type ctxInfo struct {
 	// ([persistentComposition]): it fills the times the body leaves out, and
 	// is the start time of a context the body builds, but builds none itself.
 	timeBuildsNoContext bool
+	// The EVENT_CONTEXT optionals the ctx/ short forms carry (REQ-053):
+	// end_time, location, a facility's name, and the participations the
+	// ctx/ participation keys spell, which [applyContext] gives the context
+	// and every ENTRY that has none. facilityLabel and facilityKey name the
+	// body keys of the two facility spellings, for a disagreement.
+	endTime, location                        string
+	haveEndTime, haveLocation                bool
+	facilityName, facilityLabel, facilityKey string
+	haveFacilityName                         bool
+	participations                           []any
+}
+
+// buildsContext reports whether ci carries a field that builds an
+// EVENT_CONTEXT where the body builds none, as ctx/time and ctx/setting do.
+// A default start time on a persistent composition builds none (REQ-053).
+func (ci ctxInfo) buildsContext() bool {
+	return (ci.haveTime && !ci.timeBuildsNoContext) || ci.haveSettingCode ||
+		ci.haveEndTime || ci.haveLocation || ci.haveFacilityName || len(ci.participations) > 0
 }
 
 // parseCtx decodes the ctx/ entries. Only the core context fields reach it:
@@ -1302,8 +1419,20 @@ type ctxInfo struct {
 func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 	var ci ctxInfo
 	var err error
+	participations := make(map[int]map[string]ctxParticipationField)
 	for _, key := range slices.Sorted(maps.Keys(ctx)) {
 		val, label := ctx[key], ctxSpelling(origin, key)
+		if field, index, isParticipation, _ := ctxParticipationKey(key); isParticipation {
+			var s string
+			if s, err = ctxString(label, val); err != nil {
+				return ci, err
+			}
+			if participations[index] == nil {
+				participations[index] = make(map[string]ctxParticipationField)
+			}
+			participations[index][field] = ctxParticipationField{value: s, label: label}
+			continue
+		}
 		switch strings.TrimPrefix(key, "ctx/") {
 		case "language":
 			ci.language, err = ctxString(label, val)
@@ -1335,12 +1464,30 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 		case "setting|value":
 			ci.settingValue, err = ctxString(label, val)
 			ci.haveSettingValue = true
+		case "end_time":
+			ci.endTime, err = ctxString(label, val)
+			ci.haveEndTime = true
+		case "location":
+			ci.location, err = ctxString(label, val)
+			ci.haveLocation = true
+		case "health_care_facility|name":
+			ci.facilityName, err = ctxString(label, val)
+			ci.haveFacilityName, ci.facilityLabel, ci.facilityKey = true, label, origin[facilityOrigin]
+			// `Name_valid`, as for the composer's name: a facility with an
+			// empty name is one the RM forbids.
+			if err == nil && ci.facilityName == "" {
+				err = fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a facility carrying no name is spelled by the key's absence",
+					ErrUnsupportedDatatype, label)
+			}
 		default:
 			err = fmt.Errorf("simplified: %q reached the ctx/ parser, which reads only the fields in ctxFields", key)
 		}
 		if err != nil {
 			return ci, err
 		}
+	}
+	if ci.participations, err = ctxParticipations(participations); err != nil {
+		return ci, err
 	}
 	// Half of the ctx/setting pair, in either spelling, is completed from the
 	// openEHR setting group, as a bare ctx/setting is ([putBareSetting]) —
@@ -1414,6 +1561,14 @@ func ctxString(key string, val any) (string, error) {
 // the composer [decodeComposer] built (nil for none), and enforces that
 // language and territory (mandatory per the Simplified Formats spec) are
 // present.
+//
+// The EVENT_CONTEXT optionals the ctx/ short forms carry land on the context
+// (REQ-053, ADR 0015 decision 6). A ctx/health_care_facility|name beside the
+// underscore facility must be that facility's name, which is then kept whole.
+// The ctx/ participations are defaults, as in the reference implementation:
+// they become the context's participations where the body gives none there,
+// and the other_participations of every ENTRY that has none of its own
+// ([fillEntryParticipations]).
 func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) error {
 	if ci.language == "" || ci.territory == "" {
 		return fmt.Errorf("%w: ctx/language and ctx/territory are required", ErrMissingContext)
@@ -1428,12 +1583,34 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) 
 	// be lost. A default start time on a persistent composition builds none,
 	// but is the start time of one the body builds (REQ-053).
 	ctxObj, _ := compJSON["context"].(map[string]any)
-	if ctxObj == nil && ((ci.haveTime && !ci.timeBuildsNoContext) || ci.haveSettingCode) {
+	if ctxObj == nil && ci.buildsContext() {
 		ctxObj = map[string]any{"_type": "EVENT_CONTEXT"}
 		compJSON["context"] = ctxObj
 	}
 	if ctxObj == nil {
 		return nil
+	}
+	if ci.haveEndTime {
+		ctxObj["end_time"] = map[string]any{"_type": "DV_DATE_TIME", "value": ci.endTime}
+	}
+	if ci.haveLocation {
+		ctxObj["location"] = ci.location
+	}
+	if ci.haveFacilityName {
+		facility, given := ctxObj["health_care_facility"].(map[string]any)
+		switch {
+		case !given:
+			ctxObj["health_care_facility"] = map[string]any{"_type": "PARTY_IDENTIFIED", "name": ci.facilityName}
+		case facility["name"] != ci.facilityName:
+			return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give it the same name; remove one",
+				ErrUnknownPath, ci.facilityLabel, cmp.Or(ci.facilityKey, facilityBase))
+		}
+	}
+	if len(ci.participations) > 0 {
+		if given, _ := ctxObj["participations"].([]any); len(given) == 0 {
+			ctxObj["participations"] = deepCopyJSON(ci.participations)
+		}
+		fillEntryParticipations(compJSON["content"], ci.participations)
 	}
 	if ci.haveTime {
 		ctxObj["start_time"] = map[string]any{"_type": "DV_DATE_TIME", "value": ci.time}
@@ -1448,6 +1625,31 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) 
 		}
 	}
 	return nil
+}
+
+// fillEntryParticipations gives every ENTRY in node, at any depth, whose
+// other_participations the body leaves empty a copy of participations, the
+// ctx/ participations, as the reference implementation gives a default to
+// each ENTRY (REQ-053). An ENTRY is any class the RM makes a descendant of
+// ENTRY.
+func fillEntryParticipations(node any, participations []any) {
+	switch n := node.(type) {
+	case []any:
+		for _, e := range n {
+			fillEntryParticipations(e, participations)
+		}
+	case map[string]any:
+		if t, _ := n["_type"].(string); t != "" {
+			if entry, _ := tcimpl.ClassConformsTo(bmmtype.Class(t), "ENTRY"); entry {
+				if given, _ := n["other_participations"].([]any); len(given) == 0 {
+					n["other_participations"] = deepCopyJSON(participations)
+				}
+			}
+		}
+		for _, v := range n {
+			fillEntryParticipations(v, participations)
+		}
+	}
 }
 
 // persistentComposition reports whether compJSON, with ci, is a persistent

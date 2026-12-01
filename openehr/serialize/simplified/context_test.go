@@ -933,6 +933,7 @@ func TestMetadataRealPathComposerSelf(t *testing.T) {
 func TestMetadataAliasAccessorsPinned(t *testing.T) {
 	wantAliases := []string{
 		"composer_self", "composer|name",
+		"context/_end_time", "context/_location",
 		"context/setting|code", "context/setting|value", "context/start_time",
 		"language|code", "territory|code",
 	}

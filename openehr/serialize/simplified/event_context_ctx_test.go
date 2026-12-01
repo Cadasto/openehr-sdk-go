@@ -129,7 +129,7 @@ func TestREQ053EventContextFacilityFallsBackToUnderscore(t *testing.T) {
 		{
 			name: "a reference beside the name",
 			facility: &rm.PartyIdentified{Name: new(ecFacility), ExternalRef: &rm.PartyRef{
-				ObjectRef: rm.ObjectRef{ID: &rm.HierObjectID{Value: "9091"}, Namespace: "HOSPITAL-NS", Type: "PARTY"},
+				ID: &rm.HierObjectID{Value: "9091"}, Namespace: "HOSPITAL-NS", Type: "PARTY",
 			}},
 			want: map[string]any{facility + "|name": ecFacility, facility + "|id": "9091"},
 		},
@@ -141,7 +141,7 @@ func TestREQ053EventContextFacilityFallsBackToUnderscore(t *testing.T) {
 		{
 			name: "a related party",
 			facility: &rm.PartyRelated{
-				PartyIdentified: rm.PartyIdentified{Name: new(ecFacility)},
+				Name: new(ecFacility),
 				Relationship: rm.DVCodedText{DVText: rm.DVText{Value: "mother"}, DefiningCode: rm.CodePhrase{
 					TerminologyID: rm.TerminologyID{Value: "openehr"}, CodeString: "10",
 				}},
@@ -291,7 +291,7 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 		{"end_time", map[string]any{"ctx/end_time": ecEndTime, endTime: "2020-01-01T00:00:00Z"}, []string{"ctx/end_time", endTime}},
 		{"location", map[string]any{"ctx/location": ecLocation, location: "Ward 4"}, []string{"ctx/location", location}},
 		{"facility name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|name": "Clinic"}, []string{"ctx/health_care_facility|name", facility + "|name"}},
-		{"facility without a name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|id": "9091"}, []string{"ctx/health_care_facility|name", facility + "|id"}},
+		{"facility without a name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|id": "9091", facility + "|id_namespace": "HOSPITAL-NS"}, []string{"ctx/health_care_facility|name", facility + "|id"}},
 	}
 	for _, tc := range refused {
 		for _, mode := range shorthandModes(compiled) {
@@ -315,7 +315,7 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 	agree := ecBody(map[string]any{
 		"ctx/end_time": ecEndTime, endTime: ecEndTime,
 		"ctx/location": ecLocation, location: ecLocation,
-		"ctx/health_care_facility|name": ecFacility, facility + "|name": ecFacility, facility + "|id": "9091",
+		"ctx/health_care_facility|name": ecFacility, facility + "|name": ecFacility, facility + "|id": "9091", facility + "|id_namespace": "HOSPITAL-NS",
 	})
 	for _, format := range cdrFormats {
 		t.Run("agree/"+format, func(t *testing.T) {
@@ -339,10 +339,15 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 // cases spell, in canonical JSON.
 func ctxParticipation(name string) map[string]any {
 	p := map[string]any{
+		"_type":    "PARTICIPATION",
 		"function": map[string]any{"_type": "DV_TEXT", "value": "requester"},
 		"mode": map[string]any{
 			"_type": "DV_CODED_TEXT", "value": "face-to-face communication",
-			"defining_code": map[string]any{"terminology_id": map[string]any{"value": "openehr"}, "code_string": "216"},
+			"defining_code": map[string]any{
+				"_type":          "CODE_PHRASE",
+				"terminology_id": map[string]any{"_type": "TERMINOLOGY_ID", "value": "openehr"},
+				"code_string":    "216",
+			},
 		},
 		"performer": map[string]any{"_type": "PARTY_SELF"},
 	}
@@ -379,6 +384,7 @@ func TestREQ053CtxParticipationsFanOut(t *testing.T) {
 	}
 	fromCtx := []any{ctxParticipation("Dr. Marcus Johnson")}
 	own := []any{map[string]any{
+		"_type":     "PARTICIPATION",
 		"function":  map[string]any{"_type": "DV_TEXT", "value": "own"},
 		"performer": map[string]any{"_type": "PARTY_IDENTIFIED", "name": "Own"},
 	}}
@@ -531,6 +537,7 @@ func TestREQ170CtxContextKeysNotReadAreUnmatched(t *testing.T) {
 	}
 	gotContext, _ := participationsOf(t, comp)
 	if want := []any{map[string]any{
+		"_type":     "PARTICIPATION",
 		"function":  map[string]any{"_type": "DV_TEXT", "value": "requester"},
 		"performer": map[string]any{"_type": "PARTY_SELF"},
 	}}; !jsonEqual(t, gotContext, want) {

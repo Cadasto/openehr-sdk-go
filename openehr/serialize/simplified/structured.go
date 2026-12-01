@@ -477,13 +477,18 @@ type structuredWalker struct {
 }
 
 // ctxFieldNames are the ctx/ fields the decode reads, by member name: the
-// fields of [ctxFields], each suffix pair under its one field. A ctx member
-// is judged by its base ([memberBase]), so `"setting|code"` is the setting's.
+// fields of [ctxFields], each suffix pair under its one field, and the ctx/
+// participation fields. A ctx member is judged by its base ([memberBase]), so
+// `"setting|code"` is the setting's and `"participation_name:1"` the
+// participation name's.
 var ctxFieldNames = func() map[string]bool {
-	names := make(map[string]bool, len(ctxFields))
+	names := make(map[string]bool, len(ctxFields)+len(ctxParticipationFields))
 	for key := range ctxFields {
 		name, _, _ := strings.Cut(strings.TrimPrefix(key, "ctx/"), "|")
 		names[name] = true
+	}
+	for field := range ctxParticipationFields {
+		names[strings.TrimPrefix(ctxParticipationPrefix, "ctx/")+field] = true
 	}
 	return names
 }()

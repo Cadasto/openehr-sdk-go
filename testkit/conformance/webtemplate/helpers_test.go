@@ -727,6 +727,13 @@ func TestIsCompositionMeta(t *testing.T) {
 		{root + "/composer|name", true},
 		{root + "/context/start_time", true},
 		{root + "/context/setting|code", true},
+		// end_time and location are held out as their bare spellings only,
+		// the respellings of ctx/end_time and ctx/location; the facility
+		// carries a whole party and is compared.
+		{root + "/context/_end_time", true},
+		{root + "/context/_location", true},
+		{root + "/context/_end_time|magnitude_status", false},
+		{root + "/context/_health_care_facility|name", false},
 		// The composer hold-out is suffix-aware: `|name` is respelled as
 		// `ctx/composer_name`, but the composer's external_ref and party
 		// sub-structure are no respelling: decode reads them and encode writes

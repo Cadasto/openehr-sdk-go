@@ -181,12 +181,14 @@ var Probe089Inputs = []Probe089Case{
 		Name: "event_context_optionals",
 		Rows: []string{"EVENT_CONTEXT: _end_time", "EVENT_CONTEXT: _location"},
 		Keys: map[string]any{
-			// The EVENT_CONTEXT optionals ride this grammar at their real paths
-			// rather than gaining `ctx/` short forms.
-			probe089Context + "/_end_time": "2021-12-21T15:19:31.649613+01:00",
-			probe089Context + "/_location": "microbiology lab 2",
-			probe089Qty + "|magnitude":     65.9,
-			probe089Qty + "|unit":          "unit",
+			// Encode writes end_time and location in their ctx/ short forms,
+			// which decode reads as it reads the two rows' underscore
+			// spellings at the real `context` path, so the round trip runs
+			// on the spelling encode writes.
+			"ctx/end_time":             "2021-12-21T15:19:31.649613+01:00",
+			"ctx/location":             "microbiology lab 2",
+			probe089Qty + "|magnitude": 65.9,
+			probe089Qty + "|unit":      "unit",
 		},
 	},
 	{

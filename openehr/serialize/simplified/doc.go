@@ -38,10 +38,21 @@
 // # Composition context
 //
 // Composition-level metadata travels in the ctx/ short forms: ctx/language,
-// ctx/territory, ctx/composer_name, ctx/composer_self, ctx/time and the
-// ctx/setting|code and ctx/setting|value pair. Decode also reads the
-// reference implementation's spelling of each under the template root, such
-// as "<root>/language|code", and two spellings of one field must agree.
+// ctx/territory, ctx/composer_name, ctx/composer_self, ctx/time, the
+// ctx/setting|code and ctx/setting|value pair, and the context's ctx/end_time
+// and ctx/location. Decode also reads the reference implementation's spelling
+// of each under the template root, such as "<root>/language|code" and
+// "<root>/context/_end_time", and two spellings of one field must agree.
+//
+// The context's health care facility travels as ctx/health_care_facility|name
+// when it is a name and nothing else, and otherwise whole under
+// "<root>/context/_health_care_facility"; decode reads both, and a name given
+// beside the whole facility must be its name. Encode writes participations
+// under "<root>/context/_participation:N" only. Decode also reads
+// ctx/participation_name, ctx/participation_function and
+// ctx/participation_mode, each with an optional ":N", one participation per
+// index, as the reference implementation reads them: as defaults for the
+// context and for every entry the body gives no other participations.
 //
 // The format gives a body without ctx/time the current time, but decode reads
 // no clock. With [WithTemplate], [WithDefaultTime] passes it one: a body with

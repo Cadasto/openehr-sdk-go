@@ -112,8 +112,15 @@ var metaLeaves = map[string]bool{
 //
 // `composer_self` is here for the first reason, not because the present corpus
 // needs it (it writes only the `ctx/` form).
+//
+// `context/_end_time` and `context/_location` are here for the same reason
+// (issue 532): the codec reads them as respellings of `ctx/end_time` and
+// `ctx/location`, which encode writes, and only their bare spelling is the
+// respelling. The health care facility is not: its underscore spelling carries
+// a whole party, which encode writes back there unless its name alone holds it.
 var metaSpellings = map[string]bool{
 	"composer|name": true, "composer_self": true,
+	"context/_end_time": true, "context/_location": true,
 }
 
 // contextMetaLeaves are the EVENT_CONTEXT attributes upstream writes under

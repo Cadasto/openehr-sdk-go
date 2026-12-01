@@ -898,9 +898,10 @@ func decodeRMAttrObjectRef(g rmattrGroup, _ string) (any, error) {
 }
 
 // decodeRMAttrEndTime decodes EVENT_CONTEXT's `_end_time` — a bare DV_DATE_TIME
-// value (ADR 0015: the EVENT_CONTEXT optionals ride the underscore grammar
-// under the real `context` segment, not the ITS `ctx/` sketches), which its
-// |value spells too, as at every datatype with a bare value.
+// value, which its |value spells too, as at every datatype with a bare value.
+// At the composition's own `context` [siphonContext] reads both spellings as
+// ctx/end_time, which encode writes (ADR 0015 decision 6), so this family
+// sees only the other suffixes there, which are unmatched content.
 func decodeRMAttrEndTime(g rmattrGroup, _ string) (any, error) {
 	if err := checkRMAttrTails(g, rmattrBareValueTails); err != nil {
 		return nil, err
@@ -924,7 +925,10 @@ func decodeRMAttrWfDefinition(g rmattrGroup, _ string) (any, error) {
 }
 
 // decodeRMAttrLocation decodes EVENT_CONTEXT's `_location` — a bare String, so
-// the canonical form is the JSON string itself rather than an RM object.
+// the canonical form is the JSON string itself rather than an RM object. At
+// the composition's own `context` [siphonContext] reads the bare key as
+// ctx/location, which encode writes (ADR 0015 decision 6), so this family
+// sees only the suffixes there, which are unmatched content.
 func decodeRMAttrLocation(g rmattrGroup, _ string) (any, error) {
 	if err := checkRMAttrTails(g, rmattrBareOnly); err != nil {
 		return nil, err
