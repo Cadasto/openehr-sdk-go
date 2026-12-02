@@ -418,6 +418,34 @@ func TestResultSetDecodeIgnoresCallerUnmarshalers(t *testing.T) {
 	for _, line := range diffResultSet(got, want) {
 		t.Error(line)
 	}
+
+	// The metadata decoded on its own, outside a result set, is shielded
+	// by its own method.
+	var meta aql.ResultMeta
+	if err := jsonv2.Unmarshal([]byte(`{"_type": "RESULTSET", "x": "y"}`), &meta, jsonv2.WithUnmarshalers(hooked)); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	wantMeta := aql.ResultMeta{Type: "RESULTSET", Extras: map[string]json.RawMessage{"x": rawMsg(`"y"`)}}
+	if !reflect.DeepEqual(meta, wantMeta) {
+		t.Errorf("standalone Meta = %#v, want %#v", meta, wantMeta)
+	}
+}
+
+// TestResultSetDecodeFollowsUseNumber pins that a v1 Decoder set to keep
+// numbers as written hands each numeric cell on as a json.Number, so a
+// caller can keep an integer beyond float64's exact range.
+func TestResultSetDecodeFollowsUseNumber(t *testing.T) {
+	t.Parallel()
+	dec := json.NewDecoder(strings.NewReader(`{"rows": [[9007199254740993, 1.50, "a"]]}`))
+	dec.UseNumber()
+	var got aql.ResultSet
+	if err := dec.Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	want := [][]aql.ResultCell{{json.Number("9007199254740993"), json.Number("1.50"), "a"}}
+	if !reflect.DeepEqual(got.Rows, want) {
+		t.Errorf("Rows = %#v, want %#v", got.Rows, want)
+	}
 }
 
 // resultBody builds a result set of n rows, each a version uid, a
