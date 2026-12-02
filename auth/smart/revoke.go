@@ -100,9 +100,8 @@ func (s *Source) Revoke(ctx context.Context) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusOK {
-		// RFC 7009 §2.2: the client ignores the body. Reading it lets the
-		// connection be reused; a failure to read it changes nothing.
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBody))
+		// RFC 7009 §2.2: the client ignores the body, which is closed
+		// unread.
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))

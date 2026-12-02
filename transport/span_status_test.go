@@ -11,8 +11,10 @@ package transport_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -38,14 +40,17 @@ func (p *recordingTracerProvider) Tracer(string, ...trace.TracerOption) trace.Tr
 }
 
 // recordingTracer starts a recordingSpan for each call and keeps them all.
+// With notRecording set, each span answers IsRecording false, as a span a
+// sampler dropped does, and still keeps what it is given.
 type recordingTracer struct {
 	noop.Tracer
-	mu    sync.Mutex
-	spans []*recordingSpan
+	notRecording bool
+	mu           sync.Mutex
+	spans        []*recordingSpan
 }
 
 func (tr *recordingTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
-	s := &recordingSpan{name: name, attrs: map[attribute.Key]attribute.Value{}}
+	s := &recordingSpan{name: name, notRecording: tr.notRecording, attrs: map[attribute.Key]attribute.Value{}}
 	cfg := trace.NewSpanStartConfig(opts...)
 	s.SetAttributes(cfg.Attributes()...)
 	tr.mu.Lock()
@@ -66,14 +71,18 @@ func (tr *recordingTracer) only(t *testing.T) *recordingSpan {
 	return tr.spans[0]
 }
 
-// recordingSpan keeps the last value set for each attribute key. Every other
-// method is the no-op span's.
+// recordingSpan keeps the last value set for each attribute key. It answers
+// IsRecording true unless notRecording is set. Every other method is the
+// no-op span's.
 type recordingSpan struct {
 	noop.Span
-	name  string
-	mu    sync.Mutex
-	attrs map[attribute.Key]attribute.Value
+	name         string
+	notRecording bool
+	mu           sync.Mutex
+	attrs        map[attribute.Key]attribute.Value
 }
+
+func (s *recordingSpan) IsRecording() bool { return !s.notRecording }
 
 func (s *recordingSpan) SetAttributes(kv ...attribute.KeyValue) {
 	s.mu.Lock()
@@ -260,6 +269,65 @@ func TestSpanCarriesResponseSize(t *testing.T) { // REQ-090, REQ-151
 			}
 			if got.Type() != attribute.INT64 || got.AsInt64() != tc.wantSize {
 				t.Errorf("span %q %s = %v (%s), want %d", span.name, responseSizeKey, got.String(), got.Type(), tc.wantSize)
+			}
+		})
+	}
+}
+
+// TestSpanAttributesOnlyForARecordingSpan pins that Do gives a span the
+// attributes it sets after the start only while the span records: a span a
+// sampler dropped, or the no-op tracer's, keeps none, so Do does not build
+// them. The request is retried once and carries caller attribution, so each
+// attribute Do sets after the start is set on the recording span, the
+// control that shows the request reaches every one of them.
+func TestSpanAttributesOnlyForARecordingSpan(t *testing.T) {
+	afterStart := []attribute.Key{
+		"retry.attempt", "retry.backoff_ms",
+		"http.status_code", responseSizeKey,
+		"caller.agent_id", "caller.model_provider", "caller.orchestrator",
+	}
+	for _, recording := range []bool{true, false} {
+		name := "recording"
+		if !recording {
+			name = "not recording"
+		}
+		t.Run(name, func(t *testing.T) {
+			var hits atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if hits.Add(1) == 1 {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			t.Cleanup(srv.Close)
+			tp := newRecordingTracerProvider()
+			tp.tracer.notRecording = !recording
+			c, err := transport.New(newDecodeCatalog(t, srv),
+				transport.WithHTTPClient(srv.Client()),
+				transport.WithTracerProvider(tp),
+				transport.WithRetry(transport.RetryPolicy{MaxAttempts: 2}),
+				transport.WithCallerAttribution(transport.CallerAttribution{
+					AgentID:       "agent/1.0",
+					ModelProvider: "provider",
+					Attributes:    map[string]string{"orchestrator": "loop"},
+				}),
+			)
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			if _, err := c.Do(t.Context(), &transport.Request{Method: http.MethodGet, Path: "/ehr/abc", Route: "/ehr/{ehr_id}"}); err != nil {
+				t.Fatalf("Do: %v", err)
+			}
+			if n := hits.Load(); n != 2 {
+				t.Fatalf("the server saw %d requests, want 2: the premise of this test is gone", n)
+			}
+			span := tp.tracer.only(t)
+			for _, key := range afterStart {
+				v, ok := span.attr(key)
+				if ok != recording {
+					t.Errorf("span %q (recording %v) carries %s: %v (%s), want it carried: %v", span.name, recording, key, ok, v.String(), recording)
+				}
 			}
 		})
 	}

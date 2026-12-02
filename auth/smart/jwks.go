@@ -289,9 +289,7 @@ func (j *JWKS) fetch(ctx context.Context) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		// Drain a bounded prefix so the connection can be reused, then
-		// fail without parsing the (irrelevant) error body.
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+		// The error body is ignored and closed unread.
 		return fmt.Errorf("jwks fetch: status %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))

@@ -196,9 +196,10 @@ type ClassExpr struct {
 	// not on the predicate's shape: this field is always nil in the flat lint
 	// view ([Parse] → [Document.Classes]), and is populated only by the
 	// structured extraction ([ParseQuery] / [Document.Query]). The flat view
-	// omits it on purpose, so linting does not pay for the structured parse;
-	// the verbatim [ClassExpr.Predicate] text is authoritative there too, and
-	// is populated identically in both views.
+	// omits it on purpose, so a caller that reads only the flat view does not
+	// pay for the structured extraction; the verbatim [ClassExpr.Predicate]
+	// text is authoritative there too, and is populated identically in both
+	// views.
 	//
 	// The comparison's Path is the relative object path as written, and its
 	// ParsedPath carries the same path's structured Segments with an empty
@@ -280,8 +281,8 @@ func (d *Document) extract() {
 // the classification belongs on the type a consumer holds).
 func (e *extractor) EnterClassExpression(c *gen.ClassExpressionContext) {
 	ce := ClassExpr{Pos: posOf(c.GetStart())}
-	if ids := c.AllIDENTIFIER(); len(ids) > 0 {
-		ce.RMType = ids[0].GetText()
+	if id := c.IDENTIFIER(0); id != nil {
+		ce.RMType = id.GetText()
 	}
 	if v := c.GetVariable(); v != nil {
 		ce.Alias = v.GetText()
@@ -350,7 +351,11 @@ func (e *extractor) EnterIdentifiedPath(c *gen.IdentifiedPathContext) {
 		ip.ParsedPredicate = structuredPathPredicate(pp)
 	}
 	if op := c.ObjectPath(); op != nil {
-		for _, part := range op.AllPathPart() {
+		parts := op.AllPathPart()
+		if len(parts) > 0 {
+			ip.Segments = make([]PathSegment, 0, len(parts))
+		}
+		for _, part := range parts {
 			seg := PathSegment{}
 			if id := part.IDENTIFIER(); id != nil {
 				seg.Name = id.GetText()

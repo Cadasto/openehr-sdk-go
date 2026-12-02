@@ -280,6 +280,9 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		),
 	)
 	defer span.End()
+	// Attributes set after the start are built only for a span that keeps
+	// them: the no-op tracer's span and one a sampler dropped do not.
+	recording := span.IsRecording()
 
 	var (
 		resp        *Response
@@ -291,7 +294,9 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	for {
 		attempt++
 		otelAttempt++
-		span.SetAttributes(attribute.Int("retry.attempt", otelAttempt-1))
+		if recording {
+			span.SetAttributes(attribute.Int("retry.attempt", otelAttempt-1))
+		}
 		resp, lastErr = c.doOnce(ctx, req, targetURL, safeURL)
 		if !c.shouldRetry(ctx, req, resp, lastErr, attempt) {
 			// 401→reauth safety net (REQ-166, opt-in): if the final error is
@@ -326,7 +331,9 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 			break
 		}
 		wait := c.cfg.retry.backoff(attempt)
-		span.SetAttributes(attribute.Int64("retry.backoff_ms", wait.Milliseconds()))
+		if recording {
+			span.SetAttributes(attribute.Int64("retry.backoff_ms", wait.Milliseconds()))
+		}
 		if err := retryWait(ctx, wait); err != nil {
 			// REQ-091: a response whose body could not be read keeps its
 			// arm's error when ctx ends during the backoff: the *BodyReadError
@@ -346,7 +353,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	// a failed request's included, and so does the response size when the body
 	// was read in full. A body that could not be read (REQ-151) has no size:
 	// its Response carries an empty Body, so a 0 would be a false value.
-	if resp != nil {
+	if resp != nil && recording {
 		span.SetAttributes(attribute.Int("http.status_code", resp.StatusCode))
 		if !isBodyReadFailure(lastErr) {
 			span.SetAttributes(attribute.Int64("http.response_content_length", int64(len(resp.Body))))
@@ -645,15 +652,17 @@ func (c *Client) plumbHeaders(ctx context.Context, req *Request, httpReq *http.R
 		httpReq.Header.Set(c.cfg.callerAttributionHeader, attrJSON)
 		// Also surface on the active span so OTel-driven audit
 		// reaches a destination beyond the wire (REQ-066).
-		span := trace.SpanFromContext(ctx)
-		if attr.AgentID != "" {
-			span.SetAttributes(attribute.String("caller.agent_id", attr.AgentID))
-		}
-		if attr.ModelProvider != "" {
-			span.SetAttributes(attribute.String("caller.model_provider", attr.ModelProvider))
-		}
-		for k, val := range attr.Attributes {
-			span.SetAttributes(attribute.String("caller."+k, val))
+		// A span that does not record keeps no attribute, so none is built.
+		if span := trace.SpanFromContext(ctx); span.IsRecording() {
+			if attr.AgentID != "" {
+				span.SetAttributes(attribute.String("caller.agent_id", attr.AgentID))
+			}
+			if attr.ModelProvider != "" {
+				span.SetAttributes(attribute.String("caller.model_provider", attr.ModelProvider))
+			}
+			for k, val := range attr.Attributes {
+				span.SetAttributes(attribute.String("caller."+k, val))
+			}
 		}
 	}
 

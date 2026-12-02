@@ -793,9 +793,9 @@ func (v clockValue) field(i int) (int, bool) {
 }
 
 // magnitude is the value's clock-local place in time, before its zone is
-// applied: days for a date, seconds for a time or a date-time. clockOrder
-// applies the zones itself, where the RM's Compare reads a zoned date-time
-// in UTC.
+// applied: days for a date, seconds for a time or a date-time.
+// clockOrder.compare applies the zones itself, where the RM's Compare reads
+// a zoned date-time in UTC.
 func (v clockValue) magnitude(k clockKind) float64 {
 	switch k {
 	case clockDate:
@@ -836,42 +836,48 @@ func (v clockValue) zone() string {
 	return v.time.Zone
 }
 
-// clockOrder returns the order of the value v of kind k against a bound
-// (REQ-103 § Validate contract): at the precision the two share
-// (iso8601.Fields.Compare) when they carry one zone designator or none, so
-// a bound covers the whole period it names; as instants
-// (iso8601.UTCMagnitude), a partial value standing for the start of its
-// period, when both carry a zone and the designators differ; and when one
-// carries a zone and the other does not, as XML Schema 1.0 Part 2 §3.2.7.4
-// orders a dateTime (iso8601.OrderAcrossZone): the one with no zone read at
-// +14:00 and at -14:00, a partial value covering its whole period, and not
-// ordered where the two readings disagree. A date carries none, so dates are
-// ordered at their shared precision.
-func clockOrder(k clockKind, v clockValue) boundOrder {
-	fields, zone := v.fields(k), v.zone()
-	return func(bound string) (sign int, ordered, ok bool) {
-		b, ok := parseClock(k, bound)
-		if !ok {
-			return 0, false, false
-		}
-		bzone := b.zone()
-		switch {
-		case zone == bzone:
-			return fields.Compare(b.fields(k)), true, true
-		case bzone == "":
-			sign, ordered := iso8601.OrderAcrossZone(v.extent(k), zone, b.extent(k))
-			return sign, ordered, true
-		case zone == "":
-			sign, ordered := iso8601.OrderAcrossZone(b.extent(k), bzone, v.extent(k))
-			return -sign, ordered, true
-		}
-		utc, zoned := iso8601.UTCMagnitude(v.magnitude(k), zone)
-		butc, bzoned := iso8601.UTCMagnitude(b.magnitude(k), bzone)
-		if !zoned || !bzoned {
-			return 0, false, true
-		}
-		return cmp.Compare(utc, butc), true, true
+// clockOrder orders the value v of kind k against a bound; its compare
+// method is the range's boundOrder. It is a value, not a closure, so the
+// order of a value in a bounded range is built without allocation.
+type clockOrder struct {
+	k clockKind
+	v clockValue
+}
+
+// compare returns the order of the value against bound (REQ-103 § Validate
+// contract): at the precision the two share (iso8601.Fields.Compare) when
+// they carry one zone designator or none, so a bound covers the whole
+// period it names; as instants (iso8601.UTCMagnitude), a partial value
+// standing for the start of its period, when both carry a zone and the
+// designators differ; and when one carries a zone and the other does not, as
+// XML Schema 1.0 Part 2 §3.2.7.4 orders a dateTime (iso8601.OrderAcrossZone):
+// the one with no zone read at +14:00 and at -14:00, a partial value
+// covering its whole period, and not ordered where the two readings
+// disagree. A date carries none, so dates are ordered at their shared
+// precision.
+func (o clockOrder) compare(bound string) (sign int, ordered, ok bool) {
+	k, v := o.k, o.v
+	b, ok := parseClock(k, bound)
+	if !ok {
+		return 0, false, false
 	}
+	zone, bzone := v.zone(), b.zone()
+	switch {
+	case zone == bzone:
+		return v.fields(k).Compare(b.fields(k)), true, true
+	case bzone == "":
+		sign, ordered := iso8601.OrderAcrossZone(v.extent(k), zone, b.extent(k))
+		return sign, ordered, true
+	case zone == "":
+		sign, ordered := iso8601.OrderAcrossZone(b.extent(k), bzone, v.extent(k))
+		return -sign, ordered, true
+	}
+	utc, zoned := iso8601.UTCMagnitude(v.magnitude(k), zone)
+	butc, bzoned := iso8601.UTCMagnitude(b.magnitude(k), bzone)
+	if !zoned || !bzoned {
+		return 0, false, true
+	}
+	return cmp.Compare(utc, butc), true, true
 }
 
 // admits reports whether the pattern admits the value v of kind k.
@@ -921,7 +927,10 @@ func validateClock(k clockKind, pattern string, r TemporalRange, tz ValidityKind
 		}
 	}
 	out = appendZoneViolation(out, k, tz, v, value)
-	return appendRangeViolation(out, r, clockOrder(k, v), k.String(), value)
+	if !r.IsBounded() {
+		return out
+	}
+	return appendRangeViolation(out, r, clockOrder{k: k, v: v}.compare, k.String(), value)
 }
 
 // appendZoneViolation appends to out the violation of the timezone_validity
