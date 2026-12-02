@@ -16,16 +16,25 @@ import (
 	"github.com/cadasto/openehr-sdk-go/openehr/serialize/canjson"
 )
 
-// resultDecoder is one way a result set reaches its unmarshal method: v1
-// encoding/json, encoding/json/v2, and canjson.Unmarshal, which is what the
-// query client decodes a response body with.
+// resultDecoder is one way a result set is decoded: v1 encoding/json, a
+// direct call of its UnmarshalJSON method, encoding/json/v2, and
+// canjson.Unmarshal, which is what the query client decodes a response body
+// with. v1 marks the decoders that read the document as v1 encoding/json does.
 type resultDecoder struct {
 	name string
+	v1   bool
 	fn   func(data []byte, v any) error
 }
 
 var resultDecoders = []resultDecoder{
-	{name: "v1", fn: func(data []byte, v any) error { return json.Unmarshal(data, v) }},
+	{name: "v1", v1: true, fn: func(data []byte, v any) error { return json.Unmarshal(data, v) }},
+	{name: "method", v1: true, fn: func(data []byte, v any) error {
+		u, ok := v.(json.Unmarshaler)
+		if !ok {
+			return fmt.Errorf("%T has no UnmarshalJSON method", v)
+		}
+		return u.UnmarshalJSON(data)
+	}},
 	{name: "v2", fn: func(data []byte, v any) error { return jsonv2.Unmarshal(data, v) }},
 	{name: "canjson", fn: func(data []byte, v any) error { return canjson.Unmarshal(data, v) }},
 }
@@ -200,24 +209,27 @@ func TestResultSetDecodeReplacesReceiver(t *testing.T) {
 func TestResultSetDecodeMemberNameCase(t *testing.T) {
 	t.Parallel()
 	const doc = `{"Q": "SELECT 1", "Rows": [["a"]], "meta": {"_TYPE": "RESULTSET"}}`
-	// Before the single-pass decode every decoder read the documented field
-	// case-insensitively and kept the member in Extras as well.
-	filledAndKept := aql.ResultSet{
-		Meta: aql.ResultMeta{
-			Type:   "RESULTSET",
-			Extras: map[string]json.RawMessage{"_TYPE": rawMsg(`"RESULTSET"`)},
-		},
+	// v1 matches the documented name case-insensitively and fills the field;
+	// a v2 decoder matches it exactly and keeps the member in Extras only.
+	filled := aql.ResultSet{
+		Meta: aql.ResultMeta{Type: "RESULTSET"},
 		Q:    "SELECT 1",
 		Rows: [][]aql.ResultCell{{"a"}},
+	}
+	kept := aql.ResultSet{
+		Meta: aql.ResultMeta{
+			Extras: map[string]json.RawMessage{"_TYPE": rawMsg(`"RESULTSET"`)},
+		},
 		Extras: map[string]json.RawMessage{
 			"Q":    rawMsg(`"SELECT 1"`),
 			"Rows": rawMsg(`[["a"]]`),
 		},
 	}
 	want := map[string]aql.ResultSet{
-		"v1":      filledAndKept,
-		"v2":      filledAndKept,
-		"canjson": filledAndKept,
+		"v1":      filled,
+		"method":  filled,
+		"v2":      kept,
+		"canjson": kept,
 	}
 	for _, d := range resultDecoders {
 		t.Run(d.name, func(t *testing.T) {
@@ -290,7 +302,7 @@ func TestResultSetDecodeStrictness(t *testing.T) {
 				t.Parallel()
 				var got aql.ResultSet
 				err := d.fn([]byte(tc.doc), &got)
-				if d.name == "v1" {
+				if d.v1 {
 					if err != nil {
 						t.Fatalf("decode: %v", err)
 					}
@@ -359,7 +371,7 @@ func TestResultSetDecodeErrors(t *testing.T) {
 					t.Fatalf("decode(%s) = nil error, want %s", tc.doc, tc.desc)
 				}
 				check := tc.wantV2
-				if d.name == "v1" {
+				if d.v1 {
 					check = tc.wantV1
 				}
 				if !check(err) {
