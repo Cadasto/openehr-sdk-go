@@ -245,6 +245,38 @@ func TestResultSetDecodeMemberNameCase(t *testing.T) {
 	}
 }
 
+// TestResultMetaDecodeMemberNameCase pins the same per-decoder matching for
+// the metadata decoded on its own, outside a result set.
+func TestResultMetaDecodeMemberNameCase(t *testing.T) {
+	t.Parallel()
+	const doc = `{"_TYPE": "RESULTSET", "x": "y"}`
+	filled := aql.ResultMeta{
+		Type:   "RESULTSET",
+		Extras: map[string]json.RawMessage{"x": rawMsg(`"y"`)},
+	}
+	kept := aql.ResultMeta{
+		Extras: map[string]json.RawMessage{"_TYPE": rawMsg(`"RESULTSET"`), "x": rawMsg(`"y"`)},
+	}
+	want := map[string]aql.ResultMeta{
+		"v1":      filled,
+		"method":  filled,
+		"v2":      kept,
+		"canjson": kept,
+	}
+	for _, d := range resultDecoders {
+		t.Run(d.name, func(t *testing.T) {
+			t.Parallel()
+			var got aql.ResultMeta
+			if err := d.fn([]byte(doc), &got); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if !reflect.DeepEqual(got, want[d.name]) {
+				t.Errorf("Meta = %#v, want %#v", got, want[d.name])
+			}
+		})
+	}
+}
+
 // TestResultSetDecodeStrictness pins duplicate member names and invalid
 // UTF-8: v1 reads them its own way, a v2 decoder refuses them.
 func TestResultSetDecodeStrictness(t *testing.T) {

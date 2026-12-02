@@ -86,9 +86,10 @@ var noCallerUnmarshalers = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFromFunc(
 // noResultMember is a type no result set contains.
 type noResultMember struct{}
 
-// UnmarshalJSONFrom decodes the result set from dec in one pass, under the
-// options dec carries, and replaces the receiver with what it read. Members
-// that match no field are kept in Extras.
+// UnmarshalJSONFrom decodes the result set from dec in one pass and replaces
+// the receiver with what it read. It reads under the options dec carries,
+// except the caller's unmarshal hooks, which it does not apply. Members that
+// match no field are kept in Extras.
 func (rs *ResultSet) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var f resultSetFields
 	if err := jsonv2.UnmarshalDecode(dec, &f, noCallerUnmarshalers); err != nil {
@@ -105,9 +106,10 @@ func (rs *ResultSet) UnmarshalJSON(data []byte) error {
 	return jsonv2.Unmarshal(data, rs, json.DefaultOptionsV1())
 }
 
-// UnmarshalJSONFrom decodes the metadata from dec in one pass, under the
-// options dec carries, and replaces the receiver with what it read. Members
-// that match no field are kept in Extras.
+// UnmarshalJSONFrom decodes the metadata from dec in one pass and replaces
+// the receiver with what it read. It reads under the options dec carries,
+// except the caller's unmarshal hooks, which it does not apply. Members that
+// match no field are kept in Extras.
 func (m *ResultMeta) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	var f resultMetaFields
 	if err := jsonv2.UnmarshalDecode(dec, &f, noCallerUnmarshalers); err != nil {
