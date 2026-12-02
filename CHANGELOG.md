@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-02
+
+Fifty-sixth `v0.x` minor: FLAT and STRUCTURED write the DV_MULTIMEDIA and EVENT_CONTEXT spellings EHRbase and FerroEHR both keep, an AQL result set decodes in one pass, and AQL parsing does less discarded work. **Breaking:** FLAT and STRUCTURED decode refuse a `ctx/` facility or field that disagrees with its other spelling.
+
+### Added
+
+- **`aql.ResultSet.UnmarshalJSONFrom` and `aql.ResultMeta.UnmarshalJSONFrom`** decode a result set in one pass that follows the decoder they are handed, so the query client reads 10,000 rows in about 40% of the time (REQ-052).
+
+### Changed
+
+- **Breaking: FLAT and STRUCTURED decode** refuse a `ctx/health_care_facility|name` that is not the name of the underscore facility beside it, and a STRUCTURED `ctx` field whose two spellings give different values (REQ-053).
+- **The FLAT and STRUCTURED codecs** write a STRUCTURED DV_MULTIMEDIA's bare value as `""` and EVENT_CONTEXT's end time, location and name-only facility as `ctx/` keys, and give `ctx/participation_*` to each ENTRY lacking one (REQ-053, REQ-140).
+- **`aql.ResultSet` and `ResultMeta`** keep a member whose name differs from a documented one only by letter case in `Extras` alone through the query client, and a v1 decoder's `UseNumber` now reaches the cells (REQ-052).
+- **`parse.ParseQuery`, `Emit`, the date and time constraint checks and `transport.Client.Do`** skip work they discarded: `ParseQuery` allocates 20% less on the AQL suite corpus and an unconstrained date check nothing (REQ-113, REQ-103).
+
 ## [0.55.0] - 2026-11-29
 
 Fifty-fifth `v0.x` minor: a validator can cap the issues one call keeps, and `RandomFill` writes plausible names, dates and identifiers where a template leaves a value open.
