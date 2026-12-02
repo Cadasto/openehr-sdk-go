@@ -567,8 +567,8 @@ func (ex *astExtractor) extractClassExprOperand(c gen.IClassExprOperandContext) 
 	switch v := c.(type) {
 	case *gen.ClassExpressionContext:
 		ce := ClassExpr{Pos: posOf(v.GetStart())}
-		if ids := v.AllIDENTIFIER(); len(ids) > 0 {
-			ce.RMType = ids[0].GetText()
+		if id := v.IDENTIFIER(0); id != nil {
+			ce.RMType = id.GetText()
 		}
 		if vv := v.GetVariable(); vv != nil {
 			ce.Alias = vv.GetText()
@@ -934,8 +934,12 @@ func segmentsFromObjectPath(op gen.IObjectPathContext) []aql.PathSegment {
 	if op == nil {
 		return nil
 	}
-	var segs []aql.PathSegment
-	for _, part := range op.AllPathPart() {
+	parts := op.AllPathPart()
+	if len(parts) == 0 {
+		return nil
+	}
+	segs := make([]aql.PathSegment, 0, len(parts))
+	for _, part := range parts {
 		seg := aql.PathSegment{}
 		if id := part.IDENTIFIER(); id != nil {
 			seg.Name = id.GetText()

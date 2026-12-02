@@ -24,6 +24,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/antlr4-go/antlr/v4"
+
 	"github.com/cadasto/openehr-sdk-go/openehr/aql"
 	"github.com/cadasto/openehr-sdk-go/openehr/aql/parse/gen"
 )
@@ -220,19 +222,23 @@ func structuredNodeComparison(np gen.INodePredicateContext) aql.SegmentPredicate
 // slot admits AT_CODE and ID_CODE too, so "the first code token in source
 // order" is the node id and any later one is the name.
 func firstNodeCode(np gen.INodePredicateContext) string {
-	first, col := "", -1
-	for _, t := range append(np.AllID_CODE(), np.AllAT_CODE()...) {
-		c := t.GetSymbol().GetStart()
-		if col == -1 || c < col {
-			first, col = t.GetText(), c
-		}
-	}
-	// A code that is not the predicate's first token is a NAME, not a node id
-	// (`[openEHR-…v1, at0004]`), so it must not be lifted to the ID position.
-	if col == -1 || col != np.GetStart().GetStart() {
+	// Only the predicate's first child is read. A code that is not the
+	// predicate's first token is a NAME, not a node id
+	// (`[openEHR-…v1, at0004]`), so it must not be lifted to the ID position;
+	// and a code that starts a junction's left operand is that operand's
+	// own, not a token of this predicate.
+	if np.GetChildCount() == 0 {
 		return ""
 	}
-	return first
+	t, ok := np.GetChild(0).(antlr.TerminalNode)
+	if !ok {
+		return ""
+	}
+	switch t.GetSymbol().GetTokenType() {
+	case gen.AqlParserID_CODE, gen.AqlParserAT_CODE:
+		return t.GetText()
+	}
+	return ""
 }
 
 // predicateNameOf reads the optional name after the comma. Returns nil when

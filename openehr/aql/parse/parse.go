@@ -101,10 +101,11 @@ type Document struct {
 
 	// query / queryErr are the structured AST and any catalogue-gap
 	// error from extraction, populated lazily on the first call to
-	// [Document.Query] / [Document.QueryErr] / [ParseQuery] (REQ-113
-	// Tier 2). Extraction cost is only paid when a consumer
-	// asks for the structured shape; lint-only callers stay on the
-	// existing flat view. queryOnce guards the lazy build.
+	// [Document.Query] / [Document.QueryErr] (REQ-113 Tier 2), so a caller
+	// that reads only the flat view does not pay for the extraction. The
+	// linter is not such a caller: its semantic and path-shape checks call
+	// Query on every document. [ParseQuery] builds no Document and runs
+	// extractQuery on the tree itself. queryOnce guards the lazy build.
 	queryOnce sync.Once
 	query     *Query
 	queryErr  error
@@ -188,15 +189,27 @@ type Document struct {
 // limit bounds what a deeply nested query can make it keep. A parenthesis or
 // bracket inside a string literal does not count.
 func Parse(q string) (*Document, error) {
+	tree, err := parseTree(q)
+	if err != nil {
+		return nil, err
+	}
+	doc := &Document{tree: tree, src: q}
+	doc.populate()
+	doc.extract()
+	return doc, nil
+}
+
+// parseTree validates q against the SDK grammar profile and returns its parse
+// tree, or the error [Parse] reports for it: the nesting refusal before any
+// parse runs, then an SLL parse, and on its failure the default parse, whose
+// first error is returned.
+func parseTree(q string) (gen.ISelectQueryContext, error) {
 	stream, lexErrors := lex(q)
 	if err := checkNesting(stream.GetAllTokens()); err != nil {
 		return nil, err
 	}
 	if tree, ok := parseSLL(stream, len(lexErrors)); ok {
-		doc := &Document{tree: tree, src: q}
-		doc.populate()
-		doc.extract()
-		return doc, nil
+		return tree, nil
 	}
 	// The default parse reads q again, so that the lexer's errors and the
 	// parser's arrive in the order the parse meets them and the error
@@ -214,11 +227,7 @@ func Parse(q string) (*Document, error) {
 	if len(collector.errors) > 0 {
 		return nil, collector.errors[0]
 	}
-
-	doc := &Document{tree: tree, src: q}
-	doc.populate()
-	doc.extract()
-	return doc, nil
+	return tree, nil
 }
 
 // maxNesting is the deepest nesting of parentheses and brackets, counted
@@ -327,7 +336,8 @@ func (d *Document) Parsed() bool { return d != nil && d.tree != nil }
 // construction model.
 //
 // On a syntax error it returns a *[SyntaxError] (wrapping
-// [aql.ErrSyntax]) and a nil query, matching [Parse]'s error contract.
+// [aql.ErrSyntax]) and a nil query, matching [Parse]'s error contract,
+// the refusal of a query nested past [Parse]'s limit included.
 //
 // When the source parses cleanly but contains a shape outside the
 // structured-AST catalogue, ParseQuery returns the populated
@@ -336,16 +346,18 @@ func (d *Document) Parsed() bool { return d != nil && d.tree != nil }
 // partial AST is useful (errors.Is(err, aql.ErrIncompleteAST)) or
 // fall back to the flat [Document] / [Document.Tree] views.
 //
-// Internally one parse pass produces both the flat [Document] view
-// (returned by [Parse], which drives lint) and the structured [Query] AST.
-// Callers that need both should use [Parse] and then [Document.Query] /
-// [Document.QueryErr]; there is no double-parse cost.
+// ParseQuery builds the structured [Query] alone: it does not fill the flat
+// [Document] view that [Parse] returns and the linter reads. Callers that
+// need both views should call [Parse] and then [Document.Query] /
+// [Document.QueryErr], which read the same parse tree, so the query is
+// parsed once.
 func ParseQuery(q string) (*Query, error) {
-	doc, err := Parse(q)
+	tree, err := parseTree(q)
 	if err != nil {
 		return nil, err
 	}
-	return doc.Query(), doc.QueryErr()
+	query, _, err := extractQuery(tree, q)
+	return query, err
 }
 
 // Tree returns the validated ANTLR parse tree backing this document.
