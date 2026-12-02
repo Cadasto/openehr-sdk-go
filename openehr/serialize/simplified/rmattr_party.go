@@ -783,6 +783,24 @@ func anyCtxParticipationLabel(fields map[string]ctxParticipationField) string {
 	return fields[slices.Min(slices.Collect(maps.Keys(fields)))].label
 }
 
+// participationModeCode gives the code of the openEHR `participation mode`
+// member val names by its rubric, and val itself for anything else, so a
+// mode spelled by code and by rubric is one value to [putCtx];
+// [ctxParticipationModeJSON] judges what is left.
+func participationModeCode(val any) any {
+	s, ok := val.(string)
+	if !ok {
+		return val
+	}
+	if _, isCode := terminology.ParticipationMode.Rubric(s); isCode {
+		return s
+	}
+	if c, isRubric := terminology.ParticipationMode.Code(s); isRubric {
+		return c
+	}
+	return val
+}
+
 // ctxParticipationModeJSON rebuilds PARTICIPATION.mode from a ctx/
 // participation mode, which names a member of the openEHR `participation
 // mode` group by its code or by its rubric, read as a code first. A value

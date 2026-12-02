@@ -474,6 +474,9 @@ type structuredWalker struct {
 	out     map[string]any
 	wt      *webtemplate.WebTemplate
 	skipped []string
+	// ctxFrom records the ctx member path each ctx/ key came from, for
+	// [structuredWalker.putCtx] to name.
+	ctxFrom map[string]string
 }
 
 // ctxFieldNames are the ctx/ fields the decode reads, by member name: the
@@ -495,7 +498,11 @@ var ctxFieldNames = func() map[string]bool {
 
 // ctx flattens the fields of the ctx object. A field the decode does not read
 // is set aside whatever it holds; so is a member of a field's object that is
-// not a suffix, since a ctx/ field reads its suffixes and nothing else.
+// not a suffix, since a ctx/ field reads its suffixes and nothing else, and an
+// object under a piped member the decode does not read, such as
+// `"participation_name|note"`, whose FLAT keys would all be unmatched. Two
+// members that spell one FLAT key, a field's |suffix member and the piped
+// member, must give it one value (REQ-053).
 func (w *structuredWalker) ctx(obj map[string]any) error {
 	for _, k := range slices.Sorted(maps.Keys(obj)) {
 		cv := obj[k]
@@ -506,6 +513,10 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 		// Inverse of the suffix nesting above: a ctx field carrying |suffix
 		// members flattens back to one piped FLAT key per member.
 		if leaf, nested := cv.(map[string]any); nested {
+			if w.wt != nil && strings.Contains(k, "|") && !ctxKeyRead("ctx/"+k) {
+				w.skipped = append(w.skipped, "ctx/"+k)
+				continue
+			}
 			// An empty leaf object is refused, not skipped: flattening it to
 			// nothing turns an explicit `"setting": {}` into an absent field,
 			// which a WithTemplate decode then completes with the
@@ -520,11 +531,15 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 				if sk == bareStructuredKey {
 					// The field's direct value, spelled as a member because the
 					// field also carries suffixes, as at a leaf ([bareStructuredKey]).
-					w.out["ctx/"+k] = leaf[sk]
+					if err := w.putCtx("ctx/"+k, k, leaf[sk]); err != nil {
+						return err
+					}
 					continue
 				}
 				if strings.HasPrefix(sk, "|") {
-					w.out["ctx/"+k+sk] = leaf[sk]
+					if err := w.putCtx("ctx/"+k+sk, k+"/"+sk, leaf[sk]); err != nil {
+						return err
+					}
 					continue
 				}
 				if w.wt == nil {
@@ -535,8 +550,32 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 			}
 			continue
 		}
-		w.out["ctx/"+k] = cv
+		if err := w.putCtx("ctx/"+k, k, cv); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// putCtx sets key, the FLAT key the ctx member path member spells. A second
+// member that spells key with another value is refused naming both, rather
+// than keeping whichever sorts last (REQ-053); a null one is absent, so it
+// neither disagrees nor replaces a value.
+func (w *structuredWalker) putCtx(key, member string, v any) error {
+	if prev, seen := w.out[key]; seen && prev != nil {
+		if v == nil {
+			return nil
+		}
+		if !sameCtxValue(prev, v) {
+			return fmt.Errorf("%w: conflicting spellings of %s: ctx members %q and %q give different values; remove one",
+				ErrUnknownPath, key, w.ctxFrom[key], member)
+		}
+	}
+	if w.ctxFrom == nil {
+		w.ctxFrom = make(map[string]string)
+	}
+	w.out[key] = v
+	w.ctxFrom[key] = member
 	return nil
 }
 

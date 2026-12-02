@@ -394,7 +394,7 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err != nil {
 		return nil, err
 	}
-	if err := applyContext(compJSON, ci, composerJSON); err != nil {
+	if err := applyContext(compJSON, ci, composerJSON, budget); err != nil {
 		return nil, err
 	}
 	// Conformant mode (a template was supplied, so tmpl is non-nil): every key
@@ -739,6 +739,16 @@ var ctxFields = map[string]bool{
 	"ctx/time":         true,
 	"ctx/setting|code": true, "ctx/setting|value": true,
 	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true,
+}
+
+// ctxKeyRead reports whether key is a ctx/ key the decode reads, rather than
+// unmatched content (REQ-170).
+func ctxKeyRead(key string) bool {
+	if ctxFields[key] || key == ctxSettingBare || key == ctxSettingTerminology {
+		return true
+	}
+	_, _, isParticipation, _ := ctxParticipationKey(key)
+	return isParticipation
 }
 
 // ctxParticipationKey reads key as a ctx/ participation key: its field, and
@@ -1088,6 +1098,11 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 				if val == nil {
 					continue
 				}
+				// A mode by rubric and its code name one member, so both
+				// spellings meet as the code.
+				if field == "mode" {
+					val = participationModeCode(val)
+				}
 				if err := putCtx(ctx, ctxOrigin, ctxParticipationSpelling(field, index), val, key); err != nil {
 					return nil, nil, nil, nil, nil, err
 				}
@@ -1241,8 +1256,9 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 		// ctx/health_care_facility|name that disagrees with it is refused
 		// naming both ([applyContext]). The facility segment's own `:0`, which
 		// STRUCTURED and OPT-free conversion write, is outside the metadata
-		// run [metadataRel] unindexes, so it is dropped here.
-		if rest, isFacility := strings.CutPrefix(rel, facilityBase); isFacility {
+		// run [metadataRel] unindexes, so it is dropped here. A null key is
+		// absent (REQ-053), so it is never the one named.
+		if rest, isFacility := strings.CutPrefix(rel, facilityBase); isFacility && val != nil {
 			if tail := strings.TrimPrefix(rest, ":0"); facilityTail(tail) {
 				if _, seen := ctxOrigin[facilityOrigin]; !seen || tail == "|name" {
 					ctxOrigin[facilityOrigin] = key
@@ -1579,8 +1595,9 @@ func ctxString(key string, val any) (string, error) {
 // The ctx/ participations are defaults, as in the reference implementation:
 // they become the context's participations where the body gives none there,
 // and the other_participations of every ENTRY that has none of its own
-// ([fillEntryParticipations]).
-func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) error {
+// ([fillEntryParticipations]). Each copy is charged to budget, since the
+// copies grow with the participations times the ENTRYs.
+func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, budget *allocBudget) error {
 	if ci.language == "" || ci.territory == "" {
 		return fmt.Errorf("%w: ctx/language and ctx/territory are required", ErrMissingContext)
 	}
@@ -1619,9 +1636,14 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) 
 	}
 	if len(ci.participations) > 0 {
 		if given, _ := ctxObj["participations"].([]any); len(given) == 0 {
+			if err := budget.add(len(ci.participations)); err != nil {
+				return err
+			}
 			ctxObj["participations"] = deepCopyJSON(ci.participations)
 		}
-		fillEntryParticipations(compJSON["content"], ci.participations)
+		if err := fillEntryParticipations(compJSON["content"], ci.participations, budget); err != nil {
+			return err
+		}
 	}
 	if ci.haveTime {
 		ctxObj["start_time"] = map[string]any{"_type": "DV_DATE_TIME", "value": ci.time}
@@ -1642,25 +1664,33 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any) 
 // other_participations the body leaves empty a copy of participations, the
 // ctx/ participations, as the reference implementation gives a default to
 // each ENTRY (REQ-053). An ENTRY is any class the RM makes a descendant of
-// ENTRY.
-func fillEntryParticipations(node any, participations []any) {
+// ENTRY. Each copy is charged to budget, and an exhausted budget is returned.
+func fillEntryParticipations(node any, participations []any, budget *allocBudget) error {
 	switch n := node.(type) {
 	case []any:
 		for _, e := range n {
-			fillEntryParticipations(e, participations)
+			if err := fillEntryParticipations(e, participations, budget); err != nil {
+				return err
+			}
 		}
 	case map[string]any:
 		if t, _ := n["_type"].(string); t != "" {
 			if entry, _ := tcimpl.ClassConformsTo(bmmtype.Class(t), "ENTRY"); entry {
 				if given, _ := n["other_participations"].([]any); len(given) == 0 {
+					if err := budget.add(len(participations)); err != nil {
+						return err
+					}
 					n["other_participations"] = deepCopyJSON(participations)
 				}
 			}
 		}
 		for _, v := range n {
-			fillEntryParticipations(v, participations)
+			if err := fillEntryParticipations(v, participations, budget); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 // persistentComposition reports whether compJSON, with ci, is a persistent

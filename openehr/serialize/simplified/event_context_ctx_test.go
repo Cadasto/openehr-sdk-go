@@ -14,6 +14,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -284,14 +285,16 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 	endTime, location := ecRoot+"/context/_end_time", ecRoot+"/context/_location"
 	facility := ecRoot + "/context/_health_care_facility"
 	refused := []struct {
-		name  string
-		extra map[string]any
-		keys  []string
+		name   string
+		extra  map[string]any
+		keys   []string
+		absent string // a null key the error must not name
 	}{
-		{"end_time", map[string]any{"ctx/end_time": ecEndTime, endTime: "2020-01-01T00:00:00Z"}, []string{"ctx/end_time", endTime}},
-		{"location", map[string]any{"ctx/location": ecLocation, location: "Ward 4"}, []string{"ctx/location", location}},
-		{"facility name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|name": "Clinic"}, []string{"ctx/health_care_facility|name", facility + "|name"}},
-		{"facility without a name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|id": "9091", facility + "|id_namespace": "HOSPITAL-NS"}, []string{"ctx/health_care_facility|name", facility + "|id"}},
+		{"end_time", map[string]any{"ctx/end_time": ecEndTime, endTime: "2020-01-01T00:00:00Z"}, []string{"ctx/end_time", endTime}, ""},
+		{"location", map[string]any{"ctx/location": ecLocation, location: "Ward 4"}, []string{"ctx/location", location}, ""},
+		{"facility name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|name": "Clinic"}, []string{"ctx/health_care_facility|name", facility + "|name"}, ""},
+		{"facility without a name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|id": "9091", facility + "|id_namespace": "HOSPITAL-NS"}, []string{"ctx/health_care_facility|name", facility + "|id"}, ""},
+		{"facility with a null name", map[string]any{"ctx/health_care_facility|name": ecFacility, facility + "|name": nil, facility + "|id": "9091", facility + "|id_namespace": "HOSPITAL-NS"}, []string{"ctx/health_care_facility|name", facility + "|id"}, facility + "|name"},
 	}
 	for _, tc := range refused {
 		for _, mode := range shorthandModes(compiled) {
@@ -304,6 +307,9 @@ func TestREQ053EventContextSpellingsMustAgree(t *testing.T) {
 					if !strings.Contains(err.Error(), strconv.Quote(k)) {
 						t.Errorf("UnmarshalFlat error %q does not name %q", err, k)
 					}
+				}
+				if tc.absent != "" && strings.Contains(err.Error(), strconv.Quote(tc.absent)) {
+					t.Errorf("UnmarshalFlat error %q names %q, which holds null", err, tc.absent)
 				}
 				// STRUCTURED reaches decode with every segment indexed, so the
 				// underscore key is named in that spelling, under the root.
@@ -456,6 +462,11 @@ func TestREQ053CtxParticipationSpellings(t *testing.T) {
 			[]any{ctxParticipation("Dr. Marcus Johnson")},
 		},
 		{
+			"mode by code beside its rubric at :0",
+			map[string]any{"ctx/participation_name": "Dr. Marcus Johnson", "ctx/participation_function": "requester", "ctx/participation_mode": "216", "ctx/participation_mode:0": "face-to-face communication"},
+			[]any{ctxParticipation("Dr. Marcus Johnson")},
+		},
+		{
 			"mode by code",
 			map[string]any{"ctx/participation_name:0": "Dr. Marcus Johnson", "ctx/participation_function:0": "requester", "ctx/participation_mode:0": "216"},
 			[]any{ctxParticipation("Dr. Marcus Johnson")},
@@ -535,22 +546,101 @@ func TestREQ170CtxContextKeysNotReadAreUnmatched(t *testing.T) {
 	for _, k := range unread {
 		body[k] = "x"
 	}
-	comp, reported := unmatchedOf(t, "FLAT", wt, body)
-	for _, k := range unread {
-		if !strings.Contains(strings.Join(reported, " "), k) {
-			t.Errorf("reported %v, want %q among them", reported, k)
+	for _, format := range cdrFormats {
+		t.Run(format, func(t *testing.T) {
+			comp, reported := unmatchedOf(t, format, wt, body)
+			for _, k := range unread {
+				// STRUCTURED names a member by its member path, and the
+				// facility's |id is a member of its object there.
+				if format == "STRUCTURED" {
+					k = strings.Replace(k, "facility|", "facility/|", 1)
+				}
+				if !slices.Contains(reported, k) {
+					t.Errorf("reported %v, want %q among them", reported, k)
+				}
+			}
+			gotContext, _ := participationsOf(t, comp)
+			if want := []any{map[string]any{
+				"_type":     "PARTICIPATION",
+				"function":  map[string]any{"_type": "DV_TEXT", "value": "requester"},
+				"performer": map[string]any{"_type": "PARTY_SELF"},
+			}}; !jsonEqual(t, gotContext, want) {
+				t.Errorf("context participations = %s, want %s", mustJSON(t, gotContext), mustJSON(t, want))
+			}
+			if comp.Context.HealthCareFacility != nil {
+				t.Errorf("health_care_facility = %#v, want none", comp.Context.HealthCareFacility)
+			}
+		})
+	}
+}
+
+// ecStructured is the STRUCTURED body FLAT → STRUCTURED conversion gives
+// ecBody(nil), with members merged over its ctx object.
+func ecStructured(t *testing.T, members map[string]any) []byte {
+	t.Helper()
+	data, err := simplified.FlatToStructured(mustJSON(t, ecBody(nil)))
+	if err != nil {
+		t.Fatalf("FlatToStructured: %v", err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(data, &body); err != nil {
+		t.Fatalf("unmarshal STRUCTURED: %v", err)
+	}
+	ctx, ok := body["ctx"].(map[string]any)
+	if !ok {
+		t.Fatalf("STRUCTURED body %s has no ctx object", data)
+	}
+	maps.Copy(ctx, members)
+	return mustJSON(t, body)
+}
+
+// TestREQ170CtxStructuredUnreadSuffixObjectIsUnmatched — REQ-170: a piped
+// ctx member the decode does not read is unmatched content whatever it holds,
+// an empty object too, as its FLAT keys would be.
+func TestREQ170CtxStructuredUnreadSuffixObjectIsUnmatched(t *testing.T) {
+	wt, _ := templateOf(t, ecTemplateID)
+	const member = "participation_name|x_note"
+	var reported []string
+	_, err := simplified.UnmarshalStructured(ecStructured(t, map[string]any{member: map[string]any{}}), wt,
+		simplified.WithUnmatched(func(p string) { reported = append(reported, p) }))
+	if err != nil {
+		t.Fatalf("UnmarshalStructured: %v", err)
+	}
+	if !slices.Contains(reported, "ctx/"+member) {
+		t.Errorf("reported %v, want %q among them", reported, "ctx/"+member)
+	}
+}
+
+// TestREQ053CtxStructuredMembersMustAgree — REQ-053: a ctx field's |suffix
+// member and the piped member spell one FLAT key, so they must give it one
+// value; a null one is absent.
+func TestREQ053CtxStructuredMembersMustAgree(t *testing.T) {
+	wt, _ := templateOf(t, ecTemplateID)
+	nested := func(name any) map[string]any {
+		return map[string]any{"health_care_facility": map[string]any{"|name": name}}
+	}
+	refused := nested("Hospital")
+	refused["health_care_facility|name"] = "Clinic"
+	_, err := simplified.UnmarshalStructured(ecStructured(t, refused), wt)
+	if !errors.Is(err, simplified.ErrUnknownPath) {
+		t.Fatalf("UnmarshalStructured(%v) = %v, want ErrUnknownPath", refused, err)
+	}
+	for _, m := range []string{"health_care_facility/|name", "health_care_facility|name"} {
+		if !strings.Contains(err.Error(), strconv.Quote(m)) {
+			t.Errorf("error %q does not name member %q", err, m)
 		}
 	}
-	gotContext, _ := participationsOf(t, comp)
-	if want := []any{map[string]any{
-		"_type":     "PARTICIPATION",
-		"function":  map[string]any{"_type": "DV_TEXT", "value": "requester"},
-		"performer": map[string]any{"_type": "PARTY_SELF"},
-	}}; !jsonEqual(t, gotContext, want) {
-		t.Errorf("context participations = %s, want %s", mustJSON(t, gotContext), mustJSON(t, want))
-	}
-	if comp.Context.HealthCareFacility != nil {
-		t.Errorf("health_care_facility = %#v, want none", comp.Context.HealthCareFacility)
+	for _, name := range []any{"Clinic", nil} {
+		agree := nested(name)
+		agree["health_care_facility|name"] = "Clinic"
+		comp, err := simplified.UnmarshalStructured(ecStructured(t, agree), wt)
+		if err != nil {
+			t.Fatalf("UnmarshalStructured(%v): %v", agree, err)
+		}
+		p, ok := comp.Context.HealthCareFacility.(*rm.PartyIdentified)
+		if !ok || p.Name == nil || *p.Name != "Clinic" {
+			t.Errorf("UnmarshalStructured(%v) health_care_facility = %#v, want one named Clinic", agree, comp.Context.HealthCareFacility)
+		}
 	}
 }
 
