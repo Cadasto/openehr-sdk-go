@@ -188,7 +188,8 @@ An input that carries such a member, or omits such a flag, therefore re-encodes 
 #### Member names
 
 Canonical-JSON member names are matched exactly.
-The Definition, System and AQL result surfaces are not on this codec path: they decode with v1 `encoding/json`, which matches a documented field name case-insensitively ([§ REQ-144 *Unknown response keys*](#req-144--definition-metadata-decoding) says what that does to `Extras`).
+The Definition and System surfaces are not on this codec path: they decode with v1 `encoding/json`, which matches a documented field name case-insensitively ([§ REQ-144 *Unknown response keys*](#req-144--definition-metadata-decoding) says what that does to `Extras`).
+An AQL result set is read by the decoder it is handed, and a member outside its documented set is kept in `Extras`: through the query client its member names are matched exactly, as here, while v1 `encoding/json` keeps its case-insensitive match.
 
 #### Decode state after a failure
 
