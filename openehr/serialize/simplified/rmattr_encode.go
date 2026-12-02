@@ -15,7 +15,7 @@ package simplified
 //
 // Nothing populated is ever dropped (REQ-053 fail-loud, REQ-140 § Behavioural
 // rules). Where the grammar has no channel for a value — a coded LINK.meaning, a
-// decorated `_end_time`, an OBJECT_REF whose id is neither GENERIC_ID nor
+// decorated end_time, an OBJECT_REF whose id is neither GENERIC_ID nor
 // HIER_OBJECT_ID — the result is a typed error, because none of these families
 // has a `|raw` carrier to fall back to.
 
@@ -480,34 +480,52 @@ func objectRefRMAttr(out map[string]any, path string, ref rm.ObjectRefLike) erro
 	return nil
 }
 
-// eventContextRMAttrs writes the EVENT_CONTEXT optionals the underscore grammar
-// carries — `_end_time`, `_location`, `_health_care_facility` and
-// `_participation:N` — under the real `context` segment (ADR 0015; the ITS `ctx/`
-// sketches for them are deliberately not implemented). `end_time` and `location`
-// are pointers and `health_care_facility` an interface, so nil is genuine absence
-// and there is no zero/absent ambiguity of the kind EVENT_CONTEXT.setting has.
+// eventContextRMAttrs writes the EVENT_CONTEXT optionals. end_time, location
+// and a facility its name alone holds ride the ctx/ short forms the reference
+// reads as defaults that land on EVENT_CONTEXT alone: ctx/end_time,
+// ctx/location and ctx/health_care_facility|name (REQ-053, ADR 0015 decision
+// 6). Any other facility is written whole as `_health_care_facility`, and the
+// participations as `_participation:N`, under the real `context` segment
+// (REQ-140): a ctx/ participation would also fill every ENTRY without
+// other_participations in the reference, which adds data. `end_time` and
+// `location` are pointers and `health_care_facility` an interface, so nil is
+// genuine absence and there is no zero/absent ambiguity of the kind
+// EVENT_CONTEXT.setting has.
 func eventContextRMAttrs(out map[string]any, base string, ec rm.EventContext) error {
 	if ec.EndTime != nil {
-		if err := endTimeRMAttr(out, base, *ec.EndTime); err != nil {
+		if err := bareDateTimeRMAttr(out, ctxEndTime, *ec.EndTime); err != nil {
 			return err
 		}
 	}
 	if ec.Location != nil {
-		out[base+"/_location"] = *ec.Location
+		out[ctxLocation] = *ec.Location
 	}
-	if err := partyRMAttr(out, base+"/_health_care_facility", ec.HealthCareFacility); err != nil {
+	if name, alone := facilityNameAlone(ec.HealthCareFacility); alone {
+		out[ctxFacilityName] = name
+	} else if err := partyRMAttr(out, base+"/_health_care_facility", ec.HealthCareFacility); err != nil {
 		return err
 	}
 	return participationsRMAttr(out, base, "_participation", ec.Participations)
 }
 
-// endTimeRMAttr writes `<base>/_end_time`.
-func endTimeRMAttr(out map[string]any, base string, t rm.DVDateTime) error {
-	return bareDateTimeRMAttr(out, base+"/_end_time", t)
+// facilityNameAlone returns the name of a health care facility that is a
+// PARTY_IDENTIFIED holding a non-empty name and nothing else, the one
+// ctx/health_care_facility|name carries whole. alone is false for any other
+// facility, a PARTY_RELATED among them.
+func facilityNameAlone(p rm.PartyIdentifiedLike) (name string, alone bool) {
+	if p == nil || rm.IsTypedNil(p) {
+		return "", false
+	}
+	identified, ok := as[rm.PartyIdentified](p)
+	if !ok || identified.Name == nil || *identified.Name == "" ||
+		identified.ExternalRef != nil || len(identified.Identifiers) > 0 {
+		return "", false
+	}
+	return *identified.Name, true
 }
 
 // bareDateTimeRMAttr writes a DV_DATE_TIME the grammar spells as a bare value at
-// key — EVENT_CONTEXT's `_end_time` and FEEDER_AUDIT_DETAILS' `|time`.
+// key — EVENT_CONTEXT's ctx/end_time and FEEDER_AUDIT_DETAILS' `|time`.
 //
 // A decorated DV_DATE_TIME (a magnitude_status, an accuracy, a normal status or
 // range) has no carrier there — and unlike a template-constrained leaf there is no

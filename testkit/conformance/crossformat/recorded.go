@@ -191,20 +191,16 @@ var Recorded = map[string]map[Leg]Record{
 	"consult_record": {
 		LegJSONXML: {Outcome: Outcome{Compared: 150}},
 		LegCanonicalFlat: {
-			Outcome: Outcome{Compared: 26, Extra: 5},
-			Reason: "ctx/location: upstream spells EVENT_CONTEXT.location ctx/location, which the hold-out removes, and " +
-				"the codec writes context/_location. ENTRY language and encoding: the upstream FLAT omits " +
+			Outcome: Outcome{Compared: 26, Extra: 4},
+			Reason: "ENTRY language and encoding: the upstream FLAT omits " +
 				"them on document_attachment and FLAT encode writes them (4 keys).",
 		},
 		LegFlatCanonical: {
-			Outcome: Outcome{Compared: 150, Missing: 1, Altered: 4, Excluded: 2},
-			Reason: "The 2 excluded keys are ctx/time, refused, " +
-				"and ctx/location, reported as unmatched content, as " +
+			Outcome: Outcome{Compared: 150, Altered: 4, Excluded: 1},
+			Reason: "The excluded key is ctx/time, refused, as " +
 				"follows. UPSTREAM consult_record ctx conflict: the " +
 				"FLAT gives ctx/time and context/start_time different values, decode refuses the pair and the " +
 				"harness removes ctx/time; the start time left agrees with the canonical. " +
-				"ctx/location: the codec does not read ctx/location (it reads context/_location), so the " +
-				"location is missing. " +
 				"RM-FLOOR archetype_details: rm_version is 1.2.0 against 1.0.4 (4 leaves).",
 		},
 		LegFlatStructured: {
@@ -214,12 +210,7 @@ var Recorded = map[string]map[Leg]Record{
 				"FlatToStructured, which uses no template, keeps each key as spelled. The upstream FLAT also omits " +
 				"the ENTRY language and encoding of document_attachment that the upstream STRUCTURED carries.",
 		},
-		LegStructuredFlat: {
-			Outcome: Outcome{Compared: 30, Extra: 1},
-			Reason: "ctx/location: the upstream FLAT spells the location ctx/location, which the hold-out removes, " +
-				"while the upstream STRUCTURED spells it context/_location, which decodes and re-encodes, " +
-				"so only our side carries it.",
-		},
+		LegStructuredFlat: {Outcome: Outcome{Compared: 30}},
 	},
 	"corona": {
 		LegCanonicalFlat: {
@@ -235,7 +226,7 @@ var Recorded = map[string]map[Leg]Record{
 	},
 	"ehrn_abdm": {
 		LegCanonicalFlat: {
-			Outcome: Outcome{Compared: 31},
+			Outcome: Outcome{Compared: 30},
 		},
 		LegFlatCanonical: {
 			Outcome: Outcome{Compared: 150, Altered: 4},
@@ -251,9 +242,9 @@ var Recorded = map[string]map[Leg]Record{
 	},
 	"multi_occurrence": {
 		LegCanonicalFlat: {
-			Outcome: Outcome{Compared: 45, Extra: 1, Altered: 5},
-			Reason: "Upstream date-time spelling: the canonical writes the four event times and the context end " +
-				"time with a comma before the fraction, the upstream FLAT with a full stop, and the codecs carry " +
+			Outcome: Outcome{Compared: 44, Extra: 1, Altered: 4},
+			Reason: "Upstream date-time spelling: the canonical writes the four event times " +
+				"with a comma before the fraction, the upstream FLAT with a full stop, and the codecs carry " +
 				"the text as written. HISTORY.origin: the first OBSERVATION's origin is 2 ms before its events, so " +
 				"FLAT encode writes it as history_origin, which the upstream FLAT omits.",
 		},

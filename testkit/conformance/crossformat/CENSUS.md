@@ -25,20 +25,20 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 | alternative_events | canonical-flat | compared 21, missing 0, extra 0, altered 0, excluded 0 |
 | alternative_events | flat-canonical | compared 115, missing 8, extra 12, altered 13, excluded 0 |
 | consult_record | json-xml | compared 150, missing 0, extra 0, altered 0, excluded 0 |
-| consult_record | canonical-flat | compared 26, missing 0, extra 5, altered 0, excluded 0 |
-| consult_record | flat-canonical | compared 150, missing 1, extra 0, altered 4, excluded 2 |
+| consult_record | canonical-flat | compared 26, missing 0, extra 4, altered 0, excluded 0 |
+| consult_record | flat-canonical | compared 150, missing 0, extra 0, altered 4, excluded 1 |
 | consult_record | flat-structured | compared 40, missing 12, extra 5, altered 0, excluded 0 |
-| consult_record | structured-flat | compared 30, missing 0, extra 1, altered 0, excluded 0 |
+| consult_record | structured-flat | compared 30, missing 0, extra 0, altered 0, excluded 0 |
 | corona | canonical-flat | compared 104, missing 0, extra 0, altered 1, excluded 0 |
 | corona | flat-canonical | compared 641, missing 0, extra 0, altered 15, excluded 0 |
 | corona | flat-structured | compared 113, missing 0, extra 0, altered 0, excluded 0 |
 | corona | structured-flat | compared 104, missing 0, extra 0, altered 0, excluded 0 |
-| ehrn_abdm | canonical-flat | compared 31, missing 0, extra 0, altered 0, excluded 0 |
+| ehrn_abdm | canonical-flat | compared 30, missing 0, extra 0, altered 0, excluded 0 |
 | ehrn_abdm | flat-canonical | compared 150, missing 0, extra 0, altered 4, excluded 0 |
 | family_history | json-xml | compared 95, missing 0, extra 0, altered 0, excluded 0 |
 | multi_list | flat-structured | compared 50, missing 0, extra 0, altered 0, excluded 0 |
 | multi_list | structured-flat | compared 41, missing 0, extra 0, altered 0, excluded 0 |
-| multi_occurrence | canonical-flat | compared 45, missing 0, extra 1, altered 5, excluded 0 |
+| multi_occurrence | canonical-flat | compared 44, missing 0, extra 1, altered 4, excluded 0 |
 | multi_occurrence | flat-canonical | compared 249, missing 0, extra 8, altered 9, excluded 0 |
 | nested | canonical-flat | compared 19, missing 3, extra 9, altered 0, excluded 0 |
 | nested | flat-canonical | compared 156, missing 34, extra 4, altered 8, excluded 0 |
@@ -97,10 +97,9 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 
 ### canonical-flat
 
-- Outcome: compared 26, missing 0, extra 5, altered 0, excluded 0
-- Reason: ctx/location: upstream spells EVENT_CONTEXT.location ctx/location, which the hold-out removes, and the codec writes context/_location. ENTRY language and encoding: the upstream FLAT omits them on document_attachment and FLAT encode writes them (4 keys).
-- Extra (5):
-  - `opconsultation/context/_location`
+- Outcome: compared 26, missing 0, extra 4, altered 0, excluded 0
+- Reason: ENTRY language and encoding: the upstream FLAT omits them on document_attachment and FLAT encode writes them (4 keys).
+- Extra (4):
   - `opconsultation/document_attachment/encoding|code`
   - `opconsultation/document_attachment/encoding|terminology`
   - `opconsultation/document_attachment/language|code`
@@ -108,17 +107,14 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 
 ### flat-canonical
 
-- Outcome: compared 150, missing 1, extra 0, altered 4, excluded 2
-- Reason: The 2 excluded keys are ctx/time, refused, and ctx/location, reported as unmatched content, as follows. UPSTREAM consult_record ctx conflict: the FLAT gives ctx/time and context/start_time different values, decode refuses the pair and the harness removes ctx/time; the start time left agrees with the canonical. ctx/location: the codec does not read ctx/location (it reads context/_location), so the location is missing. RM-FLOOR archetype_details: rm_version is 1.2.0 against 1.0.4 (4 leaves).
-- Missing (1):
-  - `/context/location`
+- Outcome: compared 150, missing 0, extra 0, altered 4, excluded 1
+- Reason: The excluded key is ctx/time, refused, as follows. UPSTREAM consult_record ctx conflict: the FLAT gives ctx/time and context/start_time different values, decode refuses the pair and the harness removes ctx/time; the start time left agrees with the canonical. RM-FLOOR archetype_details: rm_version is 1.2.0 against 1.0.4 (4 leaves).
 - Altered (4):
   - `/archetype_details/rm_version`: reference `"1.0.4"`, ours `"1.2.0"`
   - `/content/0/archetype_details/rm_version`: reference `"1.0.4"`, ours `"1.2.0"`
   - `/content/0/data/items/2/archetype_details/rm_version`: reference `"1.0.4"`, ours `"1.2.0"`
   - `/context/other_context/items/0/archetype_details/rm_version`: reference `"1.0.4"`, ours `"1.2.0"`
-- Reducing decode removed 2 keys from the upstream FLAT:
-  - 1: `reported as unmatched content`
+- Reducing decode removed 1 key from the upstream FLAT:
   - 1: `simplified: path not in web template: conflicting spellings of <key>: "<key>" and "opconsultation/context/start_time" give different values; remove one`
 
 ### flat-structured
@@ -145,10 +141,7 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 
 ### structured-flat
 
-- Outcome: compared 30, missing 0, extra 1, altered 0, excluded 0
-- Reason: ctx/location: the upstream FLAT spells the location ctx/location, which the hold-out removes, while the upstream STRUCTURED spells it context/_location, which decodes and re-encodes, so only our side carries it.
-- Extra (1):
-  - `opconsultation/context/_location`
+- Outcome: compared 30, missing 0, extra 0, altered 0, excluded 0
 
 ## corona
 
@@ -187,7 +180,7 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 
 ### canonical-flat
 
-- Outcome: compared 31, missing 0, extra 0, altered 0, excluded 0
+- Outcome: compared 30, missing 0, extra 0, altered 0, excluded 0
 
 ### flat-canonical
 
@@ -219,16 +212,15 @@ An outcome is either a refusal, the codec error that ended the leg, or five coun
 
 ### canonical-flat
 
-- Outcome: compared 45, missing 0, extra 1, altered 5, excluded 0
-- Reason: Upstream date-time spelling: the canonical writes the four event times and the context end time with a comma before the fraction, the upstream FLAT with a full stop, and the codecs carry the text as written. HISTORY.origin: the first OBSERVATION's origin is 2 ms before its events, so FLAT encode writes it as history_origin, which the upstream FLAT omits.
+- Outcome: compared 44, missing 0, extra 1, altered 4, excluded 0
+- Reason: Upstream date-time spelling: the canonical writes the four event times with a comma before the fraction, the upstream FLAT with a full stop, and the codecs carry the text as written. HISTORY.origin: the first OBSERVATION's origin is 2 ms before its events, so FLAT encode writes it as history_origin, which the upstream FLAT omits.
 - Extra (1):
   - `encounter/body_temperature:0/history_origin`
-- Altered (5):
+- Altered (4):
   - `encounter/body_temperature:0/any_event:0/time`: reference `"2020-10-06T13:30:34.328873+02:00"`, ours `"2020-10-06T13:30:34,328873+02:00"`
   - `encounter/body_temperature:0/any_event:1/time`: reference `"2020-10-06T13:30:34.328873+02:00"`, ours `"2020-10-06T13:30:34,328873+02:00"`
   - `encounter/body_temperature:1/any_event:0/time`: reference `"2020-10-06T13:30:34.328873+02:00"`, ours `"2020-10-06T13:30:34,328873+02:00"`
   - `encounter/body_temperature:1/any_event:1/time`: reference `"2020-10-06T13:30:34.328873+02:00"`, ours `"2020-10-06T13:30:34,328873+02:00"`
-  - `encounter/context/_end_time`: reference `"2020-10-06T13:30:34.317875+02:00"`, ours `"2020-10-06T13:30:34,317875+02:00"`
 
 ### flat-canonical
 

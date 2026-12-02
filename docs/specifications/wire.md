@@ -850,26 +850,28 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
   Every other substituted subtype (the value's dynamic type differing from the leaf's declared type) rides `|raw`.
   The inverse substitution — an uncoded `DV_TEXT` at a `DV_CODED_TEXT` leaf — stays the `|other` open-value-set form.
 - Structural levels are removed relative to the canonical path: container attributes (`content`, `data`, `events`, `items`, …) are elided, and the `ITEM_STRUCTURE` family, `HISTORY`, and single unnamed `EVENT`s are collapsed.
-- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`), as *Composition-level metadata* below sets out.
+- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location` and a facility's name), as *Composition-level metadata* below sets out.
 - Optional RM attributes the template does not constrain use an underscore prefix (`_uid`, `_link`, `_normal_range`, …) — the normative attribute vocabulary and value grammar are [§ REQ-140](#req-140--underscore-prefixed-rm-attributes); the `|raw` suffix embeds a pre-serialized canonical RM fragment, which **MUST** carry `_type`.
 
 **FLAT** is a single-level map of `path → primitive | object`.
 **STRUCTURED** is the same data as nested JSON keyed by the same segment `id`s, where every data value is wrapped in an **array** (even at cardinality `0..1` / `1..1`) and attribute suffixes appear as `|`-prefixed keys.
 A leaf's **bare** FLAT value is the array element itself.
-Where the same leaf also carries `|`-suffixes or nested members (a DV_MULTIMEDIA's uri beside its mandatory `|mediatype`, a DV_TEXT beside `|formatting`, any bare leaf carrying a `_`-attribute, § REQ-140), that element is an object, and template-driven encode **MUST** write the bare value as its `|value` member, the reference implementation's spelling.
+Where the same leaf also carries `|`-suffixes or nested members (a DV_MULTIMEDIA's uri beside its mandatory `|mediatype`, a DV_TEXT beside `|formatting`, any bare leaf carrying a `_`-attribute, § REQ-140), that element is an object.
+Template-driven encode **MUST** write a DV_MULTIMEDIA's bare value as its `""` member, and every other datatype's as its `|value` member, which is the reference implementation's spelling.
 Two values never share one member: where the leaf also carries a `|value` of its own, the bare value **MUST** stay the `"|"` member, the `"|"+suffix` convention with the empty suffix the FLAT key spells, and so **MUST** a null bare value.
 Decode **MUST** read the `|value`, `"|"` and `""` members as the bare value at every datatype that has one, and refuse two of them that disagree (§ REQ-170); DV_CODED_TEXT, DV_ORDINAL and DV_SCALE have no bare value, and their `|value` is their own.
 OPT-free FLAT → STRUCTURED has no template to tell whether a leaf's datatype has a bare value, so it writes every bare value beside its leaf's members as the `"|"` member and never respells it.
 OPT-free STRUCTURED → FLAT writes `"|"` and `""` as the bare key and `|value` as `x|value`, which FLAT decode reads by the leaf's datatype (*Input shorthands*, below).
-So both OPT-free round trips give a bare value back as written: FLAT → STRUCTURED → FLAT gives back `x` and `x|value`, and STRUCTURED → FLAT → STRUCTURED gives back `"|"` and `|value`, so every document encode writes comes back exactly; a `""` member comes back as `"|"`.
+So both OPT-free round trips give a bare value back as written: FLAT → STRUCTURED → FLAT gives back `x` and `x|value`, and STRUCTURED → FLAT → STRUCTURED gives back `"|"` and `|value`, and a `""` member as `"|"`, so a document encode writes comes back exactly but for a DV_MULTIMEDIA's `""`.
 Neither conversion changes what a body means: a bare value where the leaf's datatype has none, which encode never writes, stays the bare key decode refuses, in STRUCTURED as in FLAT.
 The member appears only where the alternative is a scalar/object collision: a leaf carrying nothing but a bare value **MUST** stay a bare scalar, so a leaf that cannot collide is spelled identically either way.
-*Reference-pinned:* the reference implementation's template examples write `|value` here, so [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) makes it the spelling encode writes; `""` is another implementation's, and `"|"` the one earlier releases of this codec wrote and OPT-free conversion keeps.
+*Reference-pinned:* the reference implementation's template examples write `|value` here, so [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) makes it the spelling encode writes at every datatype but DV_MULTIMEDIA; `""` is another implementation's, and `"|"` the one earlier releases of this codec wrote and OPT-free conversion keeps.
+A DV_MULTIMEDIA departs from the pin: the reference writes `|value` there too, but neither it nor the other implementation reads that back, and both read `""`.
 Registered in the package [deviations register](../../openehr/serialize/simplified/deviations.md).
 
 #### Composition-level metadata
 
-The reference implementation spells six of the `ctx/` fields as real paths under the template root, carrying the same information ([ADR 0015](../adr/0015-flat-metadata-spelling.md)):
+The reference implementation spells eight of the `ctx/` fields as real paths under the template root, carrying the same information ([ADR 0015](../adr/0015-flat-metadata-spelling.md)):
 
 | Field | `ctx/` short form | Real path | Implied terminology |
 |---|---|---|---|
@@ -879,13 +881,28 @@ The reference implementation spells six of the `ctx/` fields as real paths under
 | composer self | `ctx/composer_self` | `<root>/composer_self` | |
 | time | `ctx/time` | `<root>/context/start_time`, or its `\|value`, as any DV_DATE_TIME's bare value | |
 | setting | `ctx/setting\|code` and `ctx/setting\|value` | `<root>/context/setting\|code` and `\|value` | `openehr` |
+| end time | `ctx/end_time` | `<root>/context/_end_time`, or its `\|value` (§ REQ-140) | |
+| location | `ctx/location` | `<root>/context/_location` (§ REQ-140) | |
 
 Decode **MUST** accept either spelling of a field in the table, reading a real path whose segments carry the index `:0`, the template root's own segment included (`<root>:0/composer:0|name`), as the unindexed spelling and refusing any other index there: each of these attributes is single-valued, and OPT-free STRUCTURED → FLAT conversion writes every segment with an index.
 Encode **MUST** write only the `ctx/` form, except a composer it writes at its real path (*The composer*, below), refusing a populated setting the `ctx/setting` pair cannot carry rather than omitting it; an all-zero setting writes nothing.
 Where two keys for one field disagree, the codec **MUST** refuse rather than choose: two spellings with different values, a real-path `|terminology` other than the one the table implies (a matching one is discarded), and a `composer_self: true` beside a name, an identifier or a relationship, which PARTY_SELF does not have.
 `openehr` is the only terminology a setting can carry, since EVENT_CONTEXT's `Setting_valid` requires its code to belong to the openEHR `setting` group, as `ISO_639-1` is for a language.
 
-The `ctx/` short forms the *Simplified Formats* spec sketches for the EVENT_CONTEXT optionals (participations, `health_care_facility`, `end_time`, `location`) are not part of this contract: those attributes ride the underscore grammar under the real `context` segment (§ REQ-140, [ADR 0015](../adr/0015-flat-metadata-spelling.md)).
+The `ctx/` forms of the other two EVENT_CONTEXT optionals carry only part of what their underscore spelling under the real `context` segment carries (§ REQ-140, [ADR 0015](../adr/0015-flat-metadata-spelling.md)):
+
+| Field | Encode writes | Decode reads |
+|---|---|---|
+| health care facility | `ctx/health_care_facility\|name` for a PARTY_IDENTIFIED holding a name and nothing else; any other facility whole at `<root>/context/_health_care_facility` | both spellings; beside the underscore facility, the `ctx/` name is checked against its name, and the underscore facility is kept whole |
+| participations | `<root>/context/_participation:N` | that, and `ctx/participation_name`, `ctx/participation_function` and `ctx/participation_mode`, each with an optional `:N`, as defaults |
+
+Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` that is not the name of the underscore facility beside it.
+Each index of the `ctx/` participation keys is one PARTICIPATION, the indexes run from 0 with no gap, and a key with no index is the `:0` one.
+Its `function` is required, its optional `mode` names a member of the openEHR `participation mode` group by code or by rubric, two spellings of one member agreeing, and its performer is a PARTY_IDENTIFIED with the name, or PARTY_SELF where no name is given.
+Decode **MUST** give these participations, as the reference implementation gives its request defaults, to the EVENT_CONTEXT where the body gives it no `_participation`, and to every ENTRY whose `other_participations` the body leaves empty.
+Encode keeps participations in the underscore grammar, since a reader that applies the `ctx/` keys as defaults would add them to every ENTRY that has none.
+A `ctx/` field of the EVENT_CONTEXT builds one where the body builds none, as `ctx/time` does.
+Every other `ctx/participation_*` key, and `ctx/health_care_facility|id`, is unmatched content (§ REQ-170).
 
 ##### A bare setting
 
@@ -938,7 +955,7 @@ The refusal wraps `simplified.ErrUnsupportedDatatype` and names the FLAT key, so
 #### Codec obligations
 
 The *Simplified Formats* spec (§Node ID Generation Rules) defines how segment identifiers are generated; the codecs take them from the Web Template projection ([REQ-106](clinical-modeling.md#req-106--webtemplate-json-export), [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md)), the single source of ids.
-Where the *Simplified Formats* specification names a mechanism but not its spelling, such as a leaf datatype's suffix set, the codecs write the reference implementation's spelling, which the PROBE-086 corpus pins ([ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) decision 5).
+Where the *Simplified Formats* specification names a mechanism but not its spelling, such as a leaf datatype's suffix set, the codecs write the reference implementation's spelling, which the PROBE-086 corpus pins ([ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) decision 5), except where the reference does not read its own spelling back, as at a DV_MULTIMEDIA's bare value (*Reference-pinned*, above).
 Where neither the specification nor the reference spells a case, the codec chooses within the format's conventions, records the choice in its deviation register, and follows the reference if a spelling appears there later.
 
 The codecs **MUST**:
@@ -1164,10 +1181,10 @@ The codec **MUST** support, in **both** directions — encode emitting every pop
 | ISM_TRANSITION (an ACTION's in-context `ism_transition` node or a per-step `ism_transition[atNNNN]` node) | `_reason:N` | DV_TEXT — the DV_TEXT leaf grammar, one key per reason; the corpus writes the bare value |
 | INSTRUCTION | `_wf_definition` | DV_PARSABLE per [§ REQ-053 *Leaf datatypes*](#leaf-datatypes) — written `\|value` + `\|formalism`, the spelling of ITS-REST 1.1.0 *Simplified Formats* § INSTRUCTION and of the corpus; decode reads the value bare too |
 | ACTION | `_instruction_details` | INSTRUCTION_DETAILS — `\|composition_uid` and `\|activity_id`, both RM-mandatory, and `\|path`. Decode builds `instruction_id` as a LOCATABLE_REF of namespace `local` and type `INSTRUCTION`, its `id` a HIER_OBJECT_ID from `\|composition_uid` and its `path` from `\|path`, an empty `\|path` read as absent. Encode writes `\|path` only when it is not empty. Any other suffix is unmatched content, the reference's `\|instruction_uid`, `\|wt_path`, `\|instruction_index` and `\|activity_index` among them |
-| EVENT_CONTEXT (under the real `context` segment) | `_health_care_facility` | PARTY_IDENTIFIED (below) |
+| EVENT_CONTEXT (under the real `context` segment) | `_health_care_facility` | PARTY_IDENTIFIED (below); encode writes a facility that is a name alone as `ctx/health_care_facility\|name` (§ REQ-053 *Composition-level metadata*) |
 | | `_participation:N` | PARTICIPATION (below) |
-| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` (§ REQ-053 *Input shorthands*) |
-| | `_location` | bare value (String) |
+| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` (§ REQ-053 *Input shorthands*); encode writes `ctx/end_time` (§ REQ-053 *Composition-level metadata*) |
+| | `_location` | bare value (String); encode writes `ctx/location` (§ REQ-053 *Composition-level metadata*) |
 | DV_ORDERED leaf | `_normal_range` | DV_INTERVAL — `/lower` + `/upper` carrying the anchor datatype's own suffix form, `\|lower_included`, `\|upper_included`, `\|lower_unbounded`, `\|upper_unbounded` |
 | | `_other_reference_ranges:N` | REFERENCE_RANGE — the interval grammar (the RM's intervening `range` level **elided**) + `/meaning` (DV_TEXT / DV_CODED_TEXT) |
 | DV_TEXT / DV_CODED_TEXT leaf | `_mapping:N` | TERM_MAPPING — `\|match`, `/target\|code` + `\|terminology`, `/purpose` (DV_CODED_TEXT) |
@@ -1191,7 +1208,10 @@ An unrecognised `_`-segment and an unrecognised suffix inside a family are unmat
 
 #### Attributes out of scope
 
-Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar; what the grammar cannot carry either rides `|raw` (where a `|raw` carrier exists) or is a typed error, so a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
+Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar.
+The EVENT_CONTEXT's end time, location and a facility that is a name alone are emitted in their `ctx/` form instead (§ REQ-053 *Composition-level metadata*).
+What the grammar cannot carry either rides `|raw`, where a `|raw` carrier exists, or is a typed error.
+So a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
 Three attribute classes are deliberately **out of scope**, and they are the only three.
 The first is the `_uid` / `_link:N` / `_feeder_audit` of a **folded structural wrapper**, which the Web Template does not model as a node: an `ITEM_TREE`, `ITEM_LIST`, `ITEM_TABLE`, `ITEM_SINGLE` or `HISTORY`, or a lifted event, its `HISTORY`'s only event at `max: 1`, of any type (`EVENT`, `POINT_EVENT` or `INTERVAL_EVENT`).
 FLAT has no key for one, so encode drops those attributes with no error and decode can never read them back.

@@ -38,10 +38,21 @@
 // # Composition context
 //
 // Composition-level metadata travels in the ctx/ short forms: ctx/language,
-// ctx/territory, ctx/composer_name, ctx/composer_self, ctx/time and the
-// ctx/setting|code and ctx/setting|value pair. Decode also reads the
-// reference implementation's spelling of each under the template root, such
-// as "<root>/language|code", and two spellings of one field must agree.
+// ctx/territory, ctx/composer_name, ctx/composer_self, ctx/time, the
+// ctx/setting|code and ctx/setting|value pair, and the context's ctx/end_time
+// and ctx/location. Decode also reads the reference implementation's spelling
+// of each under the template root, such as "<root>/language|code" and
+// "<root>/context/_end_time", and two spellings of one field must agree.
+//
+// The context's health care facility travels as ctx/health_care_facility|name
+// when it is a name and nothing else, and otherwise whole under
+// "<root>/context/_health_care_facility"; decode reads both, and a name given
+// beside the whole facility must be its name. Encode writes participations
+// under "<root>/context/_participation:N" only. Decode also reads
+// ctx/participation_name, ctx/participation_function and
+// ctx/participation_mode, each with an optional ":N", one participation per
+// index, as the reference implementation reads them: as defaults for the
+// context and for every entry the body gives no other participations.
 //
 // The format gives a body without ctx/time the current time, but decode reads
 // no clock. With [WithTemplate], [WithDefaultTime] passes it one: a body with
@@ -164,6 +175,9 @@
 // "dv_text": ["text"]. Where the leaf also carries suffixes or members, the
 // element is an object, and encode writes the bare value as its "|value"
 // member, as in "any": [{"|value": "text", "|formalism": "text/plain"}].
+// A multimedia value's uri is the exception: encode writes it as the ""
+// member, as in "any": [{"": "https://example.com", "|mediatype":
+// "application/pdf", "|size": 1024}], the spelling the CDRs read there.
 // Where the leaf also carries a "|value" of its own, or the bare value is
 // null, encode writes it as the "|" member instead, so two values never share
 // one member. Decode reads "|value", "|" and "" as the bare value of every
@@ -195,8 +209,8 @@
 // members as the "|" member, the FLAT key's own spelling, and never writes
 // "|value" for it. Each conversion then gives the other's output back as
 // written, and a bare value the leaf's datatype has no place for stays one
-// the decode refuses, in STRUCTURED as in FLAT. For the "|value" spelling,
-// encode the composition with [MarshalStructured].
+// the decode refuses, in STRUCTURED as in FLAT. For the "|value" and ""
+// spellings, encode the composition with [MarshalStructured].
 //
 // # Unmatched content
 //

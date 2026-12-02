@@ -2,7 +2,8 @@ package simplified_test
 
 // REQ-053 / REQ-170 — the STRUCTURED spelling of a bare value that sits beside
 // its leaf's suffixes: encode writes the `|value` member, the reference's
-// spelling (ADR 0014), OPT-free FLAT → STRUCTURED keeps the `"|"` member, and
+// spelling (ADR 0014), and the `""` member for a DV_MULTIMEDIA's uri, the one
+// spelling both reference CDRs read there; OPT-free FLAT → STRUCTURED keeps the `"|"` member, and
 // decode reads `|value`, `"|"` and `""` as that bare value, refusing two
 // spellings of it that disagree.
 
@@ -29,6 +30,23 @@ import (
 var bareValueTemplates = []string{
 	"Test_dv_parsable_open_constraint.v0",
 	"Test_dv_multimedia_open_constraint.v0",
+}
+
+// encodedBareSpelling is the member MarshalStructured writes the bare value
+// of each of [bareValueTemplates] as: `|value`, and `""` for a DV_MULTIMEDIA.
+var encodedBareSpelling = map[string]string{
+	"Test_dv_parsable_open_constraint.v0":   "|value",
+	"Test_dv_multimedia_open_constraint.v0": "",
+}
+
+// conversionSpelling is the member a bare value written as spelling comes
+// back as from STRUCTURED → FLAT → STRUCTURED: `|value` stays `|value`, and
+// `"|"` and `""` both come back as `"|"`, the bare key's own spelling.
+func conversionSpelling(spelling string) string {
+	if spelling == "|value" {
+		return spelling
+	}
+	return "|"
 }
 
 // bareValueSpellings are the STRUCTURED members that hold a bare value beside
@@ -168,16 +186,34 @@ func canonicalOf(t *testing.T, comp *rm.Composition) []byte {
 
 // TestREQ053StructuredBareValueIsTheValueMember — REQ-053: a bare value beside
 // its leaf's suffixes is the element's `|value` member where MarshalStructured
-// writes it, as the reference writes it, and neither `"|"` nor `""`. The
+// writes it, as the reference writes it, and a DV_MULTIMEDIA's uri is its
+// `""` member, the spelling both reference CDRs read there; each alone. The
+// strict STRUCTURED decode of that document gives the composition the FLAT
+// decode of MarshalFlat's body gives. The
 // OPT-free FlatToStructured of the same composition's FLAT writes the same
 // document with the bare value as the `"|"` member alone, the FLAT key's own
-// spelling. Each conversion gives the other's input back exactly: STRUCTURED →
-// FLAT → STRUCTURED from MarshalStructured's document, and FLAT → STRUCTURED →
-// FLAT from MarshalFlat's body.
+// spelling. STRUCTURED → FLAT → STRUCTURED gives MarshalStructured's document
+// back with `""` as `"|"`, and FLAT → STRUCTURED → FLAT gives MarshalFlat's
+// body back exactly.
 func TestREQ053StructuredBareValueIsTheValueMember(t *testing.T) {
 	for _, id := range bareValueTemplates {
 		t.Run(id, func(t *testing.T) {
 			target := loadBareValueTarget(t, id)
+			encoded, listed := encodedBareSpelling[id]
+			if !listed {
+				t.Fatalf("encodedBareSpelling has no entry for %s; add the member MarshalStructured writes there", id)
+			}
+			viaFlat, err := simplified.UnmarshalFlat(target.flat, target.wt, simplified.WithStrict())
+			if err != nil {
+				t.Fatalf("UnmarshalFlat(MarshalFlat, strict) = %v", err)
+			}
+			decoded, err := simplified.UnmarshalStructured(target.doc, target.wt, simplified.WithStrict())
+			if err != nil {
+				t.Fatalf("UnmarshalStructured(MarshalStructured, strict) = %v", err)
+			}
+			if g, w := canonicalOf(t, decoded), canonicalOf(t, viaFlat); !bytes.Equal(g, w) {
+				t.Errorf("UnmarshalStructured(MarshalStructured) =\n%s\nwant what UnmarshalFlat(MarshalFlat) gives\n%s", g, w)
+			}
 			converted, err := simplified.FlatToStructured(target.flat)
 			if err != nil {
 				t.Fatalf("FlatToStructured: %v", err)
@@ -186,7 +222,7 @@ func TestREQ053StructuredBareValueIsTheValueMember(t *testing.T) {
 				doc  []byte
 				want string
 			}{
-				"MarshalStructured": {target.doc, "|value"},
+				"MarshalStructured": {target.doc, encoded},
 				"FlatToStructured":  {converted, "|"},
 			} {
 				var root map[string]any
@@ -210,14 +246,14 @@ func TestREQ053StructuredBareValueIsTheValueMember(t *testing.T) {
 				}
 			}
 			var got, want any
-			if err := json.Unmarshal(respell(t, converted, []string{"|value"}, []any{nil}), &got); err != nil {
+			if err := json.Unmarshal(respell(t, converted, []string{encoded}, []any{nil}), &got); err != nil {
 				t.Fatal(err)
 			}
 			if err := json.Unmarshal(target.doc, &want); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(got, want) {
-				t.Errorf("FlatToStructured with its \"|\" members named |value = %s\nwant what MarshalStructured writes, %s", converted, target.doc)
+				t.Errorf("FlatToStructured with its \"|\" members named %q = %s\nwant what MarshalStructured writes, %s", encoded, converted, target.doc)
 			}
 
 			flat, err := simplified.StructuredToFlat(target.doc)
@@ -228,8 +264,15 @@ func TestREQ053StructuredBareValueIsTheValueMember(t *testing.T) {
 			if err != nil {
 				t.Fatalf("FlatToStructured(StructuredToFlat(MarshalStructured)) = %v", err)
 			}
-			if !bytes.Equal(again, target.doc) {
-				t.Errorf("STRUCTURED → FLAT → STRUCTURED = %s\nwant what MarshalStructured writes, %s", again, target.doc)
+			var gotAgain, wantAgain any
+			if err := json.Unmarshal(again, &gotAgain); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(respell(t, target.doc, []string{conversionSpelling(encoded)}, []any{nil}), &wantAgain); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(gotAgain, wantAgain) {
+				t.Errorf("STRUCTURED → FLAT → STRUCTURED = %s\nwant what MarshalStructured writes, %s, with %q as %q", again, target.doc, encoded, conversionSpelling(encoded))
 			}
 			back, err := simplified.StructuredToFlat(converted)
 			if err != nil {

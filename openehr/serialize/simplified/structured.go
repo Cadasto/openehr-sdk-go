@@ -229,15 +229,18 @@ const (
 	// FLAT → STRUCTURED are both exact (REQ-053).
 	bareAsKey bareSpelling = false
 	// bareAsValue respells the bare value as [bareValueMember], the
-	// reference implementation's spelling ([spellBareValues]). Encode writes
-	// it, since encode writes a bare value only at a datatype that has one.
+	// reference implementation's spelling, or a DV_MULTIMEDIA's as
+	// [emptyBareMember] ([spellBareValues]). Encode writes it, since encode
+	// writes a bare value only at a datatype that has one.
 	bareAsValue bareSpelling = true
 )
 
 // bareValueMember is the STRUCTURED member encode gives a leaf's **bare** FLAT
 // value when that leaf also carries |suffixes or nested `_` attributes, so the
 // array element has to be an object: `|value`, the reference implementation's
-// spelling (ADR 0014).
+// spelling (ADR 0014). A DV_MULTIMEDIA's uri is the exception: encode writes
+// it as [emptyBareMember], since neither reference CDR reads `|value` there
+// (REQ-053, issue 532).
 //
 // A leaf carrying *only* a bare value stays a bare scalar in the array, which is
 // what every STRUCTURED body this codec has ever emitted looks like; the member
@@ -255,19 +258,29 @@ const (
 // [bareStructuredKey] ([bareAsKey]).
 const bareValueMember = "|" + bareValueSuffix
 
+// mediaTypeMember is the STRUCTURED member of a DV_MULTIMEDIA's media type,
+// the suffix [multimediaToFlat] writes for every DV_MULTIMEDIA, since its
+// media_type is RM-mandatory. No other datatype reads that suffix
+// ([allowedSuffixes]), so an element holding it is a DV_MULTIMEDIA's, and
+// [spellBareValues] tells the datatype by it.
+const mediaTypeMember = "|mediatype"
+
 // bareStructuredKey is the STRUCTURED member, `"|"`, that a bare value keeps
 // where its element also holds a `|value` suffix of its own: the `"|"+suffix`
 // convention with the empty suffix the FLAT key itself spells. The two values
 // then never share one member, and OPT-free conversion gives each back as
 // written. FLAT → STRUCTURED places every bare value here. OPT-free
 // conversion keeps it there ([bareAsKey]); encode moves it to
-// [bareValueMember] once every key is placed ([spellBareValues]), except a
-// null one and one beside a `|value` of its own. A ctx/ field keeps it too,
+// [bareValueMember], or a DV_MULTIMEDIA's to [emptyBareMember], once every
+// key is placed ([spellBareValues]), except a null one and one beside a
+// `|value` of its own. A ctx/ field keeps it too,
 // since ctx/setting has a `|value` of its own.
 const bareStructuredKey = "|"
 
 // emptyBareMember is the STRUCTURED member `""`, another spelling of a bare
 // value beside its leaf's members that decode reads as [bareStructuredKey].
+// Encode writes a DV_MULTIMEDIA's uri as it, the one spelling of it both
+// reference CDRs read ([spellBareValues]).
 const emptyBareMember = ""
 
 // isBareMember reports whether name is [bareStructuredKey] or
@@ -278,7 +291,10 @@ func isBareMember(name string) bool {
 }
 
 // spellBareValues moves the bare value of each element object in bares, which
-// holds it as [bareStructuredKey], to [bareValueMember], as encode writes it.
+// holds it as [bareStructuredKey], to [bareValueMember], as encode writes it,
+// or to [emptyBareMember] where the element is a DV_MULTIMEDIA's, one holding
+// [mediaTypeMember]: the reference writes `|value` there too, but neither it
+// nor another CDR reads it back, and both read `""` (REQ-053).
 // An element that also holds a |value suffix keeps [bareStructuredKey], so two
 // values never share one member. So does a null bare value, which carries
 // nothing and is absent wherever its key resolves (REQ-053), where a `|value`
@@ -293,7 +309,11 @@ func spellBareValues(bares []map[string]any) {
 			continue
 		}
 		delete(el, bareStructuredKey)
-		el[bareValueMember] = v
+		member := bareValueMember
+		if _, multimedia := el[mediaTypeMember]; multimedia {
+			member = emptyBareMember
+		}
+		el[member] = v
 	}
 }
 
@@ -454,23 +474,35 @@ type structuredWalker struct {
 	out     map[string]any
 	wt      *webtemplate.WebTemplate
 	skipped []string
+	// ctxFrom records the ctx member path each ctx/ key came from, for
+	// [structuredWalker.putCtx] to name.
+	ctxFrom map[string]string
 }
 
 // ctxFieldNames are the ctx/ fields the decode reads, by member name: the
-// fields of [ctxFields], each suffix pair under its one field. A ctx member
-// is judged by its base ([memberBase]), so `"setting|code"` is the setting's.
+// fields of [ctxFields], each suffix pair under its one field, and the ctx/
+// participation fields. A ctx member is judged by its base ([memberBase]), so
+// `"setting|code"` is the setting's and `"participation_name:1"` the
+// participation name's.
 var ctxFieldNames = func() map[string]bool {
-	names := make(map[string]bool, len(ctxFields))
+	names := make(map[string]bool, len(ctxFields)+len(ctxParticipationFields))
 	for key := range ctxFields {
 		name, _, _ := strings.Cut(strings.TrimPrefix(key, "ctx/"), "|")
 		names[name] = true
+	}
+	for field := range ctxParticipationFields {
+		names[strings.TrimPrefix(ctxParticipationPrefix, "ctx/")+field] = true
 	}
 	return names
 }()
 
 // ctx flattens the fields of the ctx object. A field the decode does not read
 // is set aside whatever it holds; so is a member of a field's object that is
-// not a suffix, since a ctx/ field reads its suffixes and nothing else.
+// not a suffix, since a ctx/ field reads its suffixes and nothing else, and an
+// object under a piped member the decode does not read, such as
+// `"participation_name|note"`, whose FLAT keys would all be unmatched. Two
+// members that spell one FLAT key, a field's |suffix member and the piped
+// member, must give it one value (REQ-053).
 func (w *structuredWalker) ctx(obj map[string]any) error {
 	for _, k := range slices.Sorted(maps.Keys(obj)) {
 		cv := obj[k]
@@ -481,6 +513,10 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 		// Inverse of the suffix nesting above: a ctx field carrying |suffix
 		// members flattens back to one piped FLAT key per member.
 		if leaf, nested := cv.(map[string]any); nested {
+			if w.wt != nil && strings.Contains(k, "|") && !ctxKeyRead("ctx/"+k) {
+				w.skipped = append(w.skipped, "ctx/"+k)
+				continue
+			}
 			// An empty leaf object is refused, not skipped: flattening it to
 			// nothing turns an explicit `"setting": {}` into an absent field,
 			// which a WithTemplate decode then completes with the
@@ -495,11 +531,15 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 				if sk == bareStructuredKey {
 					// The field's direct value, spelled as a member because the
 					// field also carries suffixes, as at a leaf ([bareStructuredKey]).
-					w.out["ctx/"+k] = leaf[sk]
+					if err := w.putCtx("ctx/"+k, k, leaf[sk]); err != nil {
+						return err
+					}
 					continue
 				}
 				if strings.HasPrefix(sk, "|") {
-					w.out["ctx/"+k+sk] = leaf[sk]
+					if err := w.putCtx("ctx/"+k+sk, k+"/"+sk, leaf[sk]); err != nil {
+						return err
+					}
 					continue
 				}
 				if w.wt == nil {
@@ -510,8 +550,32 @@ func (w *structuredWalker) ctx(obj map[string]any) error {
 			}
 			continue
 		}
-		w.out["ctx/"+k] = cv
+		if err := w.putCtx("ctx/"+k, k, cv); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// putCtx sets key, the FLAT key the ctx member path member spells. A second
+// member that spells key with another value is refused naming both, rather
+// than keeping whichever sorts last (REQ-053); a null one is absent, so it
+// neither disagrees nor replaces a value.
+func (w *structuredWalker) putCtx(key, member string, v any) error {
+	if prev, seen := w.out[key]; seen && prev != nil {
+		if v == nil {
+			return nil
+		}
+		if !sameCtxValue(prev, v) {
+			return fmt.Errorf("%w: conflicting spellings of %s: ctx members %q and %q give different values; remove one",
+				ErrUnknownPath, key, w.ctxFrom[key], member)
+		}
+	}
+	if w.ctxFrom == nil {
+		w.ctxFrom = make(map[string]string)
+	}
+	w.out[key] = v
+	w.ctxFrom[key] = member
 	return nil
 }
 

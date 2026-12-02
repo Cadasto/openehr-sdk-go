@@ -762,3 +762,36 @@ func TestParticipationModeDecorationRefused(t *testing.T) {
 		t.Errorf("err = %v, want it to name |mode", err)
 	}
 }
+
+// TestREQ053CtxParticipationCopiesChargeTheBudget — REQ-053: the ctx/
+// participations copied to the context and to every ENTRY are charged to the
+// decode's allocation budget, since the copies grow with the participations
+// times the ENTRYs; past the budget the decode is refused, not grown.
+func TestREQ053CtxParticipationCopiesChargeTheBudget(t *testing.T) {
+	build := func() (map[string]any, ctxInfo) {
+		entries := make([]any, 3)
+		for i := range entries {
+			entries[i] = map[string]any{"_type": "EVALUATION"}
+		}
+		participations := make([]any, 4)
+		for i := range participations {
+			participations[i] = map[string]any{"_type": "PARTICIPATION"}
+		}
+		comp := map[string]any{"_type": "COMPOSITION", "content": entries}
+		return comp, ctxInfo{language: "en", territory: "NL", participations: participations}
+	}
+	// The context and three ENTRYs take four slots each.
+	comp, ci := build()
+	if err := applyContext(comp, ci, nil, &allocBudget{limit: 15}); !errors.Is(err, ErrUnknownPath) {
+		t.Fatalf("applyContext under a budget of 15 = %v, want ErrUnknownPath", err)
+	}
+	comp, ci = build()
+	if err := applyContext(comp, ci, nil, &allocBudget{limit: 16}); err != nil {
+		t.Fatalf("applyContext under a budget of 16 = %v", err)
+	}
+	for i, e := range comp["content"].([]any) {
+		if got := e.(map[string]any)["other_participations"].([]any); len(got) != 4 {
+			t.Errorf("ENTRY %d other_participations = %d, want 4", i, len(got))
+		}
+	}
+}

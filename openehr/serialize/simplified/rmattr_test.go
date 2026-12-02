@@ -471,16 +471,28 @@ func firstObservation(t *testing.T, comp *rm.Composition) *rm.Observation {
 
 // --- context/_end_time, context/_location -------------------------------
 
-// TestRMAttrEventContextRoundTrip — REQ-140 / ADR 0015. The EVENT_CONTEXT
-// optionals ride the underscore grammar under the real `context` segment, not
-// the ITS `ctx/` sketches. `_end_time` is a bare DV_DATE_TIME value,
-// `_location` a bare String.
-func TestRMAttrEventContextRoundTrip(t *testing.T) {
-	wt, _ := conformanceWT(t)
-	comp := assertRMAttrRoundTrip(t, wt, map[string]any{
+// eventContextUnderscoreBody is the underscore spelling of EVENT_CONTEXT's
+// end_time and location, and eventContextCtxKeys the ctx/ spelling encode
+// writes for each.
+var (
+	eventContextUnderscoreBody = map[string]any{
 		rmattrRoot + "/context/_end_time": "2021-12-21T15:19:31.649613+01:00",
 		rmattrRoot + "/context/_location": "microbiology lab 2",
-	})
+	}
+	eventContextCtxKeys = map[string]string{
+		rmattrRoot + "/context/_end_time": "ctx/end_time",
+		rmattrRoot + "/context/_location": "ctx/location",
+	}
+)
+
+// TestRMAttrEventContextRoundTrip — REQ-140, REQ-053 / ADR 0015. Decode reads
+// the EVENT_CONTEXT optionals in the underscore grammar under the real
+// `context` segment: `_end_time` is a bare DV_DATE_TIME value, `_location` a
+// bare String. Encode writes both back in their ctx/ forms, ctx/end_time and
+// ctx/location, and not under `context`.
+func TestRMAttrEventContextRoundTrip(t *testing.T) {
+	wt, _ := conformanceWT(t)
+	comp := decodeRMAttr(t, wt, rmattrBody(eventContextUnderscoreBody))
 	if comp.Context == nil {
 		t.Fatal("no EVENT_CONTEXT decoded")
 	}
@@ -489,6 +501,23 @@ func TestRMAttrEventContextRoundTrip(t *testing.T) {
 	}
 	if comp.Context.Location == nil || *comp.Context.Location != "microbiology lab 2" {
 		t.Errorf("location = %v", comp.Context.Location)
+	}
+	assertEventContextReencodedAsCtx(t, reencodeRMAttr(t, wt, comp))
+}
+
+// assertEventContextReencodedAsCtx fails the test unless got, a re-encode of
+// [eventContextUnderscoreBody], carries each value at its ctx/ key and not
+// at its underscore key.
+func assertEventContextReencodedAsCtx(t *testing.T, got map[string]any) {
+	t.Helper()
+	for _, k := range slices.Sorted(maps.Keys(eventContextUnderscoreBody)) {
+		ctxKey := eventContextCtxKeys[k]
+		if got[ctxKey] != eventContextUnderscoreBody[k] {
+			t.Errorf("re-encode of %q = %#v, want %#v", ctxKey, got[ctxKey], eventContextUnderscoreBody[k])
+		}
+		if v, has := got[k]; has {
+			t.Errorf("re-encode wrote %q = %#v, want the field in %s alone", k, v, ctxKey)
+		}
 	}
 }
 
@@ -513,20 +542,11 @@ func TestRMAttrEventContextWithoutTemplateNode(t *testing.T) {
 	}
 	stripped.Tree = &tree
 
-	body := rmattrBody(map[string]any{
-		rmattrRoot + "/context/_end_time": "2021-12-21T15:19:31.649613+01:00",
-		rmattrRoot + "/context/_location": "microbiology lab 2",
-	})
-	comp := decodeRMAttr(t, &stripped, body)
+	comp := decodeRMAttr(t, &stripped, rmattrBody(eventContextUnderscoreBody))
 	if comp.Context == nil || comp.Context.Location == nil {
 		t.Fatalf("EVENT_CONTEXT not rebuilt without a template `context` node: %+v", comp.Context)
 	}
-	got := reencodeRMAttr(t, &stripped, comp)
-	for _, k := range []string{rmattrRoot + "/context/_end_time", rmattrRoot + "/context/_location"} {
-		if got[k] != body[k] {
-			t.Errorf("re-encode of %q = %#v, want %#v", k, got[k], body[k])
-		}
-	}
+	assertEventContextReencodedAsCtx(t, reencodeRMAttr(t, &stripped, comp))
 }
 
 // TestRMAttrEndTimeDecoratedRefusedOnEncode — REQ-140. `_end_time` is a bare

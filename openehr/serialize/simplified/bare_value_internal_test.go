@@ -409,10 +409,11 @@ func indexedKey(key string) string {
 // STRUCTURED keeps a bare value beside its leaf's members as the `"|"` member,
 // beside every suffix any datatype reads, and STRUCTURED → FLAT gives the FLAT
 // body back exactly. Encode's restructuring writes the bare value as the
-// `|value` member, the reference's spelling, except beside a `|value` of the
-// leaf's own, so two values never share one member, and for a null bare
-// value: both keep `"|"`. A leaf carrying nothing but a bare value stays a
-// bare scalar either way.
+// `|value` member, the reference's spelling, and a DV_MULTIMEDIA's uri,
+// whose element holds `|mediatype`, as the `""` member, except beside a
+// `|value` of the leaf's own, so two values never share one member, and for
+// a null bare value: both keep `"|"`. A leaf carrying nothing but a bare
+// value stays a bare scalar either way.
 func TestREQ053BareValueMemberFollowsTheConversion(t *testing.T) {
 	suffixes := map[string]bool{}
 	for _, set := range allowedSuffixes {
@@ -429,9 +430,13 @@ func TestREQ053BareValueMemberFollowsTheConversion(t *testing.T) {
 	}
 	for _, suffix := range slices.Sorted(maps.Keys(suffixes)) {
 		t.Run("|"+suffix, func(t *testing.T) {
+			member := bareValueMember
+			if suffix == "mediatype" {
+				member = emptyBareMember
+			}
 			assertBareSpelling(t, map[string]any{"t/x:0": "v", "t/x:0|" + suffix: "s"},
 				`{"t":{"x":[{"|":"v","|`+suffix+`":"s"}]}}`,
-				`{"t":{"x":[{"|value":"v","|`+suffix+`":"s"}]}}`)
+				`{"t":{"x":[{"`+member+`":"v","|`+suffix+`":"s"}]}}`)
 		})
 	}
 	for name, tc := range map[string]struct {
@@ -458,6 +463,26 @@ func TestREQ053BareValueMemberFollowsTheConversion(t *testing.T) {
 			convert: `{"t":{"e":[{"|":"same","|value":"same"}]}}`,
 			encode:  `{"t":{"e":[{"|":"same","|value":"same"}]}}`,
 		},
+		"multimedia uri beside |mediatype and |size": {
+			flat:    map[string]any{"t/x:0": "http://example.com", "t/x:0|mediatype": "application/pdf", "t/x:0|size": 1024.0},
+			convert: `{"t":{"x":[{"|":"http://example.com","|mediatype":"application/pdf","|size":1024}]}}`,
+			encode:  `{"t":{"x":[{"":"http://example.com","|mediatype":"application/pdf","|size":1024}]}}`,
+		},
+		"text beside |formatting": {
+			flat:    map[string]any{"t/x:0": "text", "t/x:0|formatting": "plain"},
+			convert: `{"t":{"x":[{"|":"text","|formatting":"plain"}]}}`,
+			encode:  `{"t":{"x":[{"|value":"text","|formatting":"plain"}]}}`,
+		},
+		"parsable beside |formalism": {
+			flat:    map[string]any{"t/x:0": "text", "t/x:0|formalism": "text/plain"},
+			convert: `{"t":{"x":[{"|":"text","|formalism":"text/plain"}]}}`,
+			encode:  `{"t":{"x":[{"|value":"text","|formalism":"text/plain"}]}}`,
+		},
+		"null multimedia uri beside |mediatype": {
+			flat:    map[string]any{"t/x:0": nil, "t/x:0|mediatype": "application/pdf"},
+			convert: `{"t":{"x":[{"|":null,"|mediatype":"application/pdf"}]}}`,
+			encode:  `{"t":{"x":[{"|":null,"|mediatype":"application/pdf"}]}}`,
+		},
 		"null beside a suffix": {
 			flat:    map[string]any{"t/x:0": nil, "t/x:0|unit": "mg"},
 			convert: `{"t":{"x":[{"|":null,"|unit":"mg"}]}}`,
@@ -472,6 +497,22 @@ func TestREQ053BareValueMemberFollowsTheConversion(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			assertBareSpelling(t, tc.flat, tc.convert, tc.encode)
 		})
+	}
+}
+
+// TestREQ053MediaTypeIsMultimediaAlone — REQ-053: encode tells a
+// DV_MULTIMEDIA's element by its `|mediatype` member, so no other datatype
+// may read that suffix; one that did would have its bare value written as
+// the `""` member.
+func TestREQ053MediaTypeIsMultimediaAlone(t *testing.T) {
+	var readers []string
+	for rmType, set := range allowedSuffixes {
+		if set["mediatype"] {
+			readers = append(readers, rmType)
+		}
+	}
+	if !slices.Equal(readers, []string{"DV_MULTIMEDIA"}) {
+		t.Errorf("datatypes reading |mediatype = %v, want [DV_MULTIMEDIA] alone", readers)
 	}
 }
 

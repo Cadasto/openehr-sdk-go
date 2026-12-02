@@ -107,8 +107,9 @@ func encodeFlat(comp *rm.Composition, wt *webtemplate.WebTemplate) (map[string]a
 	}
 	// REQ-140 — the root COMPOSITION's own underscore attributes (it is a
 	// LOCATABLE the node walk never visits, because the walk starts at its
-	// children), its own name, and the EVENT_CONTEXT optionals under the real
-	// `context` segment (ADR 0015). The context prefix is spelled here rather than taken
+	// children), its own name, and the EVENT_CONTEXT optionals: the facility
+	// its name alone does not hold and the participations under the real
+	// `context` segment, the rest in ctx/ (ADR 0015 decision 6). The context prefix is spelled here rather than taken
 	// from a Web Template node because those attributes are RM-optional and a
 	// template need not constrain `context` at all — decode resolves the same
 	// prefix the same way (rmattrOwnerAt).
@@ -128,9 +129,10 @@ func encodeFlat(comp *rm.Composition, wt *webtemplate.WebTemplate) (map[string]a
 // the mandatory language and territory code strings, the composer, the context
 // start time, and the context setting (ctx/setting|code + |value — the sixth
 // respelled field; ADR 0015's left-open emission gap, closed 2026-08-05). The
-// ctx/ short forms for participations, health-care facility and workflow ids
-// are deferred — see deviations.md. (category is not a ctx/ field at all: it
-// is a template-constrained leaf and rides its own Web Template path.)
+// other EVENT_CONTEXT optionals are written by [eventContextRMAttrs], and no
+// ctx/ short form is written for a workflow id (deviations.md). (category is
+// not a ctx/ field at all: it is a template-constrained leaf and rides its
+// own Web Template path.)
 //
 // The composer is the one field the ctx/ short forms carry only in part:
 // [emitComposer] writes it there when one of them carries it whole, and at its

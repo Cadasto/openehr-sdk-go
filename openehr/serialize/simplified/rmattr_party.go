@@ -8,8 +8,11 @@ package simplified
 // wherever it reaches one (design constraint 5):
 //
 //   - `context/_health_care_facility` — a party as a family's whole value;
+//     a facility that is a name alone travels as ctx/health_care_facility|name
+//     instead (REQ-053, ADR 0015 decision 6);
 //   - `context/_participation:N` and `<entry>/_other_participation:N` — a party
-//     inlined beside the PARTICIPATION's own suffixes on the same key base;
+//     inlined beside the PARTICIPATION's own suffixes on the same key base
+//     (the ctx/ participation keys spell a name alone, [ctxParticipations]);
 //   - the ENTRY `subject` in-context leaf (REQ-053, flat_decode.go's party-leaf
 //     siphon) — a party at a Web Template leaf;
 //   - the COMPOSITION `composer` at its real path `<root>/composer` (REQ-053,
@@ -713,6 +716,103 @@ func participationModeJSON(key, rubric string) (map[string]any, error) {
 	code, known := terminology.ParticipationMode.Code(rubric)
 	if !known {
 		return nil, fmt.Errorf("%w: %q is not a rubric of the openEHR `participation mode` group; the key carries no code, so there is nothing else to rebuild PARTICIPATION.mode from",
+			ErrUnsupportedDatatype, key)
+	}
+	return map[string]any{
+		"_type": "DV_CODED_TEXT", "value": rubric,
+		"defining_code": codePhraseJSON(code, terminology.ID),
+	}, nil
+}
+
+// --- the ctx/ participations ---------------------------------------------
+
+// ctxParticipationField is one ctx/ participation field as [parseCtx] read
+// it: its value, and the body key it arrived under, for an error to name.
+type ctxParticipationField struct {
+	value, label string
+}
+
+// ctxParticipations builds the PARTICIPATIONs the ctx/ participation keys
+// spell, one per index (REQ-053), from slots, each index's fields by name.
+// The indexes run from 0 with no gap, as an `_participation:N` list's do.
+//
+// `function` is the DV_TEXT the RM makes mandatory, and a participation
+// without one is refused as [decodeRMAttrParticipation] refuses it. `mode`
+// is a member of the openEHR `participation mode` group named by its code
+// or its rubric, as the reference reads it ([ctxParticipationModeJSON]).
+// The performer is a PARTY_IDENTIFIED with the name, where one is given, and
+// the record subject, PARTY_SELF, where none is. An empty name is refused, as
+// the RM forbids it (`Name_valid`).
+func ctxParticipations(slots map[int]map[string]ctxParticipationField) ([]any, error) {
+	out := make([]any, 0, len(slots))
+	for i, index := range slices.Sorted(maps.Keys(slots)) {
+		fields := slots[index]
+		if index != i {
+			return nil, fmt.Errorf("%w: %q sits in a sparse :index sequence of ctx/ participations (no :%d); the indexes must run 0..%d",
+				ErrUnknownPath, anyCtxParticipationLabel(fields), i, len(slots)-1)
+		}
+		function, haveFunction := fields["function"]
+		if !haveFunction {
+			return nil, fmt.Errorf("%w: %q gives a participation no ctx/participation_function:%d (RM-mandatory on PARTICIPATION)",
+				ErrUnsupportedDatatype, anyCtxParticipationLabel(fields), index)
+		}
+		p := map[string]any{"_type": "PARTICIPATION", "function": textJSON(function.value)}
+		if mode, given := fields["mode"]; given {
+			coded, err := ctxParticipationModeJSON(mode.label, mode.value)
+			if err != nil {
+				return nil, err
+			}
+			p["mode"] = coded
+		}
+		p["performer"] = map[string]any{"_type": "PARTY_SELF"}
+		if name, given := fields["name"]; given {
+			if name.value == "" {
+				return nil, fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a performer carrying no name is spelled by the key's absence",
+					ErrUnsupportedDatatype, name.label)
+			}
+			p["performer"] = map[string]any{"_type": "PARTY_IDENTIFIED", "name": name.value}
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// anyCtxParticipationLabel names one body key of a ctx/ participation, the
+// first by field name, for an error about the whole participation.
+func anyCtxParticipationLabel(fields map[string]ctxParticipationField) string {
+	return fields[slices.Min(slices.Collect(maps.Keys(fields)))].label
+}
+
+// participationModeCode gives the code of the openEHR `participation mode`
+// member val names by its rubric, and val itself for anything else, so a
+// mode spelled by code and by rubric is one value to [putCtx];
+// [ctxParticipationModeJSON] judges what is left.
+func participationModeCode(val any) any {
+	s, ok := val.(string)
+	if !ok {
+		return val
+	}
+	if _, isCode := terminology.ParticipationMode.Rubric(s); isCode {
+		return s
+	}
+	if c, isRubric := terminology.ParticipationMode.Code(s); isRubric {
+		return c
+	}
+	return val
+}
+
+// ctxParticipationModeJSON rebuilds PARTICIPATION.mode from a ctx/
+// participation mode, which names a member of the openEHR `participation
+// mode` group by its code or by its rubric, read as a code first. A value
+// that is neither is refused naming key.
+func ctxParticipationModeJSON(key, s string) (map[string]any, error) {
+	code, rubric := s, ""
+	if r, isCode := terminology.ParticipationMode.Rubric(s); isCode {
+		rubric = r
+	} else if c, isRubric := terminology.ParticipationMode.Code(s); isRubric {
+		code, rubric = c, s
+	} else {
+		return nil, fmt.Errorf("%w: %q is neither a code nor a rubric of the openEHR `participation mode` group, so it names no PARTICIPATION.mode",
 			ErrUnsupportedDatatype, key)
 	}
 	return map[string]any{

@@ -10,6 +10,17 @@ go test ./testkit/conformance/webtemplate/ -run TestCensus -census -v
 
 The census output is deterministic — diff it across commits to see the surface move.
 
+## Position as of 2026-12-02 (EVENT_CONTEXT end_time and location in ctx/)
+
+```
+corpus: 34 fixtures, 1824 keys — 1510 compared, 0 excluded, 314 metadata held out
+coverage: 82.8% of upstream keys are in the modelled subset
+```
+
+[REQ-053](../../../docs/specifications/wire.md#req-053) (2026-12-02, issue 532) moved **8 keys** from compared to held out: `context/_end_time` and `context/_location` in `composition`, `party_identified`, `party_related` and `party_self`. Encode now writes the two fields as `ctx/end_time` and `ctx/location`, and decode reads the underscore keys as respellings of them, so they are held out like the other metadata respellings. Each of the four fixtures' compared pin fell by 2. Nothing else moved.
+
+Until 2026-12-02 the position read:
+
 ## Position as of 2026-11-16 (ACTION `_instruction_details` carried)
 
 ```
@@ -136,7 +147,7 @@ Getting this wrong is not theoretical: the first cut dropped the whole leaf fami
 
 Four things are treated differently:
 
-- **Composition metadata** — 306 keys, held out of the comparison on *both* sides and not counted as a refusal. The hold-out is a narrow allow-list (`language|*`, `territory|*`, `composer|name`, `composer_self`, `context/start_time`, `context/setting|*`) precisely so that `context/other_context`, which carries archetyped data, can never be swallowed by it. Since 2026-08-05 everything in that list is one kind of thing — a **respelling**: upstream writes real paths (`<root>/language|code`, `<root>/composer|name`, `<root>/context/start_time`, `<root>/context/setting|code`); REQ-053 reads and writes the `ctx/` short forms (`ctx/language`, `ctx/composer_name`, `ctx/time`, `ctx/setting|code` + `|value`). Same information, different surface, and comparing across the two spellings would report every such key as both missing and extra. `composer_self` is held out even though this corpus writes only the `ctx/` form of it (one key, in `party_self`) — the codec accepts the real-path spelling, so the harness must account for it whether or not a fixture exercises it.
+- **Composition metadata** — 314 keys, held out of the comparison on *both* sides and not counted as a refusal. The hold-out is a narrow allow-list (`language|*`, `territory|*`, `composer|name`, `composer_self`, `context/start_time`, `context/setting|*`, and since 2026-12-02 the bare `context/_end_time` and `context/_location`, the respellings of `ctx/end_time` and `ctx/location`) precisely so that `context/other_context`, which carries archetyped data, can never be swallowed by it. Since 2026-08-05 everything in that list is one kind of thing — a **respelling**: upstream writes real paths (`<root>/language|code`, `<root>/composer|name`, `<root>/context/start_time`, `<root>/context/setting|code`); REQ-053 reads and writes the `ctx/` short forms (`ctx/language`, `ctx/composer_name`, `ctx/time`, `ctx/setting|code` + `|value`). Same information, different surface, and comparing across the two spellings would report every such key as both missing and extra. `composer_self` is held out even though this corpus writes only the `ctx/` form of it (one key, in `party_self`) — the codec accepts the real-path spelling, so the harness must account for it whether or not a fixture exercises it.
 
   `context/setting` was the exception until 2026-08-05, and its history is worth keeping: it was this suite's one documented **waiver** — the real path decoded (a `WithTemplate` decode even defaulted it to `238 other care`) and then re-encoded to *nothing at all*, because `ctx/setting` emission was deferred. [ADR 0015](../../../docs/adr/0015-flat-metadata-spelling.md) settled the metadata *spelling* and deliberately left that **emission** gap open; the amended REQ-053 closed it — encode emits `ctx/setting|code` + `|value` for a populated setting, decode accepts either spelling under the same disagreement rules, and `context/setting|terminology` is a checked-then-discarded `openehr` witness ([simplified/deviations.md](../../../openehr/serialize/simplified/deviations.md) § `ctx/` context). **The waiver class is now empty and must stay empty**: `TestHoldOutMatchesCodecAliases`'s reverse direction fails on any hold-out with no accepted spelling behind it, and reintroducing a waiver is a spec decision (conformance.md § PROBE-086), not a harness edit.
 
