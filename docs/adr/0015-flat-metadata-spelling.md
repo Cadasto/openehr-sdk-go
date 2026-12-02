@@ -37,7 +37,7 @@ The carrier chosen for each field fixes what decode accepts and encode writes, s
 
 1. **Decode accepts either spelling** of language, territory, composer name, composer self, time, setting, end time and location: the `ctx/` short form or the reference's real path.
    A real path is normalised onto its `ctx/` field before any Web Template resolution, so the rest of decode sees one vocabulary; one alias table holds the respellings, so adding one is a reviewed edit.
-2. **Encode writes the `ctx/` form only,** except a composer that the `ctx/` forms cannot carry whole (decision 5).
+2. **Encode writes the fields of decision 1 in their `ctx/` form only,** except a composer that the `ctx/` forms cannot carry whole (decision 5).
 3. **A `|terminology` witness is checked, then discarded.**
    The `ctx/` form carries only the code and implies its terminology, so a real path carrying another terminology is refused, not rewritten.
 4. **Two spellings that disagree are an error, not a precedence rule.**
@@ -63,7 +63,7 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
 - **Two output spellings of the composer across bodies.** A bare-name composer writes `ctx/composer_name`; a referenced one writes `<root>/composer|name` and its reference.
   A consumer that reads only `ctx/composer_name` misses the second kind.
   A PARTY_IDENTIFIED composer with nothing to write, or with an empty name, is refused: written as nothing, it would read back as PARTY_SELF.
-- **`ctx/` participations reach every ENTRY on input.** A body with `ctx/participation_*` decodes, as in the reference, with those participations on every ENTRY that has none of its own; a caller who wants them on the context alone writes `<root>/context/_participation:N`.
+- **`ctx/` participations reach every ENTRY on input.** A body with `ctx/participation_name`, `_function` or `_mode` decodes, as in the reference, with those participations on every ENTRY that has none of its own; a caller who wants them on the context alone writes `<root>/context/_participation:N`.
   The other `ctx/` keys for these fields, such as `ctx/participation_id` and `ctx/health_care_facility|id`, are lost unless the caller asks for the report or the refusal.
 
 ## Alternatives considered
@@ -74,7 +74,7 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
 - **Write the reference's real paths for every field.** Rejected: a breaking output change that contradicts the specification's `ctx/` guidance; parity on those keys, if ever wanted, belongs behind an output-dialect option.
 - **Prefer one spelling silently when both appear.** Rejected: a body carrying two languages is defective, and guessing corrupts metadata invisibly.
 - **The underscore grammar for every EVENT_CONTEXT optional, the decision until 2026-12-02.** Rejected: EHRbase refuses those keys on a template that does not constrain EVENT_CONTEXT.
-  `ctx/` forms for the participations and for the whole facility or the composer's reference are rejected too: the participations would add data to every ENTRY, and the rest needs a suffix vocabulary the specification does not define, which forks the party grammar into two spellings.
+  Writing `ctx/` forms for the participations and for the whole facility or the composer's reference is rejected too: the participations would add data to every ENTRY, and the rest needs a suffix vocabulary the specification does not define, which forks the party grammar into two spellings.
 
 ## Traceability
 

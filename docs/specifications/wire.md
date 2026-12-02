@@ -850,7 +850,7 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
   Every other substituted subtype (the value's dynamic type differing from the leaf's declared type) rides `|raw`.
   The inverse substitution — an uncoded `DV_TEXT` at a `DV_CODED_TEXT` leaf — stays the `|other` open-value-set form.
 - Structural levels are removed relative to the canonical path: container attributes (`content`, `data`, `events`, `items`, …) are elided, and the `ITEM_STRUCTURE` family, `HISTORY`, and single unnamed `EVENT`s are collapsed.
-- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location`, `health_care_facility` and participations), as *Composition-level metadata* below sets out.
+- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location` and a facility's name), as *Composition-level metadata* below sets out.
 - Optional RM attributes the template does not constrain use an underscore prefix (`_uid`, `_link`, `_normal_range`, …) — the normative attribute vocabulary and value grammar are [§ REQ-140](#req-140--underscore-prefixed-rm-attributes); the `|raw` suffix embeds a pre-serialized canonical RM fragment, which **MUST** carry `_type`.
 
 **FLAT** is a single-level map of `path → primitive | object`.
@@ -865,8 +865,8 @@ OPT-free STRUCTURED → FLAT writes `"|"` and `""` as the bare key and `|value` 
 So both OPT-free round trips give a bare value back as written: FLAT → STRUCTURED → FLAT gives back `x` and `x|value`, and STRUCTURED → FLAT → STRUCTURED gives back `"|"` and `|value`, and a `""` member as `"|"`, so a document encode writes comes back exactly but for a DV_MULTIMEDIA's `""`.
 Neither conversion changes what a body means: a bare value where the leaf's datatype has none, which encode never writes, stays the bare key decode refuses, in STRUCTURED as in FLAT.
 The member appears only where the alternative is a scalar/object collision: a leaf carrying nothing but a bare value **MUST** stay a bare scalar, so a leaf that cannot collide is spelled identically either way.
-*Reference-pinned:* the reference implementation's template examples write `|value` here, so [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) makes it the spelling encode writes; `""` is another implementation's, and `"|"` the one earlier releases of this codec wrote and OPT-free conversion keeps.
-A DV_MULTIMEDIA departs from the pin: the reference writes `|value` there too, but neither it nor the other implementation reads that back, and both read `""` (issue 532).
+*Reference-pinned:* the reference implementation's template examples write `|value` here, so [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) makes it the spelling encode writes at every datatype but DV_MULTIMEDIA; `""` is another implementation's, and `"|"` the one earlier releases of this codec wrote and OPT-free conversion keeps.
+A DV_MULTIMEDIA departs from the pin: the reference writes `|value` there too, but neither it nor the other implementation reads that back, and both read `""`.
 Registered in the package [deviations register](../../openehr/serialize/simplified/deviations.md).
 
 #### Composition-level metadata
@@ -897,8 +897,8 @@ The `ctx/` forms of the other two EVENT_CONTEXT optionals carry only part of wha
 | participations | `<root>/context/_participation:N` | that, and `ctx/participation_name`, `ctx/participation_function` and `ctx/participation_mode`, each with an optional `:N`, as defaults |
 
 Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` that is not the name of the underscore facility beside it.
-Each index of the `ctx/` participation keys is one PARTICIPATION, and a key with no index is the `:0` one.
-Its `function` is required, its `mode` names a member of the openEHR `participation mode` group by code or by rubric, and its performer is a PARTY_IDENTIFIED with the name, or PARTY_SELF where no name is given.
+Each index of the `ctx/` participation keys is one PARTICIPATION, the indexes run from 0 with no gap, and a key with no index is the `:0` one.
+Its `function` is required, its optional `mode` names a member of the openEHR `participation mode` group by code or by rubric, two spellings of one member agreeing, and its performer is a PARTY_IDENTIFIED with the name, or PARTY_SELF where no name is given.
 Decode **MUST** give these participations, as the reference implementation gives its request defaults, to the EVENT_CONTEXT where the body gives it no `_participation`, and to every ENTRY whose `other_participations` the body leaves empty.
 Encode keeps participations in the underscore grammar, since a reader that applies the `ctx/` keys as defaults would add them to every ENTRY that has none.
 A `ctx/` field of the EVENT_CONTEXT builds one where the body builds none, as `ctx/time` does.
@@ -955,7 +955,7 @@ The refusal wraps `simplified.ErrUnsupportedDatatype` and names the FLAT key, so
 #### Codec obligations
 
 The *Simplified Formats* spec (§Node ID Generation Rules) defines how segment identifiers are generated; the codecs take them from the Web Template projection ([REQ-106](clinical-modeling.md#req-106--webtemplate-json-export), [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md)), the single source of ids.
-Where the *Simplified Formats* specification names a mechanism but not its spelling, such as a leaf datatype's suffix set, the codecs write the reference implementation's spelling, which the PROBE-086 corpus pins ([ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) decision 5).
+Where the *Simplified Formats* specification names a mechanism but not its spelling, such as a leaf datatype's suffix set, the codecs write the reference implementation's spelling, which the PROBE-086 corpus pins ([ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md) decision 5), except where the reference does not read its own spelling back, as at a DV_MULTIMEDIA's bare value (*Reference-pinned*, above).
 Where neither the specification nor the reference spells a case, the codec chooses within the format's conventions, records the choice in its deviation register, and follows the reference if a spelling appears there later.
 
 The codecs **MUST**:
@@ -1208,7 +1208,10 @@ An unrecognised `_`-segment and an unrecognised suffix inside a family are unmat
 
 #### Attributes out of scope
 
-Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar, or, for the EVENT_CONTEXT's end time, location and a facility that is a name alone, in its `ctx/` form (§ REQ-053 *Composition-level metadata*); what the grammar cannot carry either rides `|raw` (where a `|raw` carrier exists) or is a typed error, so a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
+Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar.
+The EVENT_CONTEXT's end time, location and a facility that is a name alone are emitted in their `ctx/` form instead (§ REQ-053 *Composition-level metadata*).
+What the grammar cannot carry either rides `|raw`, where a `|raw` carrier exists, or is a typed error.
+So a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
 Three attribute classes are deliberately **out of scope**, and they are the only three.
 The first is the `_uid` / `_link:N` / `_feeder_audit` of a **folded structural wrapper**, which the Web Template does not model as a node: an `ITEM_TREE`, `ITEM_LIST`, `ITEM_TABLE`, `ITEM_SINGLE` or `HISTORY`, or a lifted event, its `HISTORY`'s only event at `max: 1`, of any type (`EVENT`, `POINT_EVENT` or `INTERVAL_EVENT`).
 FLAT has no key for one, so encode drops those attributes with no error and decode can never read them back.

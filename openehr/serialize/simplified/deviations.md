@@ -797,7 +797,7 @@ vocabulary as array-valued members.
 
 **A bare leaf value beside the same leaf's members: the `|value` STRUCTURED member — closed
 2026-08-05 (REQ-140 Phase C3), respelled 2026-11-16 (issue 454), DV_MULTIMEDIA's `""` since
-2026-12-01 (issue 532).** STRUCTURED gives one array
+2026-12-02 (issue 532).** STRUCTURED gives one array
 element per FLAT segment, and that element is *either* the leaf's bare value or an object
 holding the segment's members — so a leaf spelled bare that also carries a `|suffix`
 (`…/dv_text` + `|formatting`), an underscore family (`…/dv_count/_normal_range/lower`, C0's

@@ -28,7 +28,7 @@ A new ADR records only a decision no ADR or specification section covers; the **
 | ADR-0009 | SMART-on-openEHR auth library scope and dependency model | Accepted | 2026-06-18 | Resolves: STRAND-05; Amends: REQ-061, REQ-062, REQ-063, REQ-064 |
 | ADR-0011 | RM behavioural-function surface and fallibility policy | Accepted | 2026-06-19 | — |
 | ADR-0013 | Generated LOCATABLE identity surface and reverse type lookup | Accepted | 2026-07-12 | Amends: REQ-040, REQ-041 |
-| ADR-0014 | The EHRbase `openEHR_SDK` is the reference for the Web Template and the FLAT and STRUCTURED spellings, with two id departures | Accepted | 2026-07-14 | Amends: REQ-053 |
+| ADR-0014 | The EHRbase `openEHR_SDK` is the reference for the Web Template and the FLAT and STRUCTURED spellings, with recorded departures | Accepted | 2026-07-14 | Amends: REQ-053 |
 | ADR-0015 | FLAT composition metadata: `ctx/` for the respelled fields, real paths for what `ctx/` cannot carry | Accepted | 2026-08-03 | Amends: REQ-053, REQ-140, REQ-170 |
 | ADR-0017 | AQL semantic layer: derived containment relation, overlays, opt-in enforcement | Accepted | 2026-08-22 | Amends: REQ-109 |
 | ADR-0018 | Raw response bytes on the typed 2xx decode error | Accepted | 2026-08-30 | — |
