@@ -755,3 +755,58 @@ func TestREQ168TemporalViolationsValueFree(t *testing.T) {
 		})
 	}
 }
+
+// clockSink keeps the result of a check measured by testing.AllocsPerRun or
+// a benchmark.
+var clockSink []constraints.Violation
+
+// TestTemporalValidateDoesNotAllocate holds a date, a time or a date-time
+// check to no allocation on an admitted value, in a range or with none: the
+// order against a bound is not built where no bound is set, and is not put
+// on the heap where one is. It does not run in parallel:
+// testing.AllocsPerRun counts the allocations of the whole process.
+func TestTemporalValidateDoesNotAllocate(t *testing.T) {
+	checks := []struct {
+		name  string
+		c     constraints.PrimitiveConstraint
+		value any
+	}{
+		{name: "CDate", c: constraints.CDate{}, value: "2026-05-24"},
+		{name: "CTime", c: constraints.CTime{}, value: "13:47:39"},
+		{name: "CDateTime", c: constraints.CDateTime{}, value: "2026-05-24T13:47:39Z"},
+		{name: "CDate, both sides unbounded", c: constraints.CDate{Range: constraints.TemporalRange{LowerUnbounded: true, UpperUnbounded: true}}, value: "2026-05-24"},
+		{name: "CDate, in a closed range", c: constraints.CDate{Range: closedSpan("2004-05-20", "2030-06-02")}, value: "2026-05-24"},
+		{name: "CDateTime, in a closed range", c: constraints.CDateTime{Range: closedSpan("2004-05-20T00:00:00Z", "2030-06-02T00:00:00Z")}, value: "2026-05-24T13:47:39Z"},
+	}
+	for _, tc := range checks {
+		if got := tc.c.Validate(tc.value); got != nil {
+			t.Fatalf("%s.Validate(%v) = %+v, want nil: the value must be admitted for the count to mean anything", tc.name, tc.value, got)
+		}
+		if n := testing.AllocsPerRun(100, func() { clockSink = tc.c.Validate(tc.value) }); n != 0 {
+			t.Errorf("%s.Validate(%v) allocates %v times per call, want 0", tc.name, tc.value, n)
+		}
+	}
+}
+
+func BenchmarkValidateClock(b *testing.B) {
+	benchmarks := []struct {
+		name  string
+		c     constraints.PrimitiveConstraint
+		value any
+	}{
+		{name: "date", c: constraints.CDate{}, value: "2026-05-24"},
+		{name: "date-time", c: constraints.CDateTime{}, value: "2026-05-24T13:47:39Z"},
+		{name: "date-time with range", c: constraints.CDateTime{Range: closedSpan("2004-05-20T00:00:00Z", "2030-06-02T00:00:00Z")}, value: "2026-05-24T13:47:39Z"},
+	}
+	for _, bm := range benchmarks {
+		b.Run(bm.name, func(b *testing.B) {
+			if got := bm.c.Validate(bm.value); got != nil {
+				b.Fatalf("Validate(%v) = %+v, want nil", bm.value, got)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				clockSink = bm.c.Validate(bm.value)
+			}
+		})
+	}
+}
