@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-03
+
+Fifty-seventh `v0.x` minor: the request span follows the OpenTelemetry HTTP client conventions and masks the request's path and query values and the server's error code. **Breaking:** the span's attribute names change, so queries and dashboards on `http.method`, `http.url`, `http.route`, `http.status_code` or `http.response_content_length` must move to the new names.
+
 ### Changed
 
 - **Breaking: the request span** takes the OpenTelemetry HTTP client attribute names, masks path and query values in `url.full` and a failed call's error code, and breaks queries on the old `http.*` names (REQ-090).
