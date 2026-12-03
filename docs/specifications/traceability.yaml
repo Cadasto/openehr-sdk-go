@@ -1095,6 +1095,8 @@ requirements:
       - openehr/client/route_guard_test.go
       - transport/client_test.go
       - transport/span_attributes_test.go
+      - transport/span_internal_test.go
+      - transport/span_propagation_test.go
       - transport/span_status_test.go
 
   - id: REQ-091
