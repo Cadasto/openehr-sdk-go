@@ -9,23 +9,8 @@ kind: specification
 Normative contract for `transport/` — HTTP wrapping around an injected `*http.Client`, cross-cutting wire hygiene, and REST binding helpers shared by all `openehr/client/*` leaf packages.
 
 openEHR resource semantics (Compositions, AQL, canonical codecs) live in [wire.md](wire.md).
+The OpenTelemetry span `Client.Do` opens for each request, and the trace context it sends, live in [telemetry-spec.md](telemetry-spec.md).
 Service catalog resolution lives in [auth.md](auth.md).
-
----
-
-## REQ-090 — OpenTelemetry hooks
-
-`transport/` **MUST** expose OpenTelemetry hooks:
-
-- **Spans.** Every outgoing request opens an OTel span named `<METHOD> <route_template>` (e.g. `GET /ehr/{ehr_id}`).
-  The span **SHOULD** carry as attributes the HTTP method, the URL, the status code, the response size and `openehr.spec_version`, so a trace says what the request was without its body.
-  The URL on the span **MUST** be sanitised: it carries no token and none of the request URL's userinfo (a user name or password).
-- **Propagation.** Trace context **MUST** be propagated outbound via the standard W3C `traceparent` / `tracestate` headers (using the OTel `propagation` API).
-- **No-op safety.** With no tracer provider given to `transport.WithTracerProvider` and none set globally, tracing **MUST** be a silent no-op: the SDK works with no OTel setup.
-
-OTel metrics and OTel logs are out of scope: the transport emits spans only.
-
-- **Probes:** PROBE-050, PROBE-051
 
 ---
 
@@ -147,14 +132,15 @@ It **MUST** carry HTTP status, route template, and the openEHR error *code* (cod
 `OpenEHR.Message`, `OpenEHR.ValidationErrors`, each `OpenEHR.CodedText` item's `Value` (free text, like the message) and `WireError.RawBody` **MUST** stay empty unless the client is built with `transport.WithRawErrorBodies(true)`, the opt-in for a caller that needs the full server payload for diagnostics.
 `OpenEHR.Code` and each `OpenEHR.CodedText` item's terminology and code string remain available via `errors.As` regardless of the opt-in (structured codes, not free-text clinical narrative).
 
-`WireError.Error()` values flow into REQ-098 observers and REQ-090 OTel span status; the PHI-safe default applies there too unless the consumer opts into raw bodies.
+`WireError.Error()` values flow into REQ-098 observers, and into the [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span's status and exception event with the error code shown as `REDACTED`.
+The text never carries the message or the raw body; an observer reads those from the `*WireError` only when the client opts into raw bodies.
 
 ### Unrouted requests render a placeholder
 
 Where a diagnostic string names the request's route, it **MUST** carry the caller's route template, or — when the request carried none — the stable placeholder `(unrouted)`; it **MUST NOT** fall back to the expanded request path or the resolved URL, either of which may hold a caller-supplied identifier.
 The placeholder's exact text is part of this contract, not an implementation detail: a caller may match on it.
 The obligation reaches inside a wrapped error: where a network failure arrives as a net/http `*url.Error`, whose own text prints the resolved URL, the SDK **MUST** substitute the same route slot for that URL and leave the error's type, its `Op` and its cause as they were, so `errors.AsType[*url.Error]`, `Timeout()`, `Temporary()` and `errors.Is` against the cause all answer as before.
-The telemetry surfaces resolve the route their own way (REQ-090 span naming and the `http.route` attribute, REQ-098 `Observation.Route`) and this clause does not bind them.
+The [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span names a request by its method and route template, or its method alone when it has none, and REQ-098 `Observation.Route` resolves the route its own way, which this clause does not bind.
 
 ### Bounded response reads
 
@@ -229,7 +215,7 @@ Rules:
 - `WithObserver(nil)` **MUST** be a safe no-op.
 - A panicking observer **MUST NOT** break the request lifecycle: the transport recovers the panic and logs it through the configured `slog.Logger`.
 - `Observation.Tags` **MUST** be a copy of the context-attached tags, so an observer cannot change the caller's context.
-- The hook is **additive** to REQ-090 OTel — not a substitute.
+- The hook is **additive** to the [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span — not a substitute.
   Consumers that want both keep both.
 
 Out of scope:

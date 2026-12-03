@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the request span** takes the OpenTelemetry HTTP client attribute names, masks path and query values in `url.full` and a failed call's error code, and breaks queries on the old `http.*` names (REQ-090).
+
 ## [0.56.0] - 2026-12-02
 
 Fifty-sixth `v0.x` minor: FLAT and STRUCTURED write the DV_MULTIMEDIA and EVENT_CONTEXT spellings EHRbase and FerroEHR both keep, an AQL result set decodes in one pass, and AQL parsing does less discarded work. **Breaking:** FLAT and STRUCTURED decode refuse a `ctx/` facility or field that disagrees with its other spelling.

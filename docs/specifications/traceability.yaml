@@ -1086,7 +1086,7 @@ requirements:
 
   - id: REQ-090
     title: OpenTelemetry hooks
-    canonical: docs/specifications/transport.md#req-090--opentelemetry-hooks
+    canonical: docs/specifications/telemetry-spec.md#req-090--opentelemetry-hooks
     status: draft
     implementation: landed
     packages: [transport]
@@ -1094,9 +1094,10 @@ requirements:
     tests:
       - openehr/client/route_guard_test.go
       - transport/client_test.go
-      - transport/errors_test.go
+      - transport/span_attributes_test.go
+      - transport/span_internal_test.go
+      - transport/span_propagation_test.go
       - transport/span_status_test.go
-      - transport/span_url_test.go
 
   - id: REQ-091
     title: Retry policy
