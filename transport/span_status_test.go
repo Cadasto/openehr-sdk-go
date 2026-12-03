@@ -44,16 +44,18 @@ func (p *recordingTracerProvider) Tracer(string, ...trace.TracerOption) trace.Tr
 
 // recordingTracer starts a recordingSpan for each call and keeps them all.
 // With notRecording set, each span answers IsRecording false, as a span a
-// sampler dropped does, and still keeps what it is given.
+// sampler dropped does, and still keeps what it is given. Each span carries
+// spanContext, the zero (invalid) one unless a test sets it.
 type recordingTracer struct {
 	noop.Tracer
 	notRecording bool
+	spanContext  trace.SpanContext
 	mu           sync.Mutex
 	spans        []*recordingSpan
 }
 
 func (tr *recordingTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
-	s := &recordingSpan{name: name, notRecording: tr.notRecording, attrs: map[attribute.Key]attribute.Value{}}
+	s := &recordingSpan{name: name, notRecording: tr.notRecording, sc: tr.spanContext, attrs: map[attribute.Key]attribute.Value{}}
 	cfg := trace.NewSpanStartConfig(opts...)
 	s.SetAttributes(cfg.Attributes()...)
 	tr.mu.Lock()
@@ -75,14 +77,17 @@ func (tr *recordingTracer) only(t *testing.T) *recordingSpan {
 }
 
 // recordingSpan keeps the last value set for each attribute key, the status,
-// and each event with its attributes, as an exporter would see them: an error
-// given to RecordError becomes an "exception" event carrying the error's type
-// and text, as the OTel SDK records it. It answers IsRecording true unless
-// notRecording is set. Every other method is the no-op span's.
+// each event with its attributes, and whether it was ended, as an exporter
+// would see them: an error given to RecordError becomes an "exception" event
+// carrying the error's type and text, as the OTel SDK records it. It answers
+// IsRecording true unless notRecording is set, and SpanContext with sc. Every
+// other method is the no-op span's.
 type recordingSpan struct {
 	noop.Span
 	name         string
 	notRecording bool
+	sc           trace.SpanContext
+	ended        bool
 	mu           sync.Mutex
 	attrs        map[attribute.Key]attribute.Value
 	statusCode   codes.Code
@@ -127,6 +132,14 @@ func (s *recordingSpan) RecordError(err error, opts ...trace.EventOption) {
 }
 
 func (s *recordingSpan) IsRecording() bool { return !s.notRecording }
+
+func (s *recordingSpan) SpanContext() trace.SpanContext { return s.sc }
+
+func (s *recordingSpan) End(...trace.SpanEndOption) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ended = true
+}
 
 func (s *recordingSpan) SetAttributes(kv ...attribute.KeyValue) {
 	s.mu.Lock()
@@ -320,13 +333,14 @@ func TestSpanCarriesResponseSize(t *testing.T) { // REQ-090, REQ-151
 // TestSpanAttributesOnlyForARecordingSpan pins that Do gives a span the
 // attributes it sets after the start only while the span records: a span a
 // sampler dropped, or the no-op tracer's, keeps none, so Do does not build
-// them. The request is retried once and carries caller attribution, so each
-// attribute Do sets after the start is set on the recording span, the
-// control that shows the request reaches every one of them.
+// them. The request is retried once, fails on its second 503 and carries
+// caller attribution, so each attribute Do sets after the start is set on the
+// recording span, the control that shows the request reaches every one of
+// them.
 func TestSpanAttributesOnlyForARecordingSpan(t *testing.T) {
 	afterStart := []attribute.Key{
 		"retry.attempt", "retry.backoff_ms",
-		semconv.HTTPResponseStatusCodeKey, responseSizeKey,
+		semconv.HTTPResponseStatusCodeKey, responseSizeKey, semconv.ErrorTypeKey,
 		"caller.agent_id", "caller.model_provider", "caller.orchestrator",
 	}
 	for _, recording := range []bool{true, false} {
@@ -337,11 +351,8 @@ func TestSpanAttributesOnlyForARecordingSpan(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var hits atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				if hits.Add(1) == 1 {
-					w.WriteHeader(http.StatusServiceUnavailable)
-					return
-				}
-				_, _ = w.Write([]byte(`{}`))
+				hits.Add(1)
+				w.WriteHeader(http.StatusServiceUnavailable)
 			}))
 			t.Cleanup(srv.Close)
 			tp := newRecordingTracerProvider()
@@ -359,8 +370,8 @@ func TestSpanAttributesOnlyForARecordingSpan(t *testing.T) {
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
-			if _, err := c.Do(t.Context(), &transport.Request{Method: http.MethodGet, Path: "/ehr/abc", Route: "/ehr/{ehr_id}"}); err != nil {
-				t.Fatalf("Do: %v", err)
+			if _, err := c.Do(t.Context(), &transport.Request{Method: http.MethodGet, Path: "/ehr/abc", Route: "/ehr/{ehr_id}"}); err == nil {
+				t.Fatal("Do after two 503 answers succeeded; the premise of this test is gone")
 			}
 			if n := hits.Load(); n != 2 {
 				t.Fatalf("the server saw %d requests, want 2: the premise of this test is gone", n)
