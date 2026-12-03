@@ -139,7 +139,7 @@ It **MUST** carry HTTP status, route template, and the openEHR error *code* (cod
 Where a diagnostic string names the request's route, it **MUST** carry the caller's route template, or — when the request carried none — the stable placeholder `(unrouted)`; it **MUST NOT** fall back to the expanded request path or the resolved URL, either of which may hold a caller-supplied identifier.
 The placeholder's exact text is part of this contract, not an implementation detail: a caller may match on it.
 The obligation reaches inside a wrapped error: where a network failure arrives as a net/http `*url.Error`, whose own text prints the resolved URL, the SDK **MUST** substitute the same route slot for that URL and leave the error's type, its `Op` and its cause as they were, so `errors.AsType[*url.Error]`, `Timeout()`, `Temporary()` and `errors.Is` against the cause all answer as before.
-The [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span names a request by its route template alone, and REQ-098 `Observation.Route` resolves the route its own way, which this clause does not bind.
+The [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span names a request by its method and route template, or its method alone when it has none, and REQ-098 `Observation.Route` resolves the route its own way, which this clause does not bind.
 
 ### Bounded response reads
 
