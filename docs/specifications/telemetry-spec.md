@@ -13,8 +13,7 @@ It opens client spans through the tracer provider the application gives it, or t
 It installs no tracer provider, propagator, exporter, sampler or meter.
 Export, sampling, the resource attributes (`service.name`, `service.namespace` and the rest) and which services receive trace context are the application's choice.
 
-The Cadasto platform's telemetry decisions, which inform this page, are [ADR-031](https://github.com/Cadasto/architecture/blob/main/docs/decisions/031-telemetry-by-otlp-through-alloy.md) and the [telemetry convention](https://github.com/Cadasto/architecture/blob/main/docs/architecture/infrastructure/telemetry-convention.md).
-This page states the part an SDK user can observe, and it alone binds the SDK.
+The Cadasto platform's telemetry decisions inform this page; it states the part an SDK user can observe, and it alone binds the SDK.
 
 ---
 
@@ -65,6 +64,7 @@ The list holds the query parameter names the SDK's openEHR REST requests send:
 
 A failed call **MUST** set the span's status to Error, a 4xx or 5xx answer included.
 For a 4xx or 5xx answer the status description is empty, since the status code says why; for any other failure it is the error's text, which [REQ-093](transport.md#req-093--openehr-error-envelope-mapping) keeps free of request values.
+Every failure, a 4xx or 5xx answer included, also records its error on the span as an exception event carrying the error's text.
 
 ### Never in telemetry
 

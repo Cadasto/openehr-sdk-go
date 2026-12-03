@@ -44,8 +44,9 @@ type Request struct {
 	// (e.g. "/ehr/{ehr_id}/composition"). When it is empty the two
 	// places that need a name behave differently:
 	//
-	//   - Telemetry falls back to Path: OTel span naming, the http.route
-	//     attribute and Observation.Route may carry the resolved path.
+	//   - The OTel span is named by the method alone and carries no
+	//     url.template or url.full; Observation.Route falls back to
+	//     Path, so it may carry the resolved path.
 	//   - Diagnostic strings do not. They render the stable placeholder
 	//     "(unrouted)" instead, because Path may hold a caller-supplied
 	//     identifier and error strings must not carry such values.
