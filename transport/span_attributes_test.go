@@ -21,6 +21,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
+	"github.com/cadasto/openehr-sdk-go/auth"
 	"github.com/cadasto/openehr-sdk-go/smart/discovery"
 	"github.com/cadasto/openehr-sdk-go/transport"
 )
@@ -93,7 +94,8 @@ func spanTexts(s *recordingSpan) []string {
 // query parameter name off the SDK's list, no userinfo and no query of the
 // base URL reaches a span's name, attributes, status or events. Every request
 // carries the markers in its URL, and every server echoes them in its body, as
-// an openEHR server's error message often does. Each case also checks the
+// an openEHR server's error message often does, and the ehr_id in its error
+// code too, which the span shows as REDACTED. Each case also checks the
 // span's exact url.template and url.full: a listed parameter's value shows as
 // REDACTED, an unlisted name is dropped, a path identifier shows as its
 // {placeholder}, and an unrouted request has neither attribute.
@@ -162,7 +164,7 @@ func TestSpanCarriesNoRequestValue(t *testing.T) { // REQ-090
 				n := int(hits.Add(1))
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.statuses[min(n, len(tc.statuses))-1])
-				_, _ = w.Write([]byte(`{"code":"X","message":"` + strings.Join(spanMarkers, " ") + `"}`))
+				_, _ = w.Write([]byte(`{"code":"` + ehrIDMarker + `","message":"` + strings.Join(spanMarkers, " ") + `"}`))
 			}))
 			t.Cleanup(srv.Close)
 			if len(tc.statuses) == 0 {
@@ -452,5 +454,91 @@ func TestSpanOfACallCancelledInTheRetryWait(t *testing.T) { // REQ-090
 	span.mu.Unlock()
 	if statusCode != codes.Error || statusDesc != context.Canceled.Error() {
 		t.Errorf("span %q status = (%v, %q), want (Error, %q)", span.name, statusCode, statusDesc, context.Canceled.Error())
+	}
+}
+
+// TestSpanOfAFailureAfterTheAnswer pins that error.type and the status
+// description take the status code form only when the call failed on a 4xx
+// or 5xx answer. A context that ends during the retry wait after a 503 whose
+// body was cut, and a reauthentication that fails after a 401, both keep the
+// answer's error in Do's error, yet the call failed on the later error: the
+// span keeps the status code and gives that error's type and text. A status
+// of 600 is outside 4xx and 5xx, so it gets the error's type and text too.
+func TestSpanOfAFailureAfterTheAnswer(t *testing.T) { // REQ-090
+	errReauth := errors.New("reauth refused")
+	cases := []struct {
+		name    string
+		handler http.HandlerFunc
+		status  int
+		opts    func(cancel context.CancelFunc, tp *recordingTracerProvider) []transport.Option
+		wantIs  error
+	}{
+		{
+			name:    "503 cut mid-body, context ended in the retry wait",
+			handler: cutBodyHandler(http.StatusServiceUnavailable, nil, cutPartialBody, nil),
+			status:  http.StatusServiceUnavailable,
+			opts: func(cancel context.CancelFunc, tp *recordingTracerProvider) []transport.Option {
+				// retry.backoff_ms is set just before the retry wait.
+				tp.tracer.onAttr = func(k attribute.Key) {
+					if k == "retry.backoff_ms" {
+						cancel()
+					}
+				}
+				return []transport.Option{transport.WithRetry(transport.RetryPolicy{MaxAttempts: 2})}
+			},
+			wantIs: context.Canceled,
+		},
+		{
+			name: "401, reauthentication failed",
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"code":"` + ehrIDMarker + `"}`))
+			},
+			status: http.StatusUnauthorized,
+			opts: func(context.CancelFunc, *recordingTracerProvider) []transport.Option {
+				return []transport.Option{
+					transport.WithTokenSource(auth.StaticTokenSource(auth.Token{Value: "tok"})),
+					transport.WithReauthOn401(auth.ReautherFunc(func(context.Context) error { return errReauth })),
+				}
+			},
+			wantIs: errReauth,
+		},
+		{
+			name:    "600",
+			handler: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(600) },
+			status:  600,
+			opts:    func(context.CancelFunc, *recordingTracerProvider) []transport.Option { return nil },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			tp := newRecordingTracerProvider()
+			opts := append([]transport.Option{transport.WithTracerProvider(tp)}, tc.opts(cancel, tp)...)
+			c := newBodyReadClient(t, tc.handler, opts...)
+			_, err := c.Do(ctx, &transport.Request{Method: http.MethodGet, Path: "/ehr/abc", Route: "/ehr/{ehr_id}"})
+			if err == nil || (tc.wantIs != nil && !errors.Is(err, tc.wantIs)) {
+				t.Fatalf("Do error = %v, want one matching %v; the premise of this test is gone", err, tc.wantIs)
+			}
+			span := tp.tracer.only(t)
+			if v, _ := span.attr(semconv.HTTPResponseStatusCodeKey); v.AsInt64() != int64(tc.status) {
+				t.Errorf("span %q %s = %q, want %d: the answer arrived", span.name, semconv.HTTPResponseStatusCodeKey, v.String(), tc.status)
+			}
+			wantType := semconv.ErrorType(err).Value.AsString()
+			if v, _ := span.attr(semconv.ErrorTypeKey); v.AsString() != wantType {
+				t.Errorf("span %q %s = %q, want %q, the error's type", span.name, semconv.ErrorTypeKey, v.AsString(), wantType)
+			}
+			span.mu.Lock()
+			statusCode, statusDesc := span.statusCode, span.statusDesc
+			span.mu.Unlock()
+			if statusCode != codes.Error || statusDesc == "" || strings.Contains(statusDesc, ehrIDMarker) {
+				t.Errorf("span %q status = (%v, %q), want Error with the error's text, its code masked", span.name, statusCode, statusDesc)
+			}
+			if !strings.Contains(statusDesc, strconv.Itoa(tc.status)) {
+				t.Errorf("span %q status description %q, want the error's text naming status %d", span.name, statusDesc, tc.status)
+			}
+		})
 	}
 }

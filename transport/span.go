@@ -9,6 +9,7 @@ package transport
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Span attributes with no semantic-convention key.
@@ -169,24 +171,22 @@ func serverPort(u *url.URL) (int, bool) {
 	}
 }
 
-// failedOnStatus reports whether a call failed on a 4xx or 5xx answer: err
-// is still that answer's *WireError. A context that ends during the retry
-// wait after such an answer replaces the error with its own, and the call
-// then failed on the context, not on the status.
-func failedOnStatus(resp *Response, err error) bool {
-	if resp == nil || resp.StatusCode < http.StatusBadRequest {
-		return false
-	}
-	_, ok := errors.AsType[*WireError](err)
-	return ok
+// failedOnStatus reports whether a call failed on a 4xx or 5xx answer: one
+// arrived, and the error Do returns is that answer's own (answerErr). A
+// failure after the answer, a reauthentication that failed or a retry wait
+// the context ended, keeps the answer's status on the span, but the call
+// failed on that later error, not on the status.
+func failedOnStatus(resp *Response, answerErr bool) bool {
+	return answerErr && resp != nil &&
+		resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < 600
 }
 
 // clientSpanErrorType returns the error.type attribute of a failed request:
 // the status code as text when the call failed on a 4xx or 5xx answer,
 // otherwise the error's Go type, a low-cardinality value that names no
 // request value.
-func clientSpanErrorType(resp *Response, err error) attribute.KeyValue {
-	if failedOnStatus(resp, err) {
+func clientSpanErrorType(resp *Response, answerErr bool, err error) attribute.KeyValue {
+	if failedOnStatus(resp, answerErr) {
 		return semconv.ErrorTypeKey.String(strconv.Itoa(resp.StatusCode))
 	}
 	return semconv.ErrorType(err)
@@ -195,11 +195,33 @@ func clientSpanErrorType(resp *Response, err error) attribute.KeyValue {
 // clientSpanStatusDescription returns the description of a failed span's
 // Error status. A call that failed on a 4xx or 5xx answer leaves it empty,
 // since the status code already says why, as the conventions ask; any other
-// failure gives the error's text, which names the route template and never a
-// path or a query value (REQ-093).
-func clientSpanStatusDescription(resp *Response, err error) string {
-	if failedOnStatus(resp, err) {
+// failure gives the error's span text.
+func clientSpanStatusDescription(resp *Response, answerErr bool, err error) string {
+	if failedOnStatus(resp, answerErr) {
 		return ""
 	}
-	return err.Error()
+	return spanErrorText(err)
+}
+
+// recordSpanError adds the exception event of a failed call to span: the
+// error's Go type and its span text. It is written here rather than by
+// span.RecordError, which would put the error's own text on the span.
+func recordSpanError(span trace.Span, err error) {
+	span.AddEvent(semconv.ExceptionEventName, trace.WithAttributes(
+		semconv.ExceptionType(fmt.Sprintf("%T", err)),
+		semconv.ExceptionMessage(spanErrorText(err)),
+	))
+}
+
+// spanErrorText returns err's text with the openEHR error code of the
+// *WireError in its chain shown as REDACTED. The rest of the text names the
+// route template and never a path or a query value (REQ-093), but the code is
+// the server's own text, and a server may echo a request value in it, an
+// ehr_id among them. Callers and observers still get the code from err.
+func spanErrorText(err error) string {
+	text := err.Error()
+	if we, ok := errors.AsType[*WireError](err); ok && we != nil && we.OpenEHR != nil && we.OpenEHR.Code != "" {
+		text = strings.ReplaceAll(text, fmt.Sprintf(" code=%q", we.OpenEHR.Code), " code="+redacted)
+	}
+	return text
 }

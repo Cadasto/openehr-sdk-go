@@ -20,6 +20,7 @@ The Cadasto platform's telemetry decisions inform this page; it states the part 
 ## REQ-090 — OpenTelemetry hooks
 
 `transport/` **MUST** open one OpenTelemetry client span for each `Client.Do` call that gets past its checks, and end it when the call returns.
+A call refused before any attempt opens none: a nil client or request, a context already ended, a service the catalog lacks, or a path that fails validation or does not match its route template.
 
 ### Span name
 
@@ -37,7 +38,7 @@ The span **SHOULD** carry these attributes, named as the OpenTelemetry HTTP clie
 | `url.scheme` | The scheme of the request URL |
 | `url.template` | The route template; absent for a request without one |
 | `url.full` | The masked URL of a request with a route template ([§ Masked URL](#masked-url)); absent for a request without one |
-| `http.response.status_code` | The status the server sent, whenever a response arrived, a failed request's included |
+| `http.response.status_code` | The status the server sent on the last attempt, whenever that attempt got an answer, a failed request's included |
 | `http.response.body.size` | The number of body bytes read, when the body was read in full |
 | `error.type` | On a failed request only: the status code as text when the call fails on a 4xx or 5xx answer, otherwise the error's Go type |
 | `openehr.spec_version` | The openEHR specification version the catalog gives the service |
@@ -63,8 +64,11 @@ The list holds the query parameter names the SDK's openEHR REST requests send:
 ### Span status
 
 A failed call **MUST** set the span's status to Error, a 4xx or 5xx answer included.
-When the call fails on a 4xx or 5xx answer the status description is empty, since the status code says why; for any other failure, a context that ends during the retry wait after such an answer included, it is the error's text, which [REQ-093](transport.md#req-093--openehr-error-envelope-mapping) keeps free of request values.
-Every failure, a 4xx or 5xx answer included, also records its error on the span as an exception event carrying the error's text.
+The call fails on a 4xx or 5xx answer when that answer's error is the one `Do` returns.
+A failure after the answer, a reauthentication that fails or a context that ends during the retry wait, is not one, though the span keeps the answer's status.
+When the call fails on a 4xx or 5xx answer the status description is empty, since the status code says why; for any other failure it is the error's text.
+Every failure also records its error on the span as an exception event carrying the error's Go type and text.
+That text is the one [REQ-093](transport.md#req-093--openehr-error-envelope-mapping) keeps free of request values, with the server's openEHR error code shown as `REDACTED`, since a server may echo a request value in it.
 
 ### Never in telemetry
 

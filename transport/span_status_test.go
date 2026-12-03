@@ -45,11 +45,13 @@ func (p *recordingTracerProvider) Tracer(string, ...trace.TracerOption) trace.Tr
 // recordingTracer starts a recordingSpan for each call and keeps them all.
 // With notRecording set, each span answers IsRecording false, as a span a
 // sampler dropped does, and still keeps what it is given. Each span carries
-// spanContext, the zero (invalid) one unless a test sets it.
+// spanContext, the zero (invalid) one unless a test sets it, and calls onAttr,
+// when set, with the key of each attribute it is given after the start.
 type recordingTracer struct {
 	noop.Tracer
 	notRecording bool
 	spanContext  trace.SpanContext
+	onAttr       func(attribute.Key)
 	mu           sync.Mutex
 	spans        []*recordingSpan
 }
@@ -58,6 +60,7 @@ func (tr *recordingTracer) Start(ctx context.Context, name string, opts ...trace
 	s := &recordingSpan{name: name, notRecording: tr.notRecording, sc: tr.spanContext, attrs: map[attribute.Key]attribute.Value{}}
 	cfg := trace.NewSpanStartConfig(opts...)
 	s.SetAttributes(cfg.Attributes()...)
+	s.onAttr = tr.onAttr
 	tr.mu.Lock()
 	tr.spans = append(tr.spans, s)
 	tr.mu.Unlock()
@@ -87,6 +90,7 @@ type recordingSpan struct {
 	name         string
 	notRecording bool
 	sc           trace.SpanContext
+	onAttr       func(attribute.Key)
 	ended        bool
 	mu           sync.Mutex
 	attrs        map[attribute.Key]attribute.Value
@@ -143,9 +147,15 @@ func (s *recordingSpan) End(...trace.SpanEndOption) {
 
 func (s *recordingSpan) SetAttributes(kv ...attribute.KeyValue) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for _, a := range kv {
 		s.attrs[a.Key] = a.Value
+	}
+	onAttr := s.onAttr
+	s.mu.Unlock()
+	if onAttr != nil {
+		for _, a := range kv {
+			onAttr(a.Key)
+		}
 	}
 }
 

@@ -290,6 +290,9 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		attempt     int // retry-policy attempt index; may be capped at reauth
 		otelAttempt int // monotonically-increasing total attempt index (never reset)
 		reauthed    bool
+		// answerErr reports that lastErr is the last answer's own error,
+		// not a failure after it (REQ-090 error.type and status).
+		answerErr bool
 	)
 	for {
 		attempt++
@@ -298,6 +301,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 			span.SetAttributes(retryAttemptKey.Int(otelAttempt - 1))
 		}
 		resp, lastErr = c.doOnce(ctx, req, targetURL, safeURL)
+		answerErr = resp != nil
 		if !c.shouldRetry(ctx, req, resp, lastErr, attempt) {
 			// 401→reauth safety net (REQ-166, opt-in): if the final error is
 			// a wire 401, a Reauther is configured, this Do call has not yet
@@ -313,6 +317,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 				reauthed = true
 				if raErr := c.cfg.reauther.Reauth(ctx); raErr != nil {
 					lastErr = fmt.Errorf("transport: reauth: %w: %w", raErr, lastErr)
+					answerErr = false
 					break
 				}
 				// Single reauth-retry: cap attempt at MaxAttempts so that
@@ -346,6 +351,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 			} else {
 				lastErr = err
 			}
+			answerErr = false
 			break
 		}
 	}
@@ -361,10 +367,10 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	}
 	if lastErr != nil {
 		if recording {
-			span.SetAttributes(clientSpanErrorType(resp, lastErr))
+			span.SetAttributes(clientSpanErrorType(resp, answerErr, lastErr))
+			span.SetStatus(codes.Error, clientSpanStatusDescription(resp, answerErr, lastErr))
+			recordSpanError(span, lastErr)
 		}
-		span.SetStatus(codes.Error, clientSpanStatusDescription(resp, lastErr))
-		span.RecordError(lastErr)
 		if c.cfg.observer != nil {
 			c.emitObservation(ctx, req, safeURL, resp, lastErr, otelAttempt, time.Since(start))
 		}

@@ -132,7 +132,8 @@ It **MUST** carry HTTP status, route template, and the openEHR error *code* (cod
 `OpenEHR.Message`, `OpenEHR.ValidationErrors`, each `OpenEHR.CodedText` item's `Value` (free text, like the message) and `WireError.RawBody` **MUST** stay empty unless the client is built with `transport.WithRawErrorBodies(true)`, the opt-in for a caller that needs the full server payload for diagnostics.
 `OpenEHR.Code` and each `OpenEHR.CodedText` item's terminology and code string remain available via `errors.As` regardless of the opt-in (structured codes, not free-text clinical narrative).
 
-`WireError.Error()` values flow into REQ-098 observers and the [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span's error event; the PHI-safe default applies there too unless the consumer opts into raw bodies.
+`WireError.Error()` values flow into REQ-098 observers, and into the [REQ-090](telemetry-spec.md#req-090--opentelemetry-hooks) span's status and exception event with the error code shown as `REDACTED`.
+The text never carries the message or the raw body; an observer reads those from the `*WireError` only when the client opts into raw bodies.
 
 ### Unrouted requests render a placeholder
 
