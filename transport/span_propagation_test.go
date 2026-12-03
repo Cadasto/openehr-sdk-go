@@ -94,6 +94,11 @@ func TestSpanEndsOnEveryPath(t *testing.T) { // REQ-090
 	}
 }
 
+// testPropagator is a W3C Trace Context propagator the test sets as the
+// global one. Each is a pointer of its own, so no propagator Do might install,
+// a TraceContext{} among them, compares equal to it.
+type testPropagator struct{ propagation.TraceContext }
+
 // TestTraceContextInjectedThroughGlobalPropagator pins that Do injects the
 // span's trace context through the global text-map propagator, and installs
 // neither a propagator nor a tracer provider: with a W3C Trace Context
@@ -103,7 +108,7 @@ func TestSpanEndsOnEveryPath(t *testing.T) { // REQ-090
 func TestTraceContextInjectedThroughGlobalPropagator(t *testing.T) { // REQ-090
 	prevProp := otel.GetTextMapPropagator()
 	t.Cleanup(func() { otel.SetTextMapPropagator(prevProp) })
-	want := propagation.TraceContext{}
+	want := &testPropagator{}
 	otel.SetTextMapPropagator(want)
 	globalTP := otel.GetTracerProvider()
 
@@ -131,7 +136,7 @@ func TestTraceContextInjectedThroughGlobalPropagator(t *testing.T) { // REQ-090
 	if got, _ := traceparent.Load().(string); got != wantHeader {
 		t.Errorf("traceparent = %q, want %q, the span's trace context", got, wantHeader)
 	}
-	if got := otel.GetTextMapPropagator(); got != want {
+	if got := otel.GetTextMapPropagator(); got != propagation.TextMapPropagator(want) {
 		t.Errorf("global propagator after Do = %T, want the %T the test set: Do installed one", got, want)
 	}
 	if got := otel.GetTracerProvider(); got != globalTP {
