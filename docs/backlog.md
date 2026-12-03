@@ -1,6 +1,6 @@
 ---
 kind: plan
-harvested_through: 2026-12-02T11:39:09Z
+harvested_through: 2026-12-03T09:34:49Z
 ---
 # Backlog
 
@@ -23,7 +23,7 @@ Code in openehr/composition, openehr/instance and internal/templateinstance/buil
 Code in openehr/client/ehr, openehr/client/definition and transport/ where a call fails in a form the caller cannot act on, or succeeds where it should fail: a write leaf's body-encode failure is untyped, a submission refusal's Error() loses its reason, Client.Do's network failure carries net/http's cause, a Web Template read returns whatever body the server sent, and an item-tag read fails when the SDK cannot decode the resource it only needs the headers of. Lane: maintenance. Size: S each.
 - openehr/client/ehr/contribution/contribution.go:78 · contribution.Commit, directory.Save and Update, and ehrstatus.Put return the body's encode failure as an untyped marshal-body error, the case composition.EncodeError now types for the composition leaf, so a contribution holding a composition with a NaN magnitude fails as an untyped "marshal body" error a caller cannot tell from a failed request, as composition.Save now can · by: orchestrator, go-reviewer · from: feat/composition-encode-error-365
 - openehr/client/ehr/contribution/submission_decode.go:548 · Error() drops each refusal's "contribution: <why>" text because typereg's value-free renderer does not know that form: absent, null, non-array and empty versions all print "decode /versions: canjson: invalid JSON shape". · by: go-reviewer · from: feat/contribution-submission-decode-363
-- transport/client.go:493 · Client.Do's network-failure text still carries net/http's cause, so a malformed response header line's value reaches the error; the admin probe now hides it, REQ-093 still allows it, and the maintainer deferred the transport-wide fix · by: go-reviewer · from: fix/caller-error-surfaces
+- transport/client.go:509 · Client.Do's network-failure text still carries net/http's cause, so a malformed response header line's value reaches the error and the span's status and exception event; the admin probe now hides it, REQ-093 still allows it, and the maintainer deferred the transport-wide fix · by: go-reviewer · from: fix/caller-error-surfaces
 - openehr/client/definition/template.go:380 · A server that ignores Accept and answers GetWebTemplate with 200 and the OPT XML gets that XML returned without error, and Metadata exposes no Content-Type to detect it · from: #412
 - openehr/client/ehr/itemtags/get.go:25 · GetComposition, GetDirectory and GetEHRStatus download and decode the whole resource to read two response headers: 370 µs and 1,390 allocations for a 98 KB composition against 93 µs and 127 for the same GET read through Client.Do, and a body the SDK cannot decode fails the tag read · from: #534
 
