@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- **Breaking: the request span** takes the OpenTelemetry HTTP client attribute names and replaces `http.url` with a `url.full` whose path values and query values are masked, so queries on the old `http.*` names break (REQ-090).
+- **Breaking: the request span** takes the OpenTelemetry HTTP client attribute names, masks path and query values in `url.full` and a failed call's error code, and breaks queries on the old `http.*` names (REQ-090).
 
 ## [0.56.0] - 2026-12-02
 
