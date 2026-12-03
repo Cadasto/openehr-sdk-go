@@ -40,7 +40,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # Constants
 # ---------------------------------------------------------------------------
 
-__version__ = "0.19.0"
+__version__ = "0.22.1"
 
 #: Every family, in report order.
 FAMILIES = (
@@ -106,6 +106,8 @@ ADR_STATUS = ("proposed", "accepted", "superseded", "deprecated")
 UPSTREAM_STATE = ("proposed", "submitted", "landed-upstream", "landed", "rejected")
 #: Which headings open a normative section for the rfc2119 family (check.rfc2119.sections).
 RFC2119_SECTIONS = ("section-sign", "requirement-id", "either")
+#: An `issue:` frontmatter value: `#12`, `owner/name#12` or an https URL (traceability-schema.md § 5).
+ISSUE_RE = re.compile(r"^(#\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|https://\S+)$")
 
 DEFAULT_KINDS = (
     "requirement",
@@ -2203,6 +2205,15 @@ def check_doc_kinds(ctx: Context, report: "Report") -> None:
             if not reported:
                 report.add("doc-kinds", level, anchor, "the frontmatter declares no kind")
             continue
+        if "issue" in front:
+            # Optional, never generated: the issue a document came from (traceability-schema.md § 5).
+            issue = front.get("issue")
+            if issue is None:
+                report.add("doc-kinds", "ERROR", anchor, "issue: is empty; quote a \"#N\" value, since YAML "
+                           "reads an unquoted # as a comment")
+            elif not ISSUE_RE.match(_as_str(issue).strip()):
+                report.add("doc-kinds", "ERROR", anchor, "issue: '%s' is not \"#N\", \"owner/name#N\" or an "
+                           "https URL" % _as_str(issue))
         kind = _as_str(front.get("kind"))
         if not kind:
             report.add("doc-kinds", level, anchor, "the frontmatter declares no kind")
@@ -4464,6 +4475,16 @@ SELFTEST_CASES: Tuple[SelftestCase, ...] = (
         "doc-kind-missing",
         _mutate_edit("docs/development-process.md", "kind: guide\n", ""),
         _finding_check("doc-kinds", "declares no kind"),
+    ),
+    SelftestCase(
+        "issue-field-malformed",
+        _mutate_edit("docs/requirements/REQ-FOUND-001.md", "status: draft\n", "status: draft\nissue: PR 7\n"),
+        _finding_check("doc-kinds", "is not \"#N\""),
+    ),
+    SelftestCase(
+        "issue-field-accepted",
+        _mutate_edit("docs/requirements/REQ-FOUND-001.md", "status: draft\n", "status: draft\nissue: \"o/r#7\"\n"),
+        _no_finding_check("doc-kinds", "issue:"),
     ),
     SelftestCase(
         "upstream-uses-status",
