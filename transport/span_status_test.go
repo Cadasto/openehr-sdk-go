@@ -10,6 +10,7 @@ package transport_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,8 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 
@@ -71,15 +74,56 @@ func (tr *recordingTracer) only(t *testing.T) *recordingSpan {
 	return tr.spans[0]
 }
 
-// recordingSpan keeps the last value set for each attribute key. It answers
-// IsRecording true unless notRecording is set. Every other method is the
-// no-op span's.
+// recordingSpan keeps the last value set for each attribute key, the status,
+// and each event with its attributes, as an exporter would see them: an error
+// given to RecordError becomes an "exception" event carrying the error's type
+// and text, as the OTel SDK records it. It answers IsRecording true unless
+// notRecording is set. Every other method is the no-op span's.
 type recordingSpan struct {
 	noop.Span
 	name         string
 	notRecording bool
 	mu           sync.Mutex
 	attrs        map[attribute.Key]attribute.Value
+	statusCode   codes.Code
+	statusDesc   string
+	events       []recordedEvent
+}
+
+// recordedEvent is one event a recordingSpan was given.
+type recordedEvent struct {
+	name  string
+	attrs []attribute.KeyValue
+}
+
+func (s *recordingSpan) SetName(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.name = name
+}
+
+func (s *recordingSpan) SetStatus(code codes.Code, description string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.statusCode, s.statusDesc = code, description
+}
+
+func (s *recordingSpan) AddEvent(name string, opts ...trace.EventOption) {
+	cfg := trace.NewEventConfig(opts...)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events = append(s.events, recordedEvent{name: name, attrs: cfg.Attributes()})
+}
+
+func (s *recordingSpan) RecordError(err error, opts ...trace.EventOption) {
+	if err == nil {
+		return
+	}
+	opts = append(opts, trace.WithAttributes(
+		semconv.ExceptionType(fmt.Sprintf("%T", err)),
+		semconv.ExceptionMessage(err.Error()),
+	))
+	s.AddEvent(semconv.ExceptionEventName, opts...)
 }
 
 func (s *recordingSpan) IsRecording() bool { return !s.notRecording }
@@ -153,21 +197,20 @@ func TestSpanCarriesStatusCode(t *testing.T) { // REQ-090, REQ-151
 				t.Fatalf("Do returned error %v, want an error: %v; the premise of this test is gone", err, tc.wantErr)
 			}
 			span := tp.tracer.only(t)
-			got, ok := span.attr("http.status_code")
+			got, ok := span.attr(semconv.HTTPResponseStatusCodeKey)
 			if !ok {
-				t.Fatalf("span %q carries no http.status_code attribute, want %d", span.name, tc.status)
+				t.Fatalf("span %q carries no %s attribute, want %d", span.name, semconv.HTTPResponseStatusCodeKey, tc.status)
 			}
 			if got.Type() != attribute.INT64 || got.AsInt64() != int64(tc.status) {
-				t.Errorf("span %q http.status_code = %v (%s), want %d", span.name, got.String(), got.Type(), tc.status)
+				t.Errorf("span %q %s = %v (%s), want %d", span.name, semconv.HTTPResponseStatusCodeKey, got.String(), got.Type(), tc.status)
 			}
 		})
 	}
 }
 
-// responseSizeKey is the span attribute that carries the response size, named
-// after the older OpenTelemetry HTTP conventions the span's other attributes
-// follow (http.method, http.url, http.status_code).
-const responseSizeKey attribute.Key = "http.response_content_length"
+// responseSizeKey is the span attribute that carries the response size, the
+// OpenTelemetry HTTP conventions' http.response.body.size.
+const responseSizeKey = semconv.HTTPResponseBodySizeKey
 
 // TestSpanCarriesResponseSize pins REQ-090's "The span SHOULD carry as
 // attributes … the response size". A body read in full puts the number of
@@ -283,7 +326,7 @@ func TestSpanCarriesResponseSize(t *testing.T) { // REQ-090, REQ-151
 func TestSpanAttributesOnlyForARecordingSpan(t *testing.T) {
 	afterStart := []attribute.Key{
 		"retry.attempt", "retry.backoff_ms",
-		"http.status_code", responseSizeKey,
+		semconv.HTTPResponseStatusCodeKey, responseSizeKey,
 		"caller.agent_id", "caller.model_provider", "caller.orchestrator",
 	}
 	for _, recording := range []bool{true, false} {

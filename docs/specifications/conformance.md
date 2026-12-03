@@ -1163,11 +1163,11 @@ The REST-binding probes check the openEHR REST 1.1.0 wire contract above `transp
 
 #### PROBE-050 — OTel span carries openEHR attributes
 
-- **Title:** Every outgoing request opens an OTel span with `openehr.spec_version` and a sanitised URL.
+- **Title:** Every outgoing request opens an OTel span with `openehr.spec_version` and the route template, and no URL, path or query value.
 - **Preconditions:** An OTel `TracerProvider` given to `transport.WithTracerProvider`.
-- **Wire assertion:** Captured span has the expected attribute set; URL does not contain the bearer token.
+- **Wire assertion:** Captured span has the expected attribute set and carries no token, identifier or query value from the request.
 - **Modes:** Sandbox.
-- **Status:** Deferred — the `transport` span unit tests cover the sanitised URL; none yet asserts `openehr.spec_version`.
+- **Status:** Deferred — the `transport` span unit tests cover the attribute set, `openehr.spec_version` included, and the absence of every request value.
 - **Satisfies:** REQ-090
 
 #### PROBE-051 — No-OTel is a silent no-op

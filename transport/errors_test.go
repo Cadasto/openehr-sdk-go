@@ -2,10 +2,9 @@ package transport_test
 
 // errors_test.go — REQ-093 § value-free diagnostics, on the effectiveRoute
 // axis: a *transport.Request with no Route template falls back to Path for
-// telemetry (span naming, http.route attribute, Observation.Route — REQ-090 /
-// REQ-098), but Path may carry a caller-supplied identifier (an EHR id, a
-// composition uid, …), and that must never reach a human-readable error
-// string (REQ-093's value-free discipline). This file pins the fix across
+// Observation.Route (REQ-098), but Path may carry a caller-supplied
+// identifier (an EHR id, a composition uid, …), and that must never reach a
+// human-readable error string (REQ-093's value-free discipline). This file pins the fix across
 // every surface that used to share the leak: the *transport.WireError built
 // by doOnce's non-2xx branch, the *transport.DecodeError built by Decode's
 // 2xx-but-undecodable branch, the *transport.BodyReadError doOnce returns
@@ -336,7 +335,7 @@ func TestUnroutedObservationKeepsTheResolvedPath(t *testing.T) { // REQ-093, REQ
 		t.Fatal("Do of a 404 succeeded; the premise of this test is gone")
 	}
 	if obs.last.Route != routeUnsetIDPath {
-		t.Errorf("Observation.Route = %q, want the request Path %q — telemetry keeps its Path fallback (REQ-090 / REQ-098)", obs.last.Route, routeUnsetIDPath)
+		t.Errorf("Observation.Route = %q, want the request Path %q — the observation keeps its Path fallback (REQ-098)", obs.last.Route, routeUnsetIDPath)
 	}
 	if obs.last.Route == unroutedPlaceholder {
 		t.Errorf("Observation.Route = %q; the REQ-093 placeholder must not reach the telemetry axis", obs.last.Route)

@@ -114,11 +114,11 @@ type Request struct {
 	NoAuth bool
 }
 
-// effectiveRoute returns Route, falling back to Path. Used for OTel
-// span naming and the REQ-098 Observation.Route — telemetry surfaces, which
-// may legitimately carry the resolved path. Human-readable error strings use
-// routeOrPlaceholder instead (REQ-093): see that doc comment for why the two
-// must not share a fallback.
+// effectiveRoute returns Route, falling back to Path. Used for the REQ-098
+// Observation.Route only, which may carry the resolved path. The span never
+// falls back to Path (REQ-090), and human-readable error strings use
+// routeOrPlaceholder instead (REQ-093): see that doc comment for why the
+// two must not share a fallback.
 func (r *Request) effectiveRoute() string {
 	return cmp.Or(r.Route, r.Path)
 }

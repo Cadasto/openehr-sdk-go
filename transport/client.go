@@ -23,6 +23,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/cadasto/openehr-sdk-go/auth"
@@ -255,8 +256,8 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		return nil, err
 	}
 	// The URL is turned into text once per call: the request line on every
-	// attempt uses targetURL, and the span, the observation and any
-	// WireError use safeURL, the same text without userinfo.
+	// attempt uses targetURL, and the observation and any WireError use
+	// safeURL, the same text without userinfo. The span carries neither.
 	targetURL := target.String()
 	safeURL := targetURL
 	if target.User != nil {
@@ -268,16 +269,14 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		tp = otel.GetTracerProvider()
 	}
 	tracer := tp.Tracer(tracerName)
-	spanName := req.effectiveMethod() + " " + req.effectiveRoute()
+	// REQ-090: the span is named and described by the route template, never
+	// by the expanded path, the query or the full URL, any of which may hold
+	// a live identifier or AQL text.
+	method := req.effectiveMethod()
 	ctx, span := tracer.Start(
-		ctx, spanName,
+		ctx, clientSpanName(method, req.Route),
 		trace.WithSpanKind(trace.SpanKindClient),
-		trace.WithAttributes(
-			attribute.String("http.method", req.effectiveMethod()),
-			attribute.String("http.route", req.effectiveRoute()),
-			attribute.String("http.url", safeURL),
-			attribute.String("openehr.spec_version", svc.SpecVersion),
-		),
+		trace.WithAttributes(clientSpanStartAttributes(method, req.Route, target, svc.SpecVersion)...),
 	)
 	defer span.End()
 	// Attributes set after the start are built only for a span that keeps
@@ -295,7 +294,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		attempt++
 		otelAttempt++
 		if recording {
-			span.SetAttributes(attribute.Int("retry.attempt", otelAttempt-1))
+			span.SetAttributes(retryAttemptKey.Int(otelAttempt - 1))
 		}
 		resp, lastErr = c.doOnce(ctx, req, targetURL, safeURL)
 		if !c.shouldRetry(ctx, req, resp, lastErr, attempt) {
@@ -332,7 +331,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		}
 		wait := c.cfg.retry.backoff(attempt)
 		if recording {
-			span.SetAttributes(attribute.Int64("retry.backoff_ms", wait.Milliseconds()))
+			span.SetAttributes(retryBackoffMsKey.Int64(wait.Milliseconds()))
 		}
 		if err := retryWait(ctx, wait); err != nil {
 			// REQ-091: a response whose body could not be read keeps its
@@ -354,13 +353,16 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	// was read in full. A body that could not be read (REQ-151) has no size:
 	// its Response carries an empty Body, so a 0 would be a false value.
 	if resp != nil && recording {
-		span.SetAttributes(attribute.Int("http.status_code", resp.StatusCode))
+		span.SetAttributes(semconv.HTTPResponseStatusCode(resp.StatusCode))
 		if !isBodyReadFailure(lastErr) {
-			span.SetAttributes(attribute.Int64("http.response_content_length", int64(len(resp.Body))))
+			span.SetAttributes(semconv.HTTPResponseBodySize(len(resp.Body)))
 		}
 	}
 	if lastErr != nil {
-		span.SetStatus(codes.Error, lastErr.Error())
+		if recording {
+			span.SetAttributes(clientSpanErrorType(resp, lastErr))
+		}
+		span.SetStatus(codes.Error, clientSpanStatusDescription(resp, lastErr))
 		span.RecordError(lastErr)
 		if c.cfg.observer != nil {
 			c.emitObservation(ctx, req, safeURL, resp, lastErr, otelAttempt, time.Since(start))
@@ -985,9 +987,9 @@ func joinPaths(a, b string) string {
 	return a + b
 }
 
-// sanitisedURL returns u as text with its userinfo removed, for the
-// http.url span attribute (REQ-090), Observation.URL (REQ-098) and
-// WireError.URL. Only the userinfo goes: the path and the query are kept as
+// sanitisedURL returns u as text with its userinfo removed, for
+// Observation.URL (REQ-098) and WireError.URL; the span carries no URL
+// (REQ-090). Only the userinfo goes: the path and the query are kept as
 // sent, so they can still carry caller-supplied identifiers and any query
 // parameter of the service base URL. Bearer tokens never appear in u (they
 // are in headers, not the URL).
