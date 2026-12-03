@@ -37,12 +37,29 @@ The span **SHOULD** carry these attributes, named as the OpenTelemetry HTTP clie
 | `server.address`, `server.port` | The host and port the request goes to; the scheme's default port when the URL names none |
 | `url.scheme` | The scheme of the request URL |
 | `url.template` | The route template; absent for a request without one |
+| `url.full` | The masked URL of a request with a route template ([§ Masked URL](#masked-url)); absent for a request without one |
 | `http.response.status_code` | The status the server sent, whenever a response arrived, a failed request's included |
 | `http.response.body.size` | The number of body bytes read, when the body was read in full |
 | `error.type` | On a failed request only: the status code as text for a 4xx or 5xx answer, otherwise the error's Go type |
 | `openehr.spec_version` | The openEHR specification version the catalog gives the service |
 
+The span carries no `url.path` or `url.query` attribute of its own.
 The retry attributes are [REQ-091](transport.md#req-091--retry-policy)'s, and the `caller.*` attributes [REQ-066](transport.md#req-066--caller-attribution)'s.
+
+### Masked URL
+
+The span's `url.full` **MUST** be masked, as the conventions' scrubbing asks:
+
+- scheme, host, and the port when the request URL names one, with no userinfo;
+- then the service base URL's path joined with the route template, each variable segment left as its `{placeholder}` (`/openehr/v1/ehr/{ehr_id}`);
+- then, in the order they are sent, only the query parameters whose names are on the list below, each with the value `REDACTED` (`?subject_id=REDACTED&subject_namespace=REDACTED`).
+
+A query parameter whose name is not on the list is dropped whole, since a caller can put data in a name: an AQL parameter sent over `GET` is a query parameter the caller names.
+With no listed name left, `url.full` has no query.
+No value is kept, not even an enumerated one.
+
+The list holds the query parameter names the SDK's openEHR REST requests send:
+`concept`, `detail_level`, `ehr_id`, `fetch`, `format`, `offset`, `path`, `q`, `query_type`, `subject_id`, `subject_namespace`, `tag_key`, `tag_target_path`, `tag_value`, `template_id`, `templateId`, `type`, `version`, `version_at_time`.
 
 ### Span status
 
@@ -53,7 +70,7 @@ For a 4xx or 5xx answer the status description is empty, since the status code s
 
 The span's name, attributes, status and events **MUST NOT** carry any of these:
 
-- the request's path, query or full URL, so no identifier written into a path and no query parameter reaches a span (no `url.full`, `url.path` or `url.query`);
+- the request's expanded path, a query value, a query parameter name off the list, or the unmasked URL, so no identifier written into a path and no query value reaches a span;
 - the userinfo of the service base URL, a token or any other credential;
 - a request or response body, and so no composition, FLAT or STRUCTURED payload, AQL text or AQL parameter;
 - an identifier of a record or a person (an `ehr_id`, a composition or versioned-object uid, a subject id or namespace, a party id) beyond the placeholder its route template names.

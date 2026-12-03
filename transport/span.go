@@ -2,14 +2,16 @@ package transport
 
 // span.go — the names and attributes of the client span Client.Do opens
 // (REQ-090), after the OpenTelemetry HTTP client semantic conventions. The
-// span is named and described by the route template only: the expanded
-// path, the query and the full URL never reach it, since any of them may
-// hold a live identifier (an ehr_id, a subject id) or AQL text.
+// span is named and described by the route template only, and its url.full
+// is masked: the expanded path, a query value and the userinfo never reach
+// it, since any of them may hold a live identifier (an ehr_id, a subject
+// id), AQL text or a credential.
 
 import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
@@ -37,9 +39,11 @@ func clientSpanName(method, route string) string {
 
 // clientSpanStartAttributes returns the attributes a client span starts
 // with: the method, the server's host, port and scheme, the route template
-// when the request has one, and the openEHR spec version of the service.
-func clientSpanStartAttributes(method, route string, target *url.URL, specVersion string) []attribute.KeyValue {
-	attrs := make([]attribute.KeyValue, 0, 7)
+// and the masked full URL when the request has a route template, and the
+// openEHR spec version of the service. basePath is the escaped path of the
+// service base URL.
+func clientSpanStartAttributes(method, route string, target *url.URL, basePath, specVersion string) []attribute.KeyValue {
+	attrs := make([]attribute.KeyValue, 0, 8)
 	m, known := requestMethodAttribute(method)
 	attrs = append(attrs, m)
 	if !known {
@@ -51,9 +55,70 @@ func clientSpanStartAttributes(method, route string, target *url.URL, specVersio
 	}
 	attrs = append(attrs, semconv.URLScheme(target.Scheme))
 	if route != "" {
-		attrs = append(attrs, semconv.URLTemplate(route))
+		attrs = append(attrs,
+			semconv.URLTemplate(route),
+			semconv.URLFull(maskedURL(target, basePath, route)),
+		)
 	}
 	return append(attrs, specVersionKey.String(specVersion))
+}
+
+// spanQueryNames are the query parameter names the SDK's openEHR REST
+// requests send. Only these reach a span's url.full, each with its value
+// masked; any other name is dropped, since a caller can put data in a name
+// (an AQL parameter sent over GET is a top-level query parameter named by
+// the caller). The list is printed in REQ-090's spec section; the two
+// change together.
+var spanQueryNames = map[string]bool{
+	"concept":           true,
+	"detail_level":      true,
+	"ehr_id":            true,
+	"fetch":             true,
+	"format":            true,
+	"offset":            true,
+	"path":              true,
+	"q":                 true,
+	"query_type":        true,
+	"subject_id":        true,
+	"subject_namespace": true,
+	"tag_key":           true,
+	"tag_target_path":   true,
+	"tag_value":         true,
+	"template_id":       true,
+	"templateId":        true,
+	"type":              true,
+	"version":           true,
+	"version_at_time":   true,
+}
+
+// redacted replaces every query value a span's url.full keeps.
+const redacted = "REDACTED"
+
+// maskedURL returns the url.full of a routed request: target's scheme and
+// host (with its port when the URL names one), the base path joined with the
+// route template, whose variable segments stay {placeholders}, and the
+// query pairs whose names are on spanQueryNames, in the order they are
+// sent, each with the value "REDACTED". It never carries userinfo, a path
+// value or a query value.
+func maskedURL(target *url.URL, basePath, route string) string {
+	var b strings.Builder
+	b.WriteString(target.Scheme)
+	b.WriteString("://")
+	b.WriteString(target.Host)
+	b.WriteString(joinPaths(basePath, route))
+	sep := byte('?')
+	for pair := range strings.SplitSeq(target.RawQuery, "&") {
+		rawName, _, _ := strings.Cut(pair, "=")
+		name, err := url.QueryUnescape(rawName)
+		if err != nil || !spanQueryNames[name] {
+			continue
+		}
+		b.WriteByte(sep)
+		b.WriteString(name)
+		b.WriteString("=" + redacted)
+		sep = '&'
+	}
+	return b.String()
 }
 
 // requestMethodAttribute returns the http.request.method attribute for

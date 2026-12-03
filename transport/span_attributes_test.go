@@ -24,9 +24,10 @@ import (
 )
 
 // Marker values standing in for what never reaches a span: record and person
-// identifiers in the path and the query, AQL text in the query, the service
-// base URL's userinfo and query. Each is distinctive enough that finding it
-// anywhere in a span is a leak.
+// identifiers in the path and the query, AQL text in the query, a query
+// parameter name the SDK never sends, the service base URL's userinfo and
+// query. Each is distinctive enough that finding it anywhere in a span is a
+// leak.
 const (
 	ehrIDMarker     = "ehr-marker-7d44b88c"
 	subjectMarker   = "subject-marker-90210"
@@ -35,14 +36,16 @@ const (
 	userMarker      = "user-marker-alice"
 	passwordMarker  = "password-marker-s3cret"
 	baseQueryMarker = "base-query-marker-k3y"
+	nameMarker      = "name-marker-bsn"
 )
 
-var spanMarkers = []string{ehrIDMarker, subjectMarker, namespaceMarker, aqlMarker, userMarker, passwordMarker, baseQueryMarker}
+var spanMarkers = []string{ehrIDMarker, subjectMarker, namespaceMarker, aqlMarker, userMarker, passwordMarker, baseQueryMarker, nameMarker}
 
-// forbiddenSpanKeys are the attributes that carry a URL, a path or a query,
-// in the current conventions and the older ones the span used to follow.
+// forbiddenSpanKeys are the attributes the span never carries: the path and
+// the query on their own, and the URL, path and query attributes of the older
+// conventions the span used to follow.
 var forbiddenSpanKeys = []attribute.Key{
-	"url.full", "url.path", "url.query", "http.url", "http.target", "http.route",
+	"url.path", "url.query", "http.url", "http.target", "http.route",
 	"http.method", "http.status_code", "http.response_content_length",
 }
 
@@ -83,17 +86,22 @@ func spanTexts(s *recordingSpan) []string {
 	return out
 }
 
-// TestSpanCarriesNoRequestValue pins REQ-090's "The span MUST NOT carry the
-// request's path, query or full URL" and the never-in-telemetry list it
-// names: no record or person identifier, no AQL text, no userinfo and no query
-// of the base URL reaches a span's name, attributes, status or events. Every
-// request carries the markers in its URL, and every server echoes them in its
-// body, as an openEHR server's error message often does. Each case also checks
-// the span carries the route template, the control that shows the recorder
-// sees the span's attributes at all.
+// TestSpanCarriesNoRequestValue pins REQ-090's masked url.full and the
+// never-in-telemetry list: no record or person identifier, no AQL text, no
+// query parameter name off the SDK's list, no userinfo and no query of the
+// base URL reaches a span's name, attributes, status or events. Every request
+// carries the markers in its URL, and every server echoes them in its body, as
+// an openEHR server's error message often does. Each case also checks the
+// span's exact url.template and url.full: a listed parameter's value shows as
+// REDACTED, an unlisted name is dropped, a path identifier shows as its
+// {placeholder}, and an unrouted request has neither attribute.
 func TestSpanCarriesNoRequestValue(t *testing.T) { // REQ-090
 	subjectQuery := url.Values{"subject_id": {subjectMarker}, "subject_namespace": {namespaceMarker}}
-	aqlQuery := url.Values{"q": {"SELECT c FROM EHR e CONTAINS COMPOSITION c WHERE c/uid/value = '" + aqlMarker + "'"}}
+	aqlQuery := url.Values{
+		"q":        {"SELECT c FROM EHR e CONTAINS COMPOSITION c WHERE c/uid/value = '" + aqlMarker + "'"},
+		"fetch":    {"10"},
+		nameMarker: {"1"},
+	}
 	cases := []struct {
 		name string
 		// statuses are the server's answers, one per attempt; none means the
@@ -102,39 +110,47 @@ func TestSpanCarriesNoRequestValue(t *testing.T) { // REQ-090
 		req      transport.Request
 		retry    bool
 		wantErr  bool
+		// wantFull is the span's url.full after "{origin}", the scheme, host
+		// and port; empty means the span carries none.
+		wantFull string
 	}{
 		{
-			name:     "EHR by subject, 200",
+			name:     "listed parameter values, 200",
 			statuses: []int{http.StatusOK},
 			req:      transport.Request{Method: http.MethodGet, Path: "/ehr", Route: "/ehr", Query: subjectQuery},
+			wantFull: "/openehr/v1/ehr?subject_id=REDACTED&subject_namespace=REDACTED",
 		},
 		{
-			name:     "EHR by id, 404 echoing the id",
+			name:     "path identifier, 404 echoing it",
 			statuses: []int{http.StatusNotFound},
 			req:      transport.Request{Method: http.MethodGet, Path: "/ehr/" + ehrIDMarker, Route: "/ehr/{ehr_id}"},
 			wantErr:  true,
+			wantFull: "/openehr/v1/ehr/{ehr_id}",
 		},
 		{
-			name:     "AQL in the query, 400 echoing the query",
+			name:     "unlisted parameter name beside AQL text, 400 echoing them",
 			statuses: []int{http.StatusBadRequest},
 			req:      transport.Request{Method: http.MethodGet, Path: "/query/aql", Route: "/query/aql", Query: aqlQuery},
 			wantErr:  true,
+			wantFull: "/openehr/v1/query/aql?fetch=REDACTED&q=REDACTED",
 		},
 		{
-			name:     "AQL in the query, 503 then 200",
+			name:     "AQL text, 503 then 200",
 			statuses: []int{http.StatusServiceUnavailable, http.StatusOK},
 			req:      transport.Request{Method: http.MethodGet, Path: "/query/aql", Route: "/query/aql", Query: aqlQuery},
 			retry:    true,
+			wantFull: "/openehr/v1/query/aql?fetch=REDACTED&q=REDACTED",
 		},
 		{
-			name:     "unrouted EHR by id, 200",
+			name:     "unrouted path identifier, 200",
 			statuses: []int{http.StatusOK},
 			req:      transport.Request{Method: http.MethodGet, Path: "/ehr/" + ehrIDMarker, Query: subjectQuery},
 		},
 		{
-			name:    "EHR by id, network failure",
-			req:     transport.Request{Method: http.MethodGet, Path: "/ehr/" + ehrIDMarker, Route: "/ehr/{ehr_id}", Query: subjectQuery},
-			wantErr: true,
+			name:     "path identifier and listed values, network failure",
+			req:      transport.Request{Method: http.MethodGet, Path: "/ehr/" + ehrIDMarker, Route: "/ehr/{ehr_id}", Query: subjectQuery},
+			wantErr:  true,
+			wantFull: "/openehr/v1/ehr/{ehr_id}?subject_id=REDACTED&subject_namespace=REDACTED",
 		},
 	}
 	for _, tc := range cases {
@@ -189,6 +205,13 @@ func TestSpanCarriesNoRequestValue(t *testing.T) { // REQ-090
 			case req.Route != "" && (!ok || got.AsString() != req.Route):
 				t.Errorf("span %q %s = %q (present %v), want %q", span.name, semconv.URLTemplateKey, got.String(), ok, req.Route)
 			}
+			full, ok := span.attr(semconv.URLFullKey)
+			switch {
+			case tc.wantFull == "" && ok:
+				t.Errorf("span %q carries %s = %q, want none", span.name, semconv.URLFullKey, full.String())
+			case tc.wantFull != "" && (!ok || full.AsString() != srv.URL+tc.wantFull):
+				t.Errorf("span %q %s = %q (present %v), want %q", span.name, semconv.URLFullKey, full.String(), ok, srv.URL+tc.wantFull)
+			}
 		})
 	}
 }
@@ -197,7 +220,7 @@ func TestSpanCarriesNoRequestValue(t *testing.T) { // REQ-090
 // the method and the route template, or the method alone for an unrouted
 // request; the attributes are the OpenTelemetry HTTP client conventions' names
 // for the method, the server's address, port and scheme, the route template,
-// the status code and the response size, beside openehr.spec_version and
+// the masked full URL, the status code and the response size, beside openehr.spec_version and
 // retry.attempt. A failed request adds error.type, the status code as text for
 // a 4xx or 5xx answer, and has an Error status with no description, since the
 // status code says why.
@@ -225,6 +248,7 @@ func TestSpanAttributeSet(t *testing.T) { // REQ-090
 				semconv.ServerPortKey:             "{port}",
 				semconv.URLSchemeKey:              "http",
 				semconv.URLTemplateKey:            "/ehr/{ehr_id}",
+				semconv.URLFullKey:                "http://127.0.0.1:{port}/openehr/v1/ehr/{ehr_id}",
 				"openehr.spec_version":            discovery.SpecVersionPin,
 				"retry.attempt":                   "0",
 				semconv.HTTPResponseStatusCodeKey: "200",
@@ -244,6 +268,7 @@ func TestSpanAttributeSet(t *testing.T) { // REQ-090
 				semconv.ServerPortKey:             "{port}",
 				semconv.URLSchemeKey:              "http",
 				semconv.URLTemplateKey:            "/ehr/{ehr_id}/composition/{preceding_version_uid}",
+				semconv.URLFullKey:                "http://127.0.0.1:{port}/openehr/v1/ehr/{ehr_id}/composition/{preceding_version_uid}",
 				"openehr.spec_version":            discovery.SpecVersionPin,
 				"retry.attempt":                   "0",
 				semconv.HTTPResponseStatusCodeKey: "404",

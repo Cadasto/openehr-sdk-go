@@ -257,7 +257,8 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	}
 	// The URL is turned into text once per call: the request line on every
 	// attempt uses targetURL, and the observation and any WireError use
-	// safeURL, the same text without userinfo. The span carries neither.
+	// safeURL, the same text without userinfo. The span carries neither: its
+	// url.full is masked (REQ-090).
 	targetURL := target.String()
 	safeURL := targetURL
 	if target.User != nil {
@@ -270,13 +271,13 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	}
 	tracer := tp.Tracer(tracerName)
 	// REQ-090: the span is named and described by the route template, never
-	// by the expanded path, the query or the full URL, any of which may hold
-	// a live identifier or AQL text.
+	// by the expanded path, a query value or the raw URL, any of which may
+	// hold a live identifier or AQL text; url.full is masked.
 	method := req.effectiveMethod()
 	ctx, span := tracer.Start(
 		ctx, clientSpanName(method, req.Route),
 		trace.WithSpanKind(trace.SpanKindClient),
-		trace.WithAttributes(clientSpanStartAttributes(method, req.Route, target, svc.SpecVersion)...),
+		trace.WithAttributes(clientSpanStartAttributes(method, req.Route, target, svc.BaseURL.EscapedPath(), svc.SpecVersion)...),
 	)
 	defer span.End()
 	// Attributes set after the start are built only for a span that keeps
@@ -988,8 +989,8 @@ func joinPaths(a, b string) string {
 }
 
 // sanitisedURL returns u as text with its userinfo removed, for
-// Observation.URL (REQ-098) and WireError.URL; the span carries no URL
-// (REQ-090). Only the userinfo goes: the path and the query are kept as
+// Observation.URL (REQ-098) and WireError.URL; the span carries a masked
+// URL instead (REQ-090). Only the userinfo goes: the path and the query are kept as
 // sent, so they can still carry caller-supplied identifiers and any query
 // parameter of the service base URL. Bearer tokens never appear in u (they
 // are in headers, not the URL).
