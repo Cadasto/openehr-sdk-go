@@ -28,3 +28,19 @@ func TestServerPortDefaultsToTheScheme(t *testing.T) {
 		}
 	}
 }
+
+// TestRequestMethodKnownSet pins that the methods the conventions know,
+// QUERY among them, are recorded as themselves, and any other as _OTHER.
+func TestRequestMethodKnownSet(t *testing.T) {
+	for _, m := range []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE", "QUERY"} {
+		if kv, known := requestMethodAttribute(m); !known || kv.Value.AsString() != m {
+			t.Errorf("requestMethodAttribute(%q) = %s, %v, want %q, true", m, kv.Value.AsString(), known, m)
+		}
+		if got := clientSpanName(m, "/ehr/{ehr_id}"); got != m+" /ehr/{ehr_id}" {
+			t.Errorf("clientSpanName(%q) = %q, want %q", m, got, m+" /ehr/{ehr_id}")
+		}
+	}
+	if kv, known := requestMethodAttribute("PROPFIND"); known || kv.Value.AsString() != "_OTHER" {
+		t.Errorf("requestMethodAttribute(PROPFIND) = %s, %v, want _OTHER, false", kv.Value.AsString(), known)
+	}
+}

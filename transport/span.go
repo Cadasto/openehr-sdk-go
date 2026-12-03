@@ -8,6 +8,7 @@ package transport
 // id), AQL text or a credential.
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -144,6 +145,8 @@ func requestMethodAttribute(method string) (attribute.KeyValue, bool) {
 		return semconv.HTTPRequestMethodConnect, true
 	case http.MethodTrace:
 		return semconv.HTTPRequestMethodTrace, true
+	case "QUERY":
+		return semconv.HTTPRequestMethodQuery, true
 	default:
 		return semconv.HTTPRequestMethodOther, false
 	}
@@ -166,23 +169,36 @@ func serverPort(u *url.URL) (int, bool) {
 	}
 }
 
+// failedOnStatus reports whether a call failed on a 4xx or 5xx answer: err
+// is still that answer's *WireError. A context that ends during the retry
+// wait after such an answer replaces the error with its own, and the call
+// then failed on the context, not on the status.
+func failedOnStatus(resp *Response, err error) bool {
+	if resp == nil || resp.StatusCode < http.StatusBadRequest {
+		return false
+	}
+	_, ok := errors.AsType[*WireError](err)
+	return ok
+}
+
 // clientSpanErrorType returns the error.type attribute of a failed request:
-// the status code as text for a 4xx or 5xx answer, otherwise the error's Go
-// type, a low-cardinality value that names no request value.
+// the status code as text when the call failed on a 4xx or 5xx answer,
+// otherwise the error's Go type, a low-cardinality value that names no
+// request value.
 func clientSpanErrorType(resp *Response, err error) attribute.KeyValue {
-	if resp != nil && resp.StatusCode >= http.StatusBadRequest {
+	if failedOnStatus(resp, err) {
 		return semconv.ErrorTypeKey.String(strconv.Itoa(resp.StatusCode))
 	}
 	return semconv.ErrorType(err)
 }
 
 // clientSpanStatusDescription returns the description of a failed span's
-// Error status. A 4xx or 5xx answer leaves it empty, since the status code
-// already says why, as the conventions ask; any other failure gives the
-// error's text, which names the route template and never a path or a query
-// value (REQ-093).
+// Error status. A call that failed on a 4xx or 5xx answer leaves it empty,
+// since the status code already says why, as the conventions ask; any other
+// failure gives the error's text, which names the route template and never a
+// path or a query value (REQ-093).
 func clientSpanStatusDescription(resp *Response, err error) string {
-	if resp != nil && resp.StatusCode >= http.StatusBadRequest {
+	if failedOnStatus(resp, err) {
 		return ""
 	}
 	return err.Error()

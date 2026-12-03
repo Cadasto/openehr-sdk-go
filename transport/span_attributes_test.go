@@ -6,6 +6,8 @@ package transport_test
 // and every event, which is all an exporter could send on.
 
 import (
+	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -395,5 +397,60 @@ func TestSpanOfANetworkFailure(t *testing.T) { // REQ-090
 	span.mu.Unlock()
 	if statusCode != codes.Error || !strings.Contains(statusDesc, "/ehr/{ehr_id}") || strings.Contains(statusDesc, "/ehr/abc") {
 		t.Errorf("span %q status = (%v, %q), want Error with the route template and not the path", span.name, statusCode, statusDesc)
+	}
+}
+
+// cancelAfterRoundTrip cancels the request's context once the server's answer
+// is in, so the retry wait that follows a retryable answer finds it ended.
+type cancelAfterRoundTrip struct {
+	base   http.RoundTripper
+	cancel context.CancelFunc
+}
+
+func (rt cancelAfterRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := rt.base.RoundTrip(r)
+	rt.cancel()
+	return resp, err
+}
+
+// TestSpanOfACallCancelledInTheRetryWait pins that a call whose context ends
+// during the retry wait after a 503 failed on the context, not on the status:
+// Do returns the context's error, and the span's error.type and status
+// description name that error, not the 503 the server sent before.
+func TestSpanOfACallCancelledInTheRetryWait(t *testing.T) { // REQ-090
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	hc := srv.Client()
+	hc.Transport = cancelAfterRoundTrip{base: hc.Transport, cancel: cancel}
+	tp := newRecordingTracerProvider()
+	c, err := transport.New(newDecodeCatalog(t, srv),
+		transport.WithHTTPClient(hc),
+		transport.WithTracerProvider(tp),
+		transport.WithRetry(transport.RetryPolicy{MaxAttempts: 2}),
+	)
+	if err != nil {
+		t.Fatalf("transport.New: %v", err)
+	}
+	_, err = c.Do(ctx, &transport.Request{Method: http.MethodGet, Path: "/ehr/abc", Route: "/ehr/{ehr_id}"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Do error = %v, want context.Canceled; the premise of this test is gone", err)
+	}
+	span := tp.tracer.only(t)
+	if v, _ := span.attr(semconv.HTTPResponseStatusCodeKey); v.AsInt64() != http.StatusServiceUnavailable {
+		t.Errorf("span %q %s = %q, want 503: the answer arrived", span.name, semconv.HTTPResponseStatusCodeKey, v.String())
+	}
+	wantType := semconv.ErrorType(context.Canceled).Value.AsString()
+	if v, _ := span.attr(semconv.ErrorTypeKey); v.AsString() != wantType {
+		t.Errorf("span %q %s = %q, want %q, the context error's type", span.name, semconv.ErrorTypeKey, v.AsString(), wantType)
+	}
+	span.mu.Lock()
+	statusCode, statusDesc := span.statusCode, span.statusDesc
+	span.mu.Unlock()
+	if statusCode != codes.Error || statusDesc != context.Canceled.Error() {
+		t.Errorf("span %q status = (%v, %q), want (Error, %q)", span.name, statusCode, statusDesc, context.Canceled.Error())
 	}
 }
