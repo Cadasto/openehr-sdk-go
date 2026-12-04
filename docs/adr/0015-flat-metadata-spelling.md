@@ -9,7 +9,7 @@ date: 2026-08-03
 # ADR 0015 — FLAT composition metadata: `ctx/` for the respelled fields, real paths for what `ctx/` cannot carry
 
 - **Status:** Accepted, 2026-08-03 — maintainer decision.
-- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals; 2026-12-02: decision 6 writes ctx/ where its default lands only on EVENT_CONTEXT, and reads ctx/ participations with the reference's fan-out; 2026-12-04: decision 7 reads the context chapter's other `ctx/` keys, most of them as defaults, and writes none of them.
+- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals; 2026-12-02: decision 6 writes ctx/ where its default lands only on EVENT_CONTEXT, and reads ctx/ participations with the reference's fan-out; 2026-12-04: decision 6 also reads `ctx/participation_id`, `ctx/participation_identifiers` and `ctx/health_care_facility|id`, and decision 7 reads the context chapter's other `ctx/` keys, most of them as defaults, and writes none of them.
 - **Amends:** [REQ-053](../specifications/wire.md#req-053) (*Composition-level metadata*, *The composer*), [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes) (the composer leaves its out-of-scope classes), [REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode) (the `ctx/` keys no field carries). **Applies:** the round-trip comparison of [REQ-052](../specifications/wire.md#req-052), PROBE-086, PROBE-089, PROBE-105.
 - **Related:** [ADR 0014](0014-webtemplate-reference-implementation-lock.md) pins the reference whose spellings this admits; the package deviation register is [`simplified/deviations.md`](../../openehr/serialize/simplified/deviations.md).
 
@@ -22,10 +22,10 @@ Both are in the wild, and a codec that refuses one blocks adoption, while one th
 Two families do not fit a one-to-one respelling:
 
 - **The composer.** `ctx/composer_name` carries a name and `ctx/composer_self` the fact that the composer is the subject, and nothing else.
-  A composer's `external_ref`, its `identifiers` and a PARTY_RELATED composer's `relationship` have no `ctx/` carrier.
+  A composer's `identifiers` and a PARTY_RELATED composer's `relationship` have no `ctx/` carrier, and its `external_ref` only an id, `ctx/composer_id` (decision 7); no `ctx/` form is written.
   The reference and the *Simplified Formats* example write them at the composer's real path, `<root>/composer|id`, `|id_scheme`, `|id_namespace`, beside `<root>/composer|name`.
 - **The EVENT_CONTEXT optionals** (`health_care_facility`, `participations`, `end_time`, `location`).
-  The *Simplified Formats* specification lists `ctx/` forms for them with no suffix vocabulary; the reference writes `<root>/context/_health_care_facility`, `_participation:N`, `_end_time` and `_location`, the underscore grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes).
+  The *Simplified Formats* specification lists `ctx/` forms for them with a partial suffix vocabulary (the facility's `|name` and `|id`, the participation identifiers' parts); the reference writes `<root>/context/_health_care_facility`, `_participation:N`, `_end_time` and `_location`, the underscore grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes).
   The reference also reads `ctx/end_time`, `ctx/location`, `ctx/health_care_facility|name` and `ctx/participation_*` as request defaults, each applied only where its field is empty, and applies the participations to every ENTRY without `other_participations` as well.
   Measured on 2026-12-01, EHRbase refuses the underscore keys on a template that does not constrain EVENT_CONTEXT, and both EHRbase and FerroEHR keep the `ctx/` forms.
 
@@ -43,7 +43,7 @@ The carrier chosen for each field fixes what decode accepts and encode writes, s
 4. **Two spellings that disagree are an error, not a precedence rule.**
    They are refused, naming both: silently preferring either would corrupt composition metadata.
 5. **The composer's real path carries the whole composer.**
-   Decode reads it, in the party grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes), beside the two `ctx/` forms, and a field given in both spellings must agree.
+   Decode reads it, in the party grammar of [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes), beside the `ctx/` forms, `ctx/composer_id` among them (decision 7), and a field given in both spellings must agree.
    Encode writes a composer that one `ctx/` form carries whole in that form, and any other composer whole at its real path with no `ctx/` composer key, so one body spells its composer one way.
 6. **The EVENT_CONTEXT optionals ride `ctx/` where its default lands on EVENT_CONTEXT alone,** and the underscore grammar under the real `context` segment otherwise.
    Encode writes `ctx/end_time`, `ctx/location`, and `ctx/health_care_facility|name` for a facility that is a name alone.
@@ -55,8 +55,9 @@ The carrier chosen for each field fixes what decode accepts and encode writes, s
 7. **The context chapter's other `ctx/` keys are read on decode and never written.**
    A key with one target is one more spelling of it: `ctx/composer_id` must agree with the composer's real-path `|id`.
    A key with many targets is a default that fills only what the body leaves empty: `ctx/id_scheme` and `ctx/id_namespace`, and the keys for each ENTRY, ACTION, ACTIVITY, INSTRUCTION, the OBSERVATION's histories and the COMPOSITION's links.
-   An id a `ctx/` key gives is always a GENERIC_ID, in the scheme `ctx/id_scheme` gives or else `ctx/id_namespace`, as the reference has it.
-   Encode writes each value at its own key: a default reaches every target the body leaves empty, and the two reference keys qualify every reference a `ctx/` key builds.
+   An id a `ctx/` key gives is always a GENERIC_ID, in the scheme `ctx/work_flow_id|id_scheme` gives for the work flow id, else `ctx/id_scheme`, else `ctx/id_namespace`, as the reference has it.
+   `ctx/id_namespace` also fills the namespace a real-path reference leaves out; `ctx/id_scheme` qualifies only the references `ctx/` keys build.
+   Encode writes each value at its own key: a default reaches every target the body leaves empty, and `ctx/id_scheme` and `ctx/id_namespace` qualify every reference a `ctx/` key builds.
    Every `ctx/` key the chapter does not define stays unmatched content ([REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode)).
 
 The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata*, *The composer*, *Reference defaults* and *Entry defaults*.

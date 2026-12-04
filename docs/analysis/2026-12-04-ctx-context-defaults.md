@@ -7,7 +7,8 @@ issue: "#539"
 
 Issue [539](https://github.com/Cadasto/openehr-sdk-go/issues/539) asks the FLAT and STRUCTURED decode to read the `ctx/` keys the *Simplified Formats* context chapter defines and the codec does not read yet.
 This note records what the chapter and the reference say, what the codec already has, and the choices the draft makes.
-The draft amends [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata* in place and [ADR 0015](../adr/0015-flat-metadata-spelling.md) decision 6; it adds no requirement.
+Delivery amended [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata* in place and [ADR 0015](../adr/0015-flat-metadata-spelling.md) decisions 6 and 7; it adds no requirement.
+The *Problem* section describes the codec before delivery.
 
 ## Problem
 
@@ -56,14 +57,9 @@ The maintainer settled four more in review of the draft (2026-12-04):
 
 A participation with an id and no name is a PARTY_IDENTIFIED (finding 11), and the codec takes none of the reference's own three values (finding 13), a recorded departure.
 
-## Delivery notes
+## Open lead
 
-- The package deviation register, `openehr/serialize/simplified/deviations.md`, in its row for the `ctx/` EVENT_CONTEXT optionals, lists these keys as deferred; delivery rewrites it (it is outside `docs/`).
-- `REQ-053` moves to `implementation: partial` until delivery lands the keys.
-- Tests: the issue's reproduction (`ehrbase_conformance_data_types_dv_coded_text.json` with the two keys, `WithStrict`) and the chapter's full example under strict.
-  Beside them: one table test over every key, the body giving its target and not; the order `ctx/action_time`, `ctx/time`, `WithDefaultTime`; a body reference refused today that `ctx/id_namespace` completes; the compact identifier's short and empty parts; the STRUCTURED spelling of the keys that index a suffix (`|issuer:0`); each default without the template.
 - The chapter's full example, decoded by a running EHRbase and kept as a fixture, would measure the departures the draft lists from the reference's code.
-- A `ctx/` current state beside a careflow step the body spells, whose states do not hold it, is left to validation, as encode leaves a step that does not match its node ([wire.md § REQ-053](../specifications/wire.md#req-053)); delivery says so in *Entry defaults*.
 
 ## Other repositories
 

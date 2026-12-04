@@ -933,14 +933,14 @@ Encode **MUST** write a composer that one `ctx/` form carries whole in that form
 A `ctx/` key that gives an id builds a PARTY_REF of type `PARTY` (§ REQ-140 *The party `external_ref` `type`*): `ctx/composer_id`, `ctx/participation_id`, `ctx/provider_id` and `ctx/health_care_facility|id`.
 Its namespace is `ctx/id_namespace`, and its id is always a GENERIC_ID, the one OBJECT_ID that has the scheme `ctx/id_scheme` names.
 The scheme is the one `ctx/id_scheme` gives, or `ctx/id_namespace` where that key is absent, as the reference implementation has it.
-Decode **MUST** refuse such an id with no `ctx/id_namespace`, naming the key and wrapping `simplified.ErrUnsupportedDatatype`, as the party grammar refuses `|id` without `|id_namespace`.
-`ctx/id_namespace` **MUST** also fill the namespace of every party reference, `_work_flow_id` and `_guideline_id` the body spells without one, which the grammar otherwise refuses.
+Decode **MUST** refuse such an id with no `ctx/id_namespace`, naming the key and wrapping `simplified.ErrUnsupportedDatatype`, since OBJECT_REF `namespace` is mandatory.
+`ctx/id_namespace` **MUST** also fill the namespace of every party reference, `_work_flow_id` and `_guideline_id` the body spells without one, which decode otherwise refuses, OBJECT_REF `namespace` being mandatory.
 `ctx/id_scheme` fills no reference the body spells, since a reference spelled without `|id_scheme` is a HIER_OBJECT_ID.
 
 ##### Entry defaults
 
 The *Simplified Formats* spec (§ *Context Information*) defines more `ctx/` keys, each the default for an RM attribute the body can also spell at its own key.
-Decode **MUST** read each key in the table, in FLAT and in STRUCTURED, with or without the template, and give its value to every target the body leaves without one:
+Decode **MUST** read each key in the table, in FLAT and in STRUCTURED, with or without the compiled template `simplified.WithTemplate` gives, and give its value to every target the body leaves without one:
 
 | Key | Target | Value |
 |---|---|---|
@@ -957,13 +957,13 @@ Decode **MUST** refuse, naming the key and wrapping `simplified.ErrUnsupportedDa
 
 - a current state that is neither a code nor a rubric of the group;
 - an empty `ctx/provider_name` (PARTY_IDENTIFIED `Name_valid`) or `ctx/instruction_narrative` (DV_TEXT `Valid_value`);
-- a `ctx/work_flow_id` that none of `|id_scheme`, `ctx/id_scheme` and `ctx/id_namespace` gives a scheme (GENERIC_ID `scheme` is mandatory).
+- a `ctx/work_flow_id` with no `|id` or no `|type`, one that none of `|namespace`, `ctx/namespace` and `ctx/id_namespace` gives a namespace, or one that none of `|id_scheme`, `ctx/id_scheme` and `ctx/id_namespace` gives a scheme (OBJECT_REF `id`, `namespace` and `type`, and GENERIC_ID `scheme`, are mandatory).
 
 The times that stand behind `ctx/action_time` and `ctx/history_origin`, the start time and the earliest event time, reach an ACTION and a HISTORY only in a decode given the template (*What the compiled template supplies*, below).
 A current state from `ctx/` beside a careflow step the body spells, whose current states do not hold it, is not refused here: validation judges the pair.
-A key with a suffix or an index the table does not give it is unmatched content, and so is every other `ctx/` key this section does not name (§ REQ-170).
+A key with a suffix or an index the table does not give it is unmatched content, and so is every other `ctx/` key REQ-053 does not name (§ REQ-170).
 Encode writes none of these keys, nor `ctx/composer_id`, `ctx/id_scheme` or `ctx/id_namespace`, and writes each value at its own key instead.
-Writing one would add or change data on the way back: a reader spreads a default over every target the body leaves empty, the reference implementation spreads the links over every LOCATABLE, and the two reference keys qualify every reference a `ctx/` key builds.
+Writing one would add or change data on the way back: a reader spreads a default over every target the body leaves empty, the reference implementation spreads the links over every LOCATABLE, and `ctx/id_scheme` and `ctx/id_namespace` qualify every reference a `ctx/` key builds.
 
 These readings depart from the reference implementation, and the package [deviations register](../../openehr/serialize/simplified/deviations.md) records them:
 
@@ -1069,7 +1069,7 @@ The codecs **MUST**:
   - at that node, refuses no careflow step that carries its `|value` for its code (one with none, coded with a code the node does not list, is a value the template refuses), since no transition moves between nodes on encode, and leaves it to validation;
   - at that node, gives a transition the body spells no careflow step for the one step whose `currentStates` hold its current state's code, as a `local` code with the step's label, and none where no step, or more than one, holds it;
   - at a node that merges no archetyped one, gives the transition no careflow step, since the format has no key for one;
-  - rebuilds no transition for a body that spells none of it: decode invents no state.
+  - rebuilds no transition for a body that spells none of it and gives no `ctx/action_ism_transition_current_state` (*Entry defaults*): decode invents no state.
 - Refuse with `ErrUnknownPath`, never merging them into one object, keys that reach two different Web Template nodes standing for one single-valued RM attribute (an ACTION has one ISM_TRANSITION, an ELEMENT one value).
 - Interconvert FLAT ↔ STRUCTURED **without** an OPT (the two are mechanical restructurings of one identifier grammar).
 - Report a missing or mismatched Web Template / OPT as a typed error when conversion cannot proceed without it.
