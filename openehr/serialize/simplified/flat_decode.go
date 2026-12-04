@@ -2458,9 +2458,11 @@ func impliedOpenehrTerminology(tr map[string]any) {
 // node n the careflow step n names, or checks the one the body carries. The
 // node id is an at-code, which belongs to the archetype's `local` terminology:
 // a careflow step that names no terminology (no terminology_id, a null one, or
-// a blank value) takes it. One coded with another code, in any other
-// terminology, or whose terminology_id has another shape, names another node
-// than the one it is spelled under, and is refused.
+// a blank value) takes it. One coded with another code names another node
+// than the one it is spelled under, and is refused as a value the template
+// refuses, wrapping [ErrTemplateConstraint] (REQ-053). One in any other
+// terminology, or whose terminology_id has another shape, names no archetype
+// node at all, and is refused by the format.
 func settleIsmTransition(tr map[string]any, n ismNode) error {
 	delete(tr, "archetype_node_id")
 	step, carried := tr["careflow_step"]
@@ -2472,10 +2474,15 @@ func settleIsmTransition(tr map[string]any, n ismNode) error {
 		return nil
 	}
 	dc := definingCodeOf(step)
-	code, _ := dc["code_string"].(string)
+	code, coded := dc["code_string"].(string)
 	if code != n.id {
+		// A step with no string code names no node: the format refuses it.
+		refusal := ErrTemplateConstraint
+		if !coded {
+			refusal = ErrUnsupportedDatatype
+		}
 		return fmt.Errorf("%w: %s/careflow_step is not coded with its node's id %s; a careflow step coded otherwise names another node",
-			ErrUnsupportedDatatype, n.flat, n.id)
+			refusal, n.flat, n.id)
 	}
 	switch tid := dc["terminology_id"].(type) {
 	case nil:
@@ -2511,8 +2518,10 @@ const localTerminology = "local"
 // moves to another node (REQ-053). A careflow step that names no terminology
 // (no terminology_id, a null one, or a blank value) takes `local`, the
 // terminology of the at-codes m lists. One with no value takes the label m
-// lists for its code where it is coded in `local`; any other is refused as a
-// missing |value, as a coded value the template does not complete is.
+// lists for its code where it is coded in `local`. One whose code m does not
+// list in `local` is refused as a value the template refuses, wrapping
+// [ErrTemplateConstraint], and one m lists with no label as a missing |value,
+// as a coded value the template does not complete is (REQ-053).
 //
 // A transition the body gives no careflow step gets the one step of m whose
 // current states hold its current state's openehr code, as a `local` code with
@@ -2548,25 +2557,29 @@ func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 	}
 	tid, _ := dc["terminology_id"].(map[string]any)
 	code, _ := dc["code_string"].(string)
-	label := ""
+	label, listed := "", false
 	if tid["value"] == localTerminology {
-		label = m.label(code)
+		label, listed = m.label(code)
 	}
-	if label == "" {
-		return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errMissingSuffix("DV_CODED_TEXT", "value"))
+	switch {
+	case label != "":
+		step["value"] = label
+		return nil
+	case len(m.steps) > 0 && !listed:
+		return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errUnlistedCode("DV_CODED_TEXT", "value"))
 	}
-	step["value"] = label
-	return nil
+	return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errMissingSuffix("DV_CODED_TEXT", "value"))
 }
 
-// label returns the label m lists for the careflow-step code, or "".
-func (m mergedIsmNode) label(code string) string {
+// label returns the label m lists for the careflow-step code, "" for none,
+// and whether m lists the code.
+func (m mergedIsmNode) label(code string) (string, bool) {
 	for _, s := range m.steps {
 		if s.Value == code {
-			return s.Label
+			return s.Label, true
 		}
 	}
-	return ""
+	return "", false
 }
 
 // stepFor returns the one careflow step of m whose current states hold the
@@ -3314,20 +3327,27 @@ type ordinalCode struct {
 // the pairs. ok is false where no pair there holds code, where the code is
 // ambiguous, and where there is no C_DV_ORDINAL at path.
 func (x *templateIndex) ordinalCodeAt(path, code string) (c ordinalCode, ok bool) {
-	codes, held := x.ordinalCodes[path]
-	if !held {
-		codes = x.ordinalCodes[bareAQLPath(path)]
-	}
-	c, ok = codes[code]
+	c, ok = x.ordinalCodesAt(path)[code]
 	return c, ok && !c.ambiguous
 }
 
+// ordinalCodesAt returns what the template's C_DV_ORDINAL pairs at path give
+// each code they hold, nil where there is no C_DV_ORDINAL at path.
+func (x *templateIndex) ordinalCodesAt(path string) map[string]ordinalCode {
+	if codes, held := x.ordinalCodes[path]; held {
+		return codes
+	}
+	return x.ordinalCodes[bareAQLPath(path)]
+}
+
 // codedTerms is what the template gives a coded value at one path: the
-// terminology that its defining_code constraint names, and the term text of
-// each code it lists that has one ([tcimpl.CodeTermText]). The zero value
-// gives no terminology and no text.
+// terminology that its defining_code constraint names, every code it lists
+// there, and the term text of each listed code that has one
+// ([tcimpl.CodeTermText]). The zero value gives no terminology, no code and
+// no text.
 type codedTerms struct {
 	terminology string
+	listed      map[string]bool
 	texts       map[string]string
 }
 
@@ -3344,8 +3364,13 @@ func codedTermsOf(n *templatecompile.CompiledNode) codedTerms {
 	if !ok || phrase.Terminology == "" {
 		return codedTerms{}
 	}
-	t := codedTerms{terminology: phrase.Terminology, texts: make(map[string]string, len(phrase.CodeList))}
+	t := codedTerms{
+		terminology: phrase.Terminology,
+		listed:      make(map[string]bool, len(phrase.CodeList)),
+		texts:       make(map[string]string, len(phrase.CodeList)),
+	}
 	for _, code := range phrase.CodeList {
+		t.listed[code] = true
 		if text, ok := tcimpl.CodeTermText(n, phrase.Terminology, code); ok {
 			t.texts[code] = text
 		}
@@ -3377,7 +3402,12 @@ func (x *templateIndex) addCodedTerms(path string, t codedTerms) {
 			}
 			texts[code] = text
 		}
-		x.codedValues[path] = codedTerms{terminology: prev.terminology, texts: texts}
+		listed := maps.Clone(prev.listed)
+		if listed == nil {
+			listed = make(map[string]bool, len(t.listed))
+		}
+		maps.Copy(listed, t.listed)
+		x.codedValues[path] = codedTerms{terminology: prev.terminology, listed: listed, texts: texts}
 	}
 }
 
@@ -3394,7 +3424,10 @@ func (x *templateIndex) codedTermsAt(path string) codedTerms {
 // completeCodedValue gives dv, a value decode built from a leaf's suffixes
 // and placed at path, the suffixes the body leaves out and the template
 // determines (REQ-053), and refuses one it leaves out and the template does
-// not determine, as a missing required suffix. Only a coded text and an
+// not determine: as a value the template refuses, wrapping
+// [ErrTemplateConstraint], where the template lists codes there and not the
+// value's code in the value's terminology, and otherwise as a missing required
+// suffix. Only a coded text and an
 // ordinal leave any out, and only in a decode with the template
 // ([clinicalLeafValue]); every other value is left as it is, and so is every
 // value in a decode without the template.
@@ -3432,15 +3465,19 @@ func (x *templateIndex) completeCodedText(dv map[string]any, path string) error 
 		dc["terminology_id"] = map[string]any{"_type": "TERMINOLOGY_ID", "value": terms.terminology}
 	}
 	if _, valued := dv["value"]; !valued {
-		text := ""
+		text, listed := "", false
 		if tid, _ := dc["terminology_id"].(map[string]any); terms.terminology != "" && tid["value"] == terms.terminology {
 			code, _ := dc["code_string"].(string)
-			text = terms.texts[code]
+			text, listed = terms.texts[code], terms.listed[code]
 		}
-		if text == "" {
+		switch {
+		case text != "":
+			dv["value"] = text
+		case len(terms.listed) > 0 && !listed:
+			return errUnlistedCode("DV_CODED_TEXT", "value")
+		default:
 			return errMissingSuffix("DV_CODED_TEXT", "value")
 		}
-		dv["value"] = text
 	}
 	if _, named := dc["terminology_id"]; !named && !ismSettlesTerminology(path) {
 		return errMissingSuffix("DV_CODED_TEXT", "terminology")
@@ -3454,19 +3491,35 @@ func (x *templateIndex) completeOrdinal(dv map[string]any, path string) error {
 	dc, _ := symbol["defining_code"].(map[string]any)
 	code, _ := dc["code_string"].(string)
 	c, ok := x.ordinalCodeAt(path, code)
+	// The pairs list codes there and not this one: what it leaves out is a
+	// value the template refuses, not one it fails to determine.
+	missing := errMissingSuffix
+	if codes := x.ordinalCodesAt(path); len(codes) > 0 {
+		if _, held := codes[code]; !held {
+			missing = errUnlistedCode
+		}
+	}
 	if _, valued := symbol["value"]; !valued {
 		if !ok || c.text == "" {
-			return errMissingSuffix("DV_ORDINAL", "value")
+			return missing("DV_ORDINAL", "value")
 		}
 		symbol["value"] = c.text
 	}
 	if _, valued := dv["value"]; !valued {
 		if !ok {
-			return errMissingSuffix("DV_ORDINAL", "ordinal")
+			return missing("DV_ORDINAL", "ordinal")
 		}
 		dv["value"] = c.value
 	}
 	return nil
+}
+
+// errUnlistedCode refuses a coded value of rmType that leaves out its suffix
+// name where the template lists codes at its position and not its code in its
+// terminology: a value the template refuses, wrapping [ErrTemplateConstraint].
+func errUnlistedCode(rmType, name string) error {
+	return fmt.Errorf("%w: %s leaves out |%s, and the template does not list its code at this position",
+		ErrTemplateConstraint, rmType, name)
 }
 
 // ismSettlesTerminology reports whether path names an ISM transition's current
@@ -4574,13 +4627,31 @@ func dvFromSuffixesAt(holds, rmType string, listOpen bool, sfx map[string]any, k
 // in a decode with the template, [templateIndex.completeCodedValue] gives or
 // refuses them, and at the careflow step of a merged in-context ISM
 // transition, in either mode, [settleMergedIsmTransition] does.
+//
+// `|other` alone at a leaf whose Web Template inputs are all closed is a value
+// the template refuses, wrapping [ErrTemplateConstraint].
 func clinicalLeafValue(leaf *webtemplate.Node, sfx map[string]any, keyOf func(suffix string) string, deferred bool) (any, error) {
 	rmType := nodeRMType(leaf)
+	var dv any
+	var err error
 	if !deferred || rmType == stringLeafType {
-		return leafFromSuffixes(leafHolds(leaf), rmType, leafListOpen(leaf), sfx, keyOf)
+		dv, err = leafFromSuffixes(leafHolds(leaf), rmType, leafListOpen(leaf), sfx, keyOf)
+	} else {
+		dv, err = dvFromSuffixesWith(leafHolds(leaf), rmType, leafListOpen(leaf), sfx, keyOf, true)
 	}
-	return dvFromSuffixesWith(leafHolds(leaf), rmType, leafListOpen(leaf), sfx, keyOf, true)
+	if errors.Is(err, errClosedValueSet) {
+		// Only a Web Template leaf has a value set the template closes; at
+		// every other coded position |other is the format's refusal (REQ-053).
+		return nil, fmt.Errorf("%w: %s needs an open value set, and the template's inputs here are all closed",
+			ErrTemplateConstraint, suffixLabel(keyOf, "other"))
+	}
+	return dv, err
 }
+
+// errClosedValueSet is the refusal of `|other` alone at a coded position whose
+// value set is closed. [clinicalLeafValue] reports it as a value the template
+// refuses; at a position with no Web Template leaf it stays a format refusal.
+var errClosedValueSet = fmt.Errorf("%w: |other requires an open value-set (listOpen)", ErrUnsupportedDatatype)
 
 // dvFromSuffixesWith is [dvFromSuffixesAt], with deferred set where a decode
 // with the template may supply what the body leaves out: a coded text's
@@ -4688,17 +4759,19 @@ func dvFromSuffixesWith(holds, rmType string, listOpen bool, sfx map[string]any,
 		// |other is the open-value-set free-text fallback: the leaf is persisted
 		// as a DV_TEXT, not a DV_CODED_TEXT (spec §Open Value-Sets and |other).
 		if other, ok := sfx["other"]; ok {
-			if !listOpen {
-				return nil, fmt.Errorf("%w: |other requires an open value-set (listOpen)", ErrUnsupportedDatatype)
-			}
 			// |other carries the value alone, so it is mutually exclusive with
 			// *every* other suffix — not just |code. The rebuild below returns a
 			// bare DV_TEXT, so admitting a companion (|formatting, |terminology, …)
 			// would accept it and then discard it silently; the encoder routes such
 			// a value to |raw, and decode has to refuse the shape it never writes.
+			// That is a format rule, so it is checked before the value set, a
+			// template rule (REQ-053).
 			if len(sfx) > 1 {
 				return nil, fmt.Errorf("%w: |other is mutually exclusive with every other suffix, got %s",
 					ErrUnsupportedDatatype, strings.Join(slices.Sorted(maps.Keys(sfx)), "+"))
+			}
+			if !listOpen {
+				return nil, errClosedValueSet
 			}
 			return map[string]any{"_type": "DV_TEXT", "value": other}, nil
 		}
@@ -5198,9 +5271,9 @@ func symbolTerminology(sfx map[string]any, deferred bool) (t any, named bool) {
 // C_DV_ORDINAL pairs give each code and ordinal value (REQ-053). A symbol that
 // names none, since the body gives no |terminology, takes the one terms gives
 // its code at its value, and "local", as the reference rebuilds it, where
-// terms gives none. One the body names is kept, and refused, wrapping
-// [ErrUnsupportedDatatype], where terms gives its code and value another: the
-// template contradicts it. dv has been placed already; the symbol is changed
+// terms gives none. One the body names is kept, and refused as a value the
+// template refuses, wrapping [ErrTemplateConstraint], where terms gives its
+// code and value another: the template contradicts it. dv has been placed already; the symbol is changed
 // in place.
 //
 // The value is read as canonical JSON reads an Integer, from a JSON number or
@@ -5224,7 +5297,7 @@ func settleOrdinalTerminology(dv any, terms map[ordinalPair]string) error {
 		code["terminology_id"] = map[string]any{"_type": "TERMINOLOGY_ID", "value": cmp.Or(t, "local")}
 	case t != "" && named["value"] != t:
 		return fmt.Errorf("%w: the DV_ORDINAL's terminology is not the one the template gives its code and ordinal value",
-			ErrUnsupportedDatatype)
+			ErrTemplateConstraint)
 	}
 	return nil
 }

@@ -941,16 +941,19 @@ func TestMappingBesideOtherFreeText(t *testing.T) {
 // TestOtherRejectsCompanionSuffixes — regression, PR #86 review. The |other
 // rebuild returns a bare DV_TEXT, so any companion suffix the allowlist admits
 // would be accepted and then dropped. |other is mutually exclusive with every
-// other suffix, not just |code.
+// other suffix, not just |code. That is a format rule, so it is the refusal
+// at a closed value set too, never the closed value set's (REQ-053).
 func TestOtherRejectsCompanionSuffixes(t *testing.T) {
 	for _, sfx := range []map[string]any{
 		{"other": "x", "formatting": "markdown"},
 		{"other": "x", "code": "c", "value": "v"},
 		{"other": "x", "terminology": "local"},
 	} {
-		_, err := dvFromSuffixes("DV_CODED_TEXT", true, sfx, nil)
-		if !errors.Is(err, ErrUnsupportedDatatype) {
-			t.Errorf("dvFromSuffixes(%v) err = %v, want ErrUnsupportedDatatype", sfx, err)
+		for _, listOpen := range []bool{true, false} {
+			_, err := dvFromSuffixes("DV_CODED_TEXT", listOpen, sfx, nil)
+			if !errors.Is(err, ErrUnsupportedDatatype) || errors.Is(err, errClosedValueSet) {
+				t.Errorf("dvFromSuffixes(listOpen=%v, %v) err = %v, want the mutual-exclusion ErrUnsupportedDatatype", listOpen, sfx, err)
+			}
 		}
 	}
 	// |other alone still decodes to a DV_TEXT.

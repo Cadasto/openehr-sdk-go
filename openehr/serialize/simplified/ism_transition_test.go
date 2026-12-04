@@ -247,7 +247,9 @@ func TestActionIsmTransitionBlankTerminologyEncodes(t *testing.T) {
 // would move the transition there. One carrying the node's id in a terminology
 // other than `local` names no archetype node at all: an at-code belongs to the
 // archetype's own terminology. Decode refuses both, naming the key's node and its
-// id, never the step's code, terminology or clinical value.
+// id, never the step's code, terminology or clinical value. Another code is a
+// value the template refuses (ErrTemplateConstraint); another terminology, or
+// a terminology_id of another shape, is the format's refusal.
 func TestActionIsmTransitionCareflowStepCodedOtherwiseRefused(t *testing.T) {
 	wt, _ := conformanceWT(t)
 	inTerminology := func(keys map[string]any, node, terminology string) map[string]any {
@@ -255,11 +257,12 @@ func TestActionIsmTransitionCareflowStepCodedOtherwiseRefused(t *testing.T) {
 		return keys
 	}
 	for _, tc := range []struct {
-		name string
-		keys map[string]any
+		name     string
+		keys     map[string]any
+		template bool
 	}{
-		{name: "another node's id", keys: ismTransitionKeys("transition", "524", "at0006")},
-		{name: "no node's id", keys: ismTransitionKeys("transition_1", "532", "at0099")},
+		{name: "another node's id", keys: ismTransitionKeys("transition", "524", "at0006"), template: true},
+		{name: "no node's id", keys: ismTransitionKeys("transition_1", "532", "at0099"), template: true},
 		{name: "the node's id in another terminology", keys: inTerminology(ismTransitionKeys("transition", "524", "at0005"), "transition", "SNOMED-CT")},
 		{name: "a |raw step whose terminology_id is a string", keys: rawCareflowStep("SNOMED-CT")},
 		{name: "a |raw step whose terminology_id is an array", keys: rawCareflowStep([]any{"local"})},
@@ -268,12 +271,15 @@ func TestActionIsmTransitionCareflowStepCodedOtherwiseRefused(t *testing.T) {
 			rmattrAction + "/transition/careflow_step|code":        "at0006",
 			rmattrAction + "/transition/careflow_step|value":       "secret step",
 			rmattrAction + "/transition/careflow_step|terminology": "local",
-		}},
+		}, template: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := decodeRMAttrErr(t, wt, rmattrBody(tc.keys))
 			if !errors.Is(err, ErrUnsupportedDatatype) {
 				t.Fatalf("err = %v, want ErrUnsupportedDatatype", err)
+			}
+			if got := errors.Is(err, ErrTemplateConstraint); got != tc.template {
+				t.Errorf("errors.Is(err, ErrTemplateConstraint) = %v, want %v; err = %v", got, tc.template, err)
 			}
 			if !strings.Contains(err.Error(), "careflow_step") {
 				t.Errorf("err = %v, want it to name the careflow_step", err)
