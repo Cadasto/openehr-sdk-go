@@ -459,7 +459,7 @@ requirements:
     title: FLAT and STRUCTURED
     canonical: docs/specifications/wire.md#req-053
     status: draft
-    implementation: landed
+    implementation: partial
     packages:
       - openehr/serialize/simplified
       - internal/rmlists

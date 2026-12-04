@@ -9,7 +9,7 @@ date: 2026-08-03
 # ADR 0015 — FLAT composition metadata: `ctx/` for the respelled fields, real paths for what `ctx/` cannot carry
 
 - **Status:** Accepted, 2026-08-03 — maintainer decision.
-- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals; 2026-12-02: decision 6 writes ctx/ where its default lands only on EVENT_CONTEXT, and reads ctx/ participations with the reference's fan-out.
+- **Amended:** 2026-11-25: six respelled fields, not five; decision 5 gives the composer its real path, an exception to decision 2; decision 6 takes in the underscore spelling of the EVENT_CONTEXT optionals; 2026-12-02: decision 6 writes ctx/ where its default lands only on EVENT_CONTEXT, and reads ctx/ participations with the reference's fan-out; 2026-12-04: decision 7 reads the context chapter's other `ctx/` keys as defaults and writes none of them.
 - **Amends:** [REQ-053](../specifications/wire.md#req-053) (*Composition-level metadata*, *The composer*), [REQ-140](../specifications/wire.md#req-140--underscore-prefixed-rm-attributes) (the composer leaves its out-of-scope classes), [REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode) (the `ctx/` keys no field carries). **Applies:** the round-trip comparison of [REQ-052](../specifications/wire.md#req-052), PROBE-086, PROBE-089, PROBE-105.
 - **Related:** [ADR 0014](0014-webtemplate-reference-implementation-lock.md) pins the reference whose spellings this admits; the package deviation register is [`simplified/deviations.md`](../../openehr/serialize/simplified/deviations.md).
 
@@ -50,9 +50,13 @@ The carrier chosen for each field fixes what decode accepts and encode writes, s
    It writes any other facility, and every participation, in the underscore grammar: a `ctx/` participation also fills every ENTRY in the reference, which adds data.
    Decode reads both spellings of each, and a `ctx/` facility name beside the underscore facility must be its name, which is then kept whole.
    Decode reads `ctx/participation_name`, `_function` and `_mode` as the reference does, as defaults that fill the EVENT_CONTEXT's participations and each ENTRY's `other_participations` where the body leaves them empty.
-   Every other `ctx/` key for these fields is unmatched content ([REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode)).
+   Decode reads `ctx/participation_id`, `ctx/participation_identifiers` and `ctx/health_care_facility|id` the same way, as defaults.
+7. **The context chapter's other `ctx/` keys are defaults, read on decode and never written.**
+   The composer's `ctx/composer_id`, the reference defaults `ctx/id_scheme` and `ctx/id_namespace`, and the keys for each ENTRY, ACTION, ACTIVITY, INSTRUCTION, the OBSERVATION's history and the COMPOSITION's links fill only what the body leaves empty.
+   Encode writes each value at its own key, since each of these keys reaches every target the body leaves empty.
+   Every `ctx/` key the chapter does not define stays unmatched content ([REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode)).
 
-The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata* and *The composer*.
+The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Composition-level metadata*, *The composer*, *Reference defaults* and *Entry defaults*.
 
 ## Consequences
 
@@ -64,7 +68,8 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
   A consumer that reads only `ctx/composer_name` misses the second kind.
   A PARTY_IDENTIFIED composer with nothing to write, or with an empty name, is refused: written as nothing, it would read back as PARTY_SELF.
 - **`ctx/` participations reach every ENTRY on input.** A body with `ctx/participation_name`, `_function` or `_mode` decodes, as in the reference, with those participations on every ENTRY that has none of its own; a caller who wants them on the context alone writes `<root>/context/_participation:N`.
-  The other `ctx/` keys for these fields, such as `ctx/participation_id` and `ctx/health_care_facility|id`, are lost unless the caller asks for the report or the refusal.
+- **A body written to the context chapter decodes whole.** Its `ctx/` defaults land where the reference puts them, except the links, which land on the COMPOSITION alone, and `ctx/namespace`, which the reference does not read.
+  Re-encoding writes the same data at its own keys, never the `ctx/` defaults.
 
 ## Alternatives considered
 
@@ -74,7 +79,7 @@ The mechanics are [wire.md § REQ-053](../specifications/wire.md#req-053) *Compo
 - **Write the reference's real paths for every field.** Rejected: a breaking output change that contradicts the specification's `ctx/` guidance; parity on those keys, if ever wanted, belongs behind an output-dialect option.
 - **Prefer one spelling silently when both appear.** Rejected: a body carrying two languages is defective, and guessing corrupts metadata invisibly.
 - **The underscore grammar for every EVENT_CONTEXT optional, the decision until 2026-12-02.** Rejected: EHRbase refuses those keys on a template that does not constrain EVENT_CONTEXT.
-  Writing `ctx/` forms for the participations and for the whole facility or the composer's reference is rejected too: the participations would add data to every ENTRY, and the rest needs a suffix vocabulary the specification does not define, which forks the party grammar into two spellings.
+  Writing `ctx/` forms for the participations and for the whole facility or the composer's reference is rejected too: the participations would add data to every ENTRY, and the reference keys are defaults as well, `ctx/id_namespace` reaching every reference the body spells without a namespace.
 
 ## Traceability
 
