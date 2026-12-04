@@ -10,6 +10,7 @@ package simplified_test
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -152,8 +153,10 @@ func TestREQ053TemplateConstraintOther(t *testing.T) {
 // template, a coded value that leaves out its |value or |ordinal where the
 // template lists codes there and not the body's code in the body's
 // terminology, and an ordinal |terminology the template's pairs contradict,
-// are values the template refuses. A |code that is not a string, and a |code
-// with no |value where the template lists no code, are format refusals.
+// are values the template refuses: a pair that holds the code in another
+// terminology completes nothing. A |code that is not a string or is empty,
+// and a |code with no |value where the template lists no code, are format
+// refusals.
 func TestREQ053TemplateConstraintCompletion(t *testing.T) {
 	wt, compiled := conformanceTarget(t)
 	cases := []constraintCase{
@@ -201,6 +204,34 @@ func TestREQ053TemplateConstraintCompletion(t *testing.T) {
 			key:      constraintOrdinal + "|terminology",
 			values:   []string{"SNOMED-CT", constraintSecret},
 			template: true,
+		},
+		{
+			name: "a listed ordinal code in another terminology, its ordinal unlisted, with no |value",
+			leaves: map[string]any{
+				constraintOrdinal + "|code": "at0015", constraintOrdinal + "|ordinal": 50, constraintOrdinal + "|terminology": "SNOMED-CT",
+			},
+			key:      constraintOrdinal,
+			values:   []string{"SNOMED-CT"},
+			template: true,
+		},
+		{
+			name: "a listed ordinal code and ordinal in another terminology, with no |value",
+			leaves: map[string]any{
+				constraintOrdinal + "|code": "at0015", constraintOrdinal + "|ordinal": 1, constraintOrdinal + "|terminology": "SNOMED-CT",
+			},
+			key:      constraintOrdinal,
+			values:   []string{"SNOMED-CT"},
+			template: true,
+		},
+		{
+			name:   "an empty |code, with no |value",
+			leaves: map[string]any{constraintCoded + "|code": ""},
+			key:    constraintCoded,
+		},
+		{
+			name:   "an empty ordinal |code alone",
+			leaves: map[string]any{constraintOrdinal + "|code": ""},
+			key:    constraintOrdinal,
 		},
 		{
 			name:   "a |code that is not a string, with no |value",
@@ -279,6 +310,19 @@ func TestREQ053TemplateConstraintCareflowStep(t *testing.T) {
 			node:     true,
 		},
 		{
+			name:   "an empty code at an archetyped node",
+			leaves: step("transition", "", "local", true),
+			key:    constraintAction + "/transition/careflow_step",
+			values: []string{constraintSecret},
+			node:   true,
+		},
+		{
+			name:   "an empty code with no |value at the merging node",
+			leaves: step("ism_transition", "", "local", false),
+			key:    constraintAction + "/ism_transition/careflow_step",
+			node:   true,
+		},
+		{
 			name:     "a listed code in another terminology with no |value at the merging node",
 			leaves:   step("ism_transition", "at0005", "SNOMED-CT", false),
 			key:      constraintAction + "/ism_transition/careflow_step",
@@ -343,4 +387,53 @@ func TestREQ053TemplateConstraintSentinel(t *testing.T) {
 	if got := simplified.ErrTemplateConstraint.Error(); got == simplified.ErrUnsupportedDatatype.Error() || !strings.HasPrefix(got, "simplified: ") {
 		t.Errorf("ErrTemplateConstraint text = %q, want a text of its own in the package's form", got)
 	}
+}
+
+// TestREQ053TemplateConstraintOpenAlternative — REQ-053: where an
+// alternative at a coded value's path admits any code, a coded text in the
+// same terminology whose defining_code lists no code or an ordinal whose
+// C_DV_ORDINAL lists no pair, a code the other alternative does not list,
+// with no |value, is a missing required suffix and not a value the template
+// refuses.
+func TestREQ053TemplateConstraintOpenAlternative(t *testing.T) {
+	t.Run("coded text", func(t *testing.T) {
+		opt := allTypesOPT(t)
+		const lastCode = "<code_list>at0008</code_list>"
+		listAt := strings.Index(opt, lastCode)
+		start := strings.LastIndex(opt[:listAt], `<children xsi:type="C_COMPLEX_OBJECT">`)
+		closing := regexp.MustCompile(`^` + lastCode + `\s*</children>\s*</attributes>\s*</children>`).FindStringIndex(opt[listAt:])
+		if listAt < 0 || start < 0 || closing == nil {
+			t.Fatal("the test_all_types OPT no longer holds contextCoded's DV_CODED_TEXT as expected — fixture changed?")
+		}
+		alternative := opt[start : listAt+closing[1]]
+		open := regexp.MustCompile(`\s*<code_list>[^<]*</code_list>`).ReplaceAllString(alternative, "")
+		if open == alternative {
+			t.Fatal("contextCoded's DV_CODED_TEXT lists no code — fixture changed?")
+		}
+		wt, compiled := editedAllTypes(t, replaceExactlyOnce(t, opt, alternative, alternative+open))
+		wantMissingSuffix(t, wt, refusalCase{
+			leaves: map[string]any{contextCoded + "|code": "at0099", contextCoded + "|terminology": "local"},
+			key:    contextCoded, reason: "DV_CODED_TEXT missing required |value",
+		}, simplified.WithTemplate(compiled))
+	})
+	t.Run("ordinal", func(t *testing.T) {
+		opt := allTypesOPT(t)
+		codeAt := strings.Index(opt, "<code_string>at0015</code_string>")
+		start := strings.LastIndex(opt[:max(codeAt, 0)], `<children xsi:type="C_DV_ORDINAL">`)
+		end := strings.Index(opt[max(start, 0):], "</children>")
+		if codeAt < 0 || start < 0 || end < 0 {
+			t.Fatal("the test_all_types OPT no longer holds obsOrdinal's C_DV_ORDINAL as expected — fixture changed?")
+		}
+		closed := opt[start : start+end+len("</children>")]
+		open := regexp.MustCompile(`(?s)\s*<list>.*?</list>`).ReplaceAllString(closed, "")
+		for order, pair := range map[string]string{"closed first": closed + open, "open first": open + closed} {
+			t.Run(order, func(t *testing.T) {
+				wt, compiled := editedAllTypes(t, replaceExactlyOnce(t, opt, closed, pair))
+				wantMissingSuffix(t, wt, refusalCase{
+					leaves: map[string]any{obsOrdinal + "|code": "at0099", obsOrdinal + "|ordinal": 1},
+					key:    obsOrdinal, reason: "DV_ORDINAL missing required |value",
+				}, simplified.WithTemplate(compiled))
+			})
+		}
+	})
 }

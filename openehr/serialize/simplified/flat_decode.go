@@ -2475,11 +2475,15 @@ func settleIsmTransition(tr map[string]any, n ismNode) error {
 	}
 	dc := definingCodeOf(step)
 	code, coded := dc["code_string"].(string)
-	// The format's refusals come first: a step with no string code, or one
-	// outside the local terminology, names no node at all (REQ-053).
+	// The format's refusals come first: a step with no string code, an empty
+	// one, or one outside the local terminology, names no node at all
+	// (REQ-053).
 	if !coded {
 		return fmt.Errorf("%w: %s/careflow_step is not coded with its node's id %s; a careflow step coded otherwise names another node",
 			ErrUnsupportedDatatype, n.flat, n.id)
+	}
+	if code == "" {
+		return fmt.Errorf("%s/careflow_step: %w", n.flat, errEmptyCode("DV_CODED_TEXT"))
 	}
 	switch tid := dc["terminology_id"].(type) {
 	case nil:
@@ -2557,7 +2561,10 @@ func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 		return nil
 	}
 	tid, _ := dc["terminology_id"].(map[string]any)
-	code, _ := dc["code_string"].(string)
+	code, isString := dc["code_string"].(string)
+	if isString && code == "" {
+		return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errEmptyCode("DV_CODED_TEXT"))
+	}
 	label, listed := "", false
 	if tid["value"] == localTerminology {
 		label, listed = m.label(code)
@@ -3133,8 +3140,8 @@ type templateIndex struct {
 	// bare path, to what its pairs give each code ([ordinalCode]).
 	ordinalCodes map[string]map[string]ordinalCode
 	// anyOrdinal holds the compiled path of a DV_ORDINAL node that no
-	// C_DV_ORDINAL constrains, and its bare path: an alternative there
-	// admits any code.
+	// C_DV_ORDINAL constrains, or one that lists no pair, and its bare path:
+	// an alternative there admits any code.
 	anyOrdinal map[string]bool
 	// codedValues maps the compiled path of a DV_CODED_TEXT node, and its
 	// bare path, to what its defining_code constraint gives a coded value
@@ -3484,9 +3491,12 @@ func (x *templateIndex) completeCodedText(dv map[string]any, path string) error 
 		dc["terminology_id"] = map[string]any{"_type": "TERMINOLOGY_ID", "value": terms.terminology}
 	}
 	if _, valued := dv["value"]; !valued {
+		code, isString := dc["code_string"].(string)
+		if isString && code == "" {
+			return errEmptyCode("DV_CODED_TEXT")
+		}
 		text, listed := "", false
 		if tid, _ := dc["terminology_id"].(map[string]any); terms.terminology != "" && tid["value"] == terms.terminology {
-			code, _ := dc["code_string"].(string)
 			text, listed = terms.texts[code], terms.listed[code]
 		}
 		switch {
@@ -3507,31 +3517,63 @@ func (x *templateIndex) completeCodedText(dv map[string]any, path string) error 
 // completeOrdinal is [templateIndex.completeCodedValue] for an ordinal.
 func (x *templateIndex) completeOrdinal(dv map[string]any, path string) error {
 	symbol, _ := dv["symbol"].(map[string]any)
+	_, symbolValued := symbol["value"]
+	_, valued := dv["value"]
+	if symbolValued && valued {
+		return nil
+	}
 	dc, _ := symbol["defining_code"].(map[string]any)
-	code, _ := dc["code_string"].(string)
+	code, isString := dc["code_string"].(string)
+	if isString && code == "" {
+		return errEmptyCode("DV_ORDINAL")
+	}
+	tid, _ := dc["terminology_id"].(map[string]any)
+	named, _ := tid["value"].(string)
+	// A pair completes the ordinal only where it holds its code in the
+	// terminology the body names, if it names one.
+	held := x.ordinalHeld(path, code, named)
 	c, ok := x.ordinalCodeAt(path, code)
+	ok = ok && held
 	// The pairs list codes there and not this one, and no alternative there
 	// admits any code: what it leaves out is a value the template refuses,
 	// not one it fails to determine.
 	missing := errMissingSuffix
-	if codes := x.ordinalCodesAt(path); len(codes) > 0 && !x.ordinalOpenAt(path) {
-		if _, held := codes[code]; !held {
-			missing = errUnlistedCode
-		}
+	if codes := x.ordinalCodesAt(path); len(codes) > 0 && !held && !x.ordinalOpenAt(path) {
+		missing = errUnlistedCode
 	}
-	if _, valued := symbol["value"]; !valued {
+	if !symbolValued {
 		if !ok || c.text == "" {
 			return missing("DV_ORDINAL", "value")
 		}
 		symbol["value"] = c.text
 	}
-	if _, valued := dv["value"]; !valued {
+	if !valued {
 		if !ok {
 			return missing("DV_ORDINAL", "ordinal")
 		}
 		dv["value"] = c.value
 	}
 	return nil
+}
+
+// ordinalHeld reports whether the C_DV_ORDINAL pairs at path, looked up as
+// [templateIndex.ordinalTerminologies] looks them up, hold code in the
+// terminology named, or in any where named is "". A pair whose alternatives
+// disagree on its terminology holds the code in each.
+func (x *templateIndex) ordinalHeld(path, code, named string) bool {
+	for p, t := range x.ordinalTerminologies(path) {
+		if p.code == code && (named == "" || t == "" || t == named) {
+			return true
+		}
+	}
+	return false
+}
+
+// errEmptyCode refuses a coded value of rmType whose |code is empty, which
+// RM CODE_PHRASE (Code_string_valid) forbids: the format refuses it before the
+// template is asked whether it lists the code.
+func errEmptyCode(rmType string) error {
+	return fmt.Errorf("%w: %s carries an empty |code", ErrUnsupportedDatatype, rmType)
 }
 
 // errUnlistedCode refuses a coded value of rmType that leaves out its suffix
@@ -3924,7 +3966,8 @@ func buildTemplateIndex(c *templatecompile.Compiled) *templateIndex {
 			if bare := bareAQLPath(path); bare != path {
 				x.addOrdinals(bare, n, ord)
 			}
-		} else if n.RMTypeName() == "DV_ORDINAL" {
+		}
+		if ord, ok := n.PrimitiveConstraint().(constraints.CDvOrdinal); (ok && len(ord.Values) == 0) || (!ok && n.RMTypeName() == "DV_ORDINAL") {
 			path := n.AQLPath()
 			x.anyOrdinal[path] = true
 			x.anyOrdinal[bareAQLPath(path)] = true

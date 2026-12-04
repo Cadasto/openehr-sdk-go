@@ -469,7 +469,8 @@ partially or silently accepted.
   texts give it no text. What they do not give stays a missing required suffix, refused naming
   the key of the leaf or the bound, except for a code the pairs there do not hold, a value the
   template refuses (`ErrTemplateConstraint`) unless an alternative there is a `DV_ORDINAL` no
-  `C_DV_ORDINAL` constrains. A
+  `C_DV_ORDINAL` constrains or one that lists no pair; pairs that hold the code only in another
+  terminology than the body's `\|terminology` complete nothing. A
   `\|raw` ordinal keeps its own terminology, encode still writes a
   non-local ordinal as `\|raw`, since it cannot know the decode will have the template, and a
   `DV_SCALE` symbol takes its `\|terminology` and is otherwise `local`: the compiled template
