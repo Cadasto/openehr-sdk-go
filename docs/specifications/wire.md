@@ -960,6 +960,7 @@ Decode **MUST** refuse, naming the key and wrapping `simplified.ErrUnsupportedDa
 - a `ctx/work_flow_id` that none of `|id_scheme`, `ctx/id_scheme` and `ctx/id_namespace` gives a scheme (GENERIC_ID `scheme` is mandatory).
 
 The times that stand behind `ctx/action_time` and `ctx/history_origin`, the start time and the earliest event time, reach an ACTION and a HISTORY only in a decode given the template (*What the compiled template supplies*, below).
+A current state from `ctx/` beside a careflow step the body spells, whose current states do not hold it, is not refused here: validation judges the pair.
 A key with a suffix or an index the table does not give it is unmatched content, and so is every other `ctx/` key this section does not name (§ REQ-170).
 Encode writes none of these keys, nor `ctx/composer_id`, `ctx/id_scheme` or `ctx/id_namespace`, and writes each value at its own key instead.
 Writing one would add or change data on the way back: a reader spreads a default over every target the body leaves empty, the reference implementation spreads the links over every LOCATABLE, and the two reference keys qualify every reference a `ctx/` key builds.

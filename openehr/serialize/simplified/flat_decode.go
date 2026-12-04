@@ -410,6 +410,12 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err := applyContext(compJSON, ci, composerJSON, budget); err != nil {
 		return nil, err
 	}
+	// The ctx/ entry defaults fill what the body leaves out, in both modes,
+	// before the template's completion supplies the times behind
+	// ctx/action_time and ctx/history_origin (REQ-053).
+	if err := applyEntryDefaults(compJSON, ci.entry, budget); err != nil {
+		return nil, err
+	}
 	// Conformant mode (a template was supplied, so tmpl is non-nil): every key
 	// is placed, so each rebuilt node gets the required structures with no
 	// member the formats have no key for (REQ-053); then the RM-mandatory
@@ -762,18 +768,25 @@ var (
 	ctxIdentifierFields    = map[string]bool{"issuer": true, "assigner": true, "id": true, "type": true}
 )
 
-// ctxFields are the ctx/ keys the decode reads into context (REQ-053). Any
-// other ctx/ key is unmatched content (REQ-170), except [ctxSettingBare],
-// [ctxSettingTerminology] and the participation keys [ctxParticipationKey]
-// reads.
-var ctxFields = map[string]bool{
-	"ctx/language": true, "ctx/territory": true,
-	"ctx/composer_name": true, "ctx/composer_self": true, ctxComposerID: true,
-	"ctx/time":         true,
-	"ctx/setting|code": true, "ctx/setting|value": true,
-	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true, ctxFacilityID: true,
-	ctxIDNamespace: true, ctxIDScheme: true,
-}
+// ctxFields are the ctx/ keys the decode reads into context (REQ-053), the
+// entry defaults among them ([ctxEntryKeys]). Any other ctx/ key is unmatched
+// content (REQ-170), except [ctxSettingBare], [ctxSettingTerminology], the
+// participation keys [ctxParticipationKey] reads and the link keys
+// [ctxLinkKey] reads.
+var ctxFields = func() map[string]bool {
+	fields := map[string]bool{
+		"ctx/language": true, "ctx/territory": true,
+		"ctx/composer_name": true, "ctx/composer_self": true, ctxComposerID: true,
+		"ctx/time":         true,
+		"ctx/setting|code": true, "ctx/setting|value": true,
+		ctxEndTime: true, ctxLocation: true, ctxFacilityName: true, ctxFacilityID: true,
+		ctxIDNamespace: true, ctxIDScheme: true,
+	}
+	for _, key := range ctxEntryKeys {
+		fields[key] = true
+	}
+	return fields
+}()
 
 // ctxKeyRead reports whether key is a ctx/ key the decode reads, rather than
 // unmatched content (REQ-170).
@@ -781,8 +794,11 @@ func ctxKeyRead(key string) bool {
 	if ctxFields[key] || key == ctxSettingBare || key == ctxSettingTerminology {
 		return true
 	}
-	_, isParticipation, _ := ctxParticipationKey(key)
-	return isParticipation
+	if _, isParticipation, _ := ctxParticipationKey(key); isParticipation {
+		return true
+	}
+	_, _, isLink, _ := ctxLinkKey(key)
+	return isLink
 }
 
 // ctxPartKey is a ctx/ participation key as [ctxParticipationKey] reads it:
@@ -1189,17 +1205,33 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 				}
 				continue
 			}
+			// A ctx/link key is one suffix of the LINK its index names,
+			// recorded as written, so its index reads as `_link:N`'s does
+			// (REQ-053).
+			if _, _, isLink, err := ctxLinkKey(key); isLink {
+				if err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				if val == nil {
+					continue
+				}
+				if err := putCtx(ctx, ctxOrigin, key, val, key); err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				continue
+			}
 			if key != ctxSettingBare && key != ctxSettingTerminology && !ctxFields[key] {
 				sink.add(key)
 				continue
 			}
 			// A ctx/ field the decode reads that holds null is absent
-			// (REQ-053): a null ctx/language is a missing one. ctx/time
-			// and ctx/end_time spell DV_DATE_TIMEs, so a "" there is
-			// absent as a "" at their real paths is (below), and neither
-			// spelling's "" disagrees with the other's time. Every other
-			// ctx/ field keeps its reading of "".
-			if val == nil || ((key == "ctx/time" || key == ctxEndTime) && val == "") {
+			// (REQ-053): a null ctx/language is a missing one. ctx/time,
+			// ctx/end_time, ctx/action_time and ctx/history_origin spell
+			// DV_DATE_TIMEs, so a "" there is absent as a "" at their real
+			// paths is (below), and neither spelling's "" disagrees with
+			// the other's time. Every other ctx/ field keeps its reading of
+			// "".
+			if val == nil || (ctxDateTimeField(key) && val == "") {
 				continue
 			}
 			if key == ctxSettingBare {
@@ -1516,6 +1548,9 @@ type ctxInfo struct {
 	refs                                            ctxRefs
 	composerRef, facilityRef                        map[string]any
 	composerIDLabel, facilityIDLabel, facilityIDKey string
+	// entry holds what the ctx/ entry defaults give their targets
+	// ([applyEntryDefaults]).
+	entry entryDefaults
 }
 
 // buildsContext reports whether ci carries a field that builds an
@@ -1545,8 +1580,15 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 		return ci, err
 	}
 	participations := make(map[int]map[string]ctxParticipationField)
+	var entry ctxEntryFields
 	for _, key := range slices.Sorted(maps.Keys(ctx)) {
 		val, label := ctx[key], ctxSpelling(origin, key)
+		if _, _, isLink, _ := ctxLinkKey(key); isLink || slices.Contains(ctxEntryKeys, key) {
+			if err = entry.read(key, label, val); err != nil {
+				return ci, err
+			}
+			continue
+		}
 		if pk, isParticipation, _ := ctxParticipationKey(key); isParticipation {
 			var s string
 			if s, err = ctxString(label, val); err != nil {
@@ -1629,6 +1671,9 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 	if ci.participations, err = ctxParticipations(participations, &ci.refs); err != nil {
 		return ci, err
 	}
+	if ci.entry, err = entry.build(&ci.refs); err != nil {
+		return ci, err
+	}
 	// Half of the ctx/setting pair, in either spelling, is completed from the
 	// openEHR setting group, as a bare ctx/setting is ([putBareSetting]) —
 	// REQ-053: |code alone takes its member's rubric, and |value alone its
@@ -1686,6 +1731,16 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 			ErrUnknownPath, ctxSpelling(origin, "ctx/composer_self"), ctxSpelling(origin, "ctx/composer_name"))
 	}
 	return ci, nil
+}
+
+// ctxDateTimeField reports whether key is a ctx/ field that spells a
+// DV_DATE_TIME, whose "" is absent.
+func ctxDateTimeField(key string) bool {
+	switch key {
+	case "ctx/time", ctxEndTime, ctxActionTime, ctxHistoryOrigin:
+		return true
+	}
+	return false
 }
 
 // ctxString asserts a ctx/ value is a JSON string, failing loudly otherwise.

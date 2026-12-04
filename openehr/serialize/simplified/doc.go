@@ -60,13 +60,32 @@
 // its "|issuer:M", "|assigner:M" and "|type:M" companions, one identifier per
 // M.
 //
-// ctx/composer_id, ctx/participation_id and ctx/health_care_facility|id each
-// build a reference of type PARTY: its namespace is ctx/id_namespace, which
-// decode requires beside them, and its id a GENERIC_ID whose scheme is
-// ctx/id_scheme, else ctx/id_namespace. ctx/id_namespace also fills the
-// namespace of every party reference, work flow id and guideline id the body
-// spells without one; ctx/id_scheme fills nothing the body spells. Encode
-// writes none of these keys, and each reference at its own key.
+// ctx/composer_id, ctx/participation_id, ctx/health_care_facility|id and
+// ctx/provider_id each build a reference of type PARTY: its namespace is
+// ctx/id_namespace, which decode requires beside them, and its id a
+// GENERIC_ID whose scheme is ctx/id_scheme, else ctx/id_namespace.
+// ctx/id_namespace also fills the namespace of every party reference, work
+// flow id and guideline id the body spells without one; ctx/id_scheme fills
+// nothing the body spells. Encode writes none of these keys, and each
+// reference at its own key.
+//
+// Decode also reads the entry defaults, as the reference implementation does,
+// and gives each value to every target the body leaves without one:
+// ctx/provider_name and ctx/provider_id to each entry's provider;
+// ctx/work_flow_id|id, "|id_scheme", "|namespace" and "|type" to each entry's
+// work flow id, whose id is a GENERIC_ID, its scheme ctx/id_scheme, else
+// ctx/id_namespace, and its namespace ctx/namespace, else ctx/id_namespace,
+// where the suffixes give neither; ctx/action_time to each ACTION's time;
+// ctx/action_ism_transition_current_state, an instruction state's code or
+// rubric, to each ACTION's current state, with an ISM transition built where
+// the body spells none; ctx/activity_timing to each ACTIVITY's timing, in the
+// formalism "timing"; ctx/history_origin to the origin of each OBSERVATION's
+// histories; ctx/instruction_narrative to each INSTRUCTION's narrative; and
+// ctx/link:N|meaning, "|type" and "|target" to the composition's links, one
+// link per index, where the body gives the composition none. An ACTION, an
+// ACTIVITY or an INSTRUCTION that neither the body nor these keys give a
+// current state, a timing or a narrative gets none. Encode writes none of
+// these keys either.
 //
 // The format gives a body without ctx/time the current time, but decode reads
 // no clock. With [WithTemplate], [WithDefaultTime] passes it one: a body with

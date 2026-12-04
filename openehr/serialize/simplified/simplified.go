@@ -108,9 +108,11 @@ func (c decodeConfig) tracked() bool {
 // (HISTORY.origin, EVENT.time, ENTRY language/encoding/subject,
 // EVENT_CONTEXT.setting, …) are completed from ctx defaults and RM
 // conventions; these are synthesised defaults, not recovered data. A
-// HISTORY whose "<observation>/history_origin" the body leaves out takes the
-// earliest time its own events carry, compared as instants, else the start
-// time, and an event with no time takes its HISTORY's origin. An ACTIVITY
+// HISTORY whose origin neither "<observation>/history_origin" nor
+// ctx/history_origin gives takes the earliest time its own events carry,
+// compared as instants, else the start time, and an event with no time takes
+// its HISTORY's origin. An ACTION whose time neither the body nor
+// ctx/action_time gives takes the start time. An ACTIVITY
 // with no action_archetype_id takes the one the instance generator writes on
 // its own template node: the default /.*/ where the first C_STRING that node
 // allows on that attribute lists no string and admits it, as one with
@@ -148,9 +150,11 @@ func WithTemplate(c *templatecompile.Compiled) Option {
 // object's time member in STRUCTURED, or at "<root>/context/start_time"; an
 // empty or null value there carries none. Decode then reads the body as if
 // its ctx/time held t, in UTC and to the second: t is the context's
-// start_time, the time of an ACTION the body gives none, and the origin of a
-// HISTORY whose events carry no time, which its events then take (see
-// [WithTemplate]); the context it builds takes the 238|other care setting.
+// start_time, the time of an ACTION that neither the body nor
+// ctx/action_time gives one, and the origin of a HISTORY whose events carry
+// no time and that neither the body nor ctx/history_origin gives one, which
+// its events then take (see [WithTemplate]); the context it builds takes the
+// 238|other care setting.
 //
 // On a composition whose category is 431|persistent, the one the body spells
 // or else the one the template fixes, t builds no EVENT_CONTEXT. It still
