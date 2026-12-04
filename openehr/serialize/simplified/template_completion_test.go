@@ -14,6 +14,7 @@ package simplified_test
 
 import (
 	"bytes"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -266,13 +267,31 @@ func wantMissingSuffix(t *testing.T, wt *webtemplate.WebTemplate, tc refusalCase
 		t.Fatalf("UnmarshalFlat(%v) = %s, want it refused: %s", tc.leaves, canonicalComposition(t, comp), tc.reason)
 	}
 	wantRefusal(t, err, simplified.ErrUnsupportedDatatype, `"`+tc.key+`"`, tc.reason)
+	if errors.Is(err, simplified.ErrTemplateConstraint) {
+		t.Errorf("err = %v matches ErrTemplateConstraint; a missing required suffix the template does not determine is the format's refusal", err)
+	}
+}
+
+// wantTemplateRefusal decodes body against wt with opts and checks the decode
+// refuses it as a value the template refuses, matching ErrTemplateConstraint
+// and ErrUnsupportedDatatype, as tc says.
+func wantTemplateRefusal(t *testing.T, wt *webtemplate.WebTemplate, tc refusalCase, opts ...simplified.Option) {
+	t.Helper()
+	comp, err := simplified.UnmarshalFlat(mustJSON(t, completionBody(tc.leaves)), wt, opts...)
+	if err == nil {
+		t.Fatalf("UnmarshalFlat(%v) = %s, want it refused: %s", tc.leaves, canonicalComposition(t, comp), tc.reason)
+	}
+	wantRefusal(t, err, simplified.ErrUnsupportedDatatype, `"`+tc.key+`"`, tc.reason)
+	wantRefusal(t, err, simplified.ErrTemplateConstraint)
 }
 
 // TestREQ053TemplateCompletionRefusesWhatItDoesNotDetermine — REQ-053,
 // REQ-170: with the template, a coded text whose |terminology is absent and
 // that the template does not determine is refused as a missing required
-// suffix, and so is a |value or an |ordinal the template does not determine;
-// each refusal names the FLAT key.
+// suffix, and so is a |value or an |ordinal the template does not determine
+// where it lists no code there. Where it lists codes there and not the
+// body's code in the body's terminology, the |value or |ordinal left out is a
+// value the template refuses. Each refusal names the FLAT key.
 func TestREQ053TemplateCompletionRefusesWhatItDoesNotDetermine(t *testing.T) {
 	wt, compiled := shorthandTarget(t)
 	const (
@@ -286,33 +305,39 @@ func TestREQ053TemplateCompletionRefusesWhatItDoesNotDetermine(t *testing.T) {
 			key:    obsText, reason: missingTerminology,
 		},
 		{
-			name:   "a code outside the code list",
-			leaves: map[string]any{contextCoded + "|code": "at0099"},
-			key:    contextCoded, reason: missingValue,
-		},
-		{
 			name:   "a local code and no code list",
 			leaves: map[string]any{obsCoded + "|code": "at0006"},
 			key:    obsCoded, reason: missingValue,
 		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wantMissingSuffix(t, wt, tc, simplified.WithTemplate(compiled))
+		})
+	}
+	for _, tc := range []refusalCase{
+		{
+			name:   "a code outside the code list",
+			leaves: map[string]any{contextCoded + "|code": "at0099"},
+			key:    contextCoded, reason: "DV_CODED_TEXT leaves out |value",
+		},
 		{
 			name:   "a listed code in another terminology",
 			leaves: map[string]any{contextCoded + "|code": "at0007", contextCoded + "|terminology": "SNOMED-CT"},
-			key:    contextCoded, reason: missingValue,
+			key:    contextCoded, reason: "DV_CODED_TEXT leaves out |value",
 		},
 		{
 			name:   "an ordinal code outside the pairs",
 			leaves: map[string]any{obsOrdinal + "|code": "at0099"},
-			key:    obsOrdinal, reason: "DV_ORDINAL missing required |value",
+			key:    obsOrdinal, reason: "DV_ORDINAL leaves out |value",
 		},
 		{
 			name:   "an ordinal code outside the pairs, with its value",
 			leaves: map[string]any{obsOrdinal + "|code": "at0099", obsOrdinal + "|value": "ord9"},
-			key:    obsOrdinal, reason: "DV_ORDINAL missing required |ordinal",
+			key:    obsOrdinal, reason: "DV_ORDINAL leaves out |ordinal",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			wantMissingSuffix(t, wt, tc, simplified.WithTemplate(compiled))
+			wantTemplateRefusal(t, wt, tc, simplified.WithTemplate(compiled))
 		})
 	}
 }
@@ -632,7 +657,7 @@ func intervalOrdinalTemplate(t *testing.T) (wt *webtemplate.WebTemplate, compile
 // leaf ordinal is: a bound that carries |code alone, or |code with one of
 // |value and |ordinal, takes the rest from the C_DV_ORDINAL pairs of its
 // bound, in FLAT and in STRUCTURED. What the bound gives is kept. A code the
-// pairs do not hold is refused as a missing required suffix naming the
+// pairs do not hold is refused as a value the template refuses naming the
 // bound's key, and without the template a bound needs all three suffixes.
 func TestREQ053TemplateCompletesIntervalOrdinalBounds(t *testing.T) {
 	wt, compiled, key, path := intervalOrdinalTemplate(t)
@@ -686,17 +711,19 @@ func TestREQ053TemplateCompletesIntervalOrdinalBounds(t *testing.T) {
 	}
 	withTemplate := simplified.WithTemplate(compiled)
 	for _, tc := range []struct {
-		name   string
-		bounds map[string]any
-		reason string
-		opts   []simplified.Option
+		name     string
+		bounds   map[string]any
+		reason   string
+		template bool
+		opts     []simplified.Option
 	}{
-		{"without the template", map[string]any{key + "/lower|code": "at0047"}, "DV_ORDINAL missing required |value", nil},
-		{"a code outside the pairs", map[string]any{key + "/lower|code": "at0099"}, "DV_ORDINAL missing required |value", []simplified.Option{withTemplate}},
+		{"without the template", map[string]any{key + "/lower|code": "at0047"}, "DV_ORDINAL missing required |value", false, nil},
+		{"a code outside the pairs", map[string]any{key + "/lower|code": "at0099"}, "DV_ORDINAL leaves out |value", true, []simplified.Option{withTemplate}},
 		{
 			"a code outside the pairs, with its value",
 			map[string]any{key + "/lower|code": "at0099", key + "/lower|value": "x"},
-			"DV_ORDINAL missing required |ordinal",
+			"DV_ORDINAL leaves out |ordinal",
+			true,
 			[]simplified.Option{withTemplate},
 		},
 	} {
@@ -706,6 +733,9 @@ func TestREQ053TemplateCompletesIntervalOrdinalBounds(t *testing.T) {
 				t.Fatalf("UnmarshalFlat(%v) = %s, want it refused: %s", tc.bounds, canonicalComposition(t, comp), tc.reason)
 			}
 			wantRefusal(t, err, simplified.ErrUnsupportedDatatype, `"`+key+`/lower"`, tc.reason)
+			if got := errors.Is(err, simplified.ErrTemplateConstraint); got != tc.template {
+				t.Errorf("errors.Is(err, ErrTemplateConstraint) = %v, want %v; err = %v", got, tc.template, err)
+			}
 		})
 	}
 }

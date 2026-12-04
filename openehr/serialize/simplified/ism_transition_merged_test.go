@@ -136,8 +136,8 @@ func TestREQ053MergedIsmTransitionDecodesReferenceSpelling(t *testing.T) {
 // for its code. A careflow step there is never refused for its code: encode no
 // longer moves a transition between nodes, so a code the input does not list,
 // another step's code, and a terminology other than `local` are kept as
-// written, for validation to judge. A code whose value the input does not
-// give and the body leaves out is a missing `|value`, refused naming the key.
+// written, for validation to judge. A code the input does not list, with no
+// `|value`, is a value the template refuses, refused naming the key.
 func TestREQ053MergedCareflowStepCompletion(t *testing.T) {
 	wt, compiled := conformanceWT(t)
 	const step = conformanceIsm + "/careflow_step"
@@ -180,8 +180,8 @@ func TestREQ053MergedCareflowStepCompletion(t *testing.T) {
 	for mode, opts := range modes {
 		t.Run("an unlisted code with no value/"+mode, func(t *testing.T) {
 			_, err := UnmarshalFlat(mustJSON(t, rmattrBody(unlisted)), wt, opts...)
-			if !errors.Is(err, ErrUnsupportedDatatype) {
-				t.Fatalf("UnmarshalFlat (%s) = %v, want ErrUnsupportedDatatype", mode, err)
+			if !errors.Is(err, ErrUnsupportedDatatype) || !errors.Is(err, ErrTemplateConstraint) {
+				t.Fatalf("UnmarshalFlat (%s) = %v, want ErrTemplateConstraint and ErrUnsupportedDatatype", mode, err)
 			}
 			if msg := err.Error(); !strings.Contains(msg, step) || !strings.Contains(msg, "|value") {
 				t.Errorf("err = %q, want it to name %s and its missing |value", msg, step)
@@ -659,8 +659,8 @@ func TestREQ111ReusedSiblingsSettleTheirOwnIsmTransition(t *testing.T) {
 			t.Run(pin+"/another step's code", func(t *testing.T) {
 				keys := mergeRMAttr(stateKeys(ism, "524"), map[string]any{ism + "/careflow_step|code": "at0006", ism + "/careflow_step|value": "x"})
 				_, err := siblingCareflowStep(t, wt, pin, keys)
-				if !errors.Is(err, ErrUnsupportedDatatype) {
-					t.Fatalf("UnmarshalFlat = %v, want ErrUnsupportedDatatype", err)
+				if !errors.Is(err, ErrUnsupportedDatatype) || !errors.Is(err, ErrTemplateConstraint) {
+					t.Fatalf("UnmarshalFlat = %v, want ErrTemplateConstraint and ErrUnsupportedDatatype", err)
 				}
 				if !strings.Contains(err.Error(), ism+"/careflow_step") {
 					t.Errorf("err = %q, want it to name %s/careflow_step", err, ism)

@@ -196,7 +196,7 @@
 // one the symbol is in local, or, with [WithTemplate], in the terminology the
 // template's ordinal list gives its code and value. With [WithTemplate], an
 // ordinal's "|terminology" that names another terminology than that list
-// gives its code and value is refused with [ErrUnsupportedDatatype]. Encode
+// gives its code and value is refused with [ErrTemplateConstraint]. Encode
 // writes no "|terminology": an ordinal or a scale coded outside local rides
 // "|raw".
 //
@@ -248,6 +248,17 @@
 // :index, a second |suffix or a segment after its |suffix. A value that does not fit its RM attribute, one the
 // canonical-JSON decode of that attribute would refuse, is refused with
 // [ErrUnsupportedDatatype] naming the FLAT key.
+//
+// A value the format admits and the template at its position does not is
+// refused with [ErrTemplateConstraint], which also matches
+// [ErrUnsupportedDatatype]: a lone |other at a coded text leaf whose Web
+// Template inputs are all closed, and, with [WithTemplate], a coded text's
+// |value or an ordinal's |value or |ordinal left out where the template lists
+// codes there and not the body's code. A |value or |ordinal left out where
+// the template lists no code there, or its alternatives disagree, stays a
+// missing required suffix. Where one leaf breaks a format rule and a template
+// rule, the format rule is reported, so |other beside another suffix is a
+// misused suffix whatever the value set.
 //
 // A JSON null held by a key the decode reads is absent, never the zero of its
 // type: a leaf whose keys are all null is not built, a null ctx/ field is a

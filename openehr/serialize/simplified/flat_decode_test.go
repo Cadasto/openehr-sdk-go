@@ -85,8 +85,10 @@ func TestDvFromSuffixesStrict(t *testing.T) {
 		t.Error("|raw fragment without string _type should be rejected")
 	}
 	// D5 — |other requires an open value-set.
-	if _, err := dvFromSuffixes("DV_CODED_TEXT", false, map[string]any{"other": "free"}, nil); !errors.Is(err, ErrUnsupportedDatatype) {
-		t.Error("|other on a closed list should be rejected")
+	// Away from a Web Template leaf no template closes the value set, so the
+	// refusal is the format's (REQ-053).
+	if _, err := dvFromSuffixes("DV_CODED_TEXT", false, map[string]any{"other": "free"}, nil); !errors.Is(err, ErrUnsupportedDatatype) || errors.Is(err, ErrTemplateConstraint) {
+		t.Errorf("|other on a closed list: err = %v, want ErrUnsupportedDatatype and not ErrTemplateConstraint", err)
 	}
 	if _, err := dvFromSuffixes("DV_CODED_TEXT", true, map[string]any{"other": "free"}, nil); err != nil {
 		t.Errorf("|other on an open list should be accepted: %v", err)

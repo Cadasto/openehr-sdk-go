@@ -482,6 +482,7 @@ requirements:
       - openehr/serialize/simplified/coded_name_corpus_test.go
       - openehr/serialize/simplified/coded_name_internal_test.go
       - openehr/serialize/simplified/coded_name_test.go
+      - openehr/serialize/simplified/coded_terms_internal_test.go
       - openehr/serialize/simplified/completion_defaults_test.go
       - openehr/serialize/simplified/composer_test.go
       - openehr/serialize/simplified/composition_name_test.go
@@ -536,6 +537,7 @@ requirements:
       - openehr/serialize/simplified/structured_ctx_test.go
       - openehr/serialize/simplified/structured_test.go
       - openehr/serialize/simplified/template_completion_test.go
+      - openehr/serialize/simplified/template_constraint_test.go
       - openehr/serialize/simplified/template_defaults_test.go
       - openehr/serialize/simplified/template_index_cache_test.go
       - openehr/serialize/simplified/template_order_test.go

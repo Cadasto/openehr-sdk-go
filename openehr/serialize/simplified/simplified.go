@@ -245,7 +245,32 @@ var (
 	// HIER_OBJECT_ID). Those families have no |raw carrier, so there is
 	// nothing to fall back to. The codec fails rather than silently omitting
 	// or mistyping a value.
+	//
+	// A decode refusal of a value the format admits and the template at its
+	// position does not also matches [ErrTemplateConstraint].
 	ErrUnsupportedDatatype = errors.New("simplified: unsupported datatype")
+	// ErrTemplateConstraint is returned by FLAT and STRUCTURED decode, in
+	// every mode, for a value the format admits and the template at its
+	// position refuses:
+	//   - `|other` at a coded text leaf whose Web Template value sets are all
+	//     closed;
+	//   - with [WithTemplate], a coded text or an ordinal that leaves out its
+	//     `|value` or `|ordinal` where the template lists codes there and not
+	//     the body's code in the body's terminology, and an ordinal
+	//     `|terminology` the template's code and value pairs contradict;
+	//   - a careflow step at an archetyped ISM transition node coded with a
+	//     code other than the node's id, and one with no `|value` at an
+	//     ACTION's in-context ISM transition node whose code that node does
+	//     not list.
+	//
+	// It also matches [ErrUnsupportedDatatype], so a check for that sentinel
+	// matches these refusals as before. A check for this one tells a body the
+	// template refuses from one the format refuses, such as a malformed key
+	// or value, a misused suffix or a missing required suffix the template
+	// does not determine. Where one leaf breaks a format rule and a template
+	// rule, decode reports the format rule: `|other` beside another suffix is
+	// a misused suffix whatever the template says. Encode never returns it.
+	ErrTemplateConstraint error = templateConstraintError{}
 	// ErrMissingContext is returned when mandatory context (ctx/language,
 	// ctx/territory) is absent on decode.
 	ErrMissingContext = errors.New("simplified: missing mandatory context")
@@ -262,6 +287,15 @@ func (notModelledError) Error() string { return "simplified: path not modelled" 
 
 // Unwrap returns [ErrUnknownPath].
 func (notModelledError) Unwrap() error { return ErrUnknownPath }
+
+// templateConstraintError is the type of [ErrTemplateConstraint]: a sentinel
+// with text of its own that also matches [ErrUnsupportedDatatype].
+type templateConstraintError struct{}
+
+func (templateConstraintError) Error() string { return "simplified: value refused by template" }
+
+// Unwrap returns [ErrUnsupportedDatatype].
+func (templateConstraintError) Unwrap() error { return ErrUnsupportedDatatype }
 
 // MarshalFlat is implemented in flat_encode.go.
 // UnmarshalFlat is implemented in flat_decode.go.

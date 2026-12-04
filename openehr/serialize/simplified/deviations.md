@@ -83,15 +83,18 @@ Concretely:
 
   - **The merged in-context node.** A careflow step that names no terminology (none, null or
     blank) takes `local`; one with no `|value` takes the label the node's `careflow_step` input
-    lists for its code where it is coded in `local`, and is otherwise a missing `|value`. A
-    careflow step there is never refused for its code: encode moves no transition between nodes,
-    so it is kept as written for validation to judge. A body that spells no careflow step gets the
+    lists for its code where it is coded in `local`. Otherwise it is a value the template refuses
+    (`ErrTemplateConstraint`) where the input does not list its code in `local`, and a missing
+    `|value` where it lists the code with no label. A careflow step that carries its `|value` is
+    never refused for its code: encode moves no transition between nodes, so it is kept as written
+    for validation to judge. A body that spells no careflow step gets the
     one input item whose `currentStates` hold its current state's `openehr` code, as a `local`
     code with the item's label; none where no item, or more than one, holds it.
   - **An archetyped per-step node.** A transition without a careflow step gets the one the node
     names (the node id as a `local` code, the node's Web Template name as its value); a careflow
-    step that names no terminology takes `local`, and one coded otherwise is
-    `ErrUnsupportedDatatype` (the **Decode** item below).
+    step that names no terminology takes `local`; one coded with another code is
+    `ErrTemplateConstraint`, and one in another terminology `ErrUnsupportedDatatype` (the
+    **Decode** item below).
   - **An in-context node that merges no archetyped one.** Decode gives the transition no
     careflow step, and rebuilds no transition for a body that spells no state, since it invents
     none.
@@ -236,8 +239,10 @@ Concretely:
   bound datatype to read with),
   a suffix of `language`, `territory`, `context/setting` or `context/start_time` that the leaf's
   datatype has but its `ctx/` form cannot carry (`ErrUnsupportedDatatype` naming the key and the
-  `ctx/` form), and malformed matched content. That is a misused `\|raw`/`\|other` or a `\|other`
-  on a closed value-set (`ErrUnsupportedDatatype`), a missing **required** suffix (an error, not a
+  `ctx/` form), and malformed matched content. That is a misused `\|raw`/`\|other`
+  (`ErrUnsupportedDatatype`), or a lone `\|other` at a leaf whose Web Template inputs are all
+  closed (`ErrTemplateConstraint`, which also matches `ErrUnsupportedDatatype`; `\|other` beside
+  another suffix is the misuse whatever the value set), a missing **required** suffix (an error, not a
   coerced zero value; a `null` one beside a present key of its leaf among them, since a null
   reads as absent, so `\|magnitude: null` beside a unit is a quantity without a magnitude, never
   one of 0; a bare value alone at a leaf whose datatype has no bare spelling, such as a
@@ -315,10 +320,10 @@ Concretely:
   An ISM transition rebuilt at an `ism_transition[atNNNN]` node without a
   careflow step gets the one the node names (the node id as a `local` code, the node's Web
   Template name as its value); a careflow step that names no terminology (none, null or blank)
-  takes `local`, and one coded otherwise (another code, another terminology, or a
-  `terminology_id` of another shape) is `ErrUnsupportedDatatype`. At the merged in-context
-  `ism_transition` node a careflow step is never refused for its code (the ISM transition note
-  in § Fail-loud posture).
+  takes `local`; one coded with another code is `ErrTemplateConstraint`, and one in another
+  terminology, or with a `terminology_id` of another shape, is `ErrUnsupportedDatatype`. At the
+  merged in-context `ism_transition` node a careflow step that carries its `\|value` is never
+  refused for its code (the ISM transition note in § Fail-loud posture).
   Keys that reach two Web Template nodes standing for one single-valued RM attribute (two
   transition nodes of one ACTION, the in-context node and a per-step one among them) are
   `ErrUnknownPath`, never merged into one object.
@@ -388,7 +393,7 @@ partially or silently accepted.
 | Underscore-prefixed RM attributes — **rest deferred**: FEEDER_AUDIT_DETAILS' `other_details` (an ITEM_STRUCTURE), named by the spec and **unexercised by the pinned corpus**: no fixture supplies a decodable value grammar for it. `_wf_definition` (INSTRUCTION) was in this row until 2026-11-10: ITS-REST 1.1.0 *Simplified Formats* § INSTRUCTION types it DV_PARSABLE and the corpus spells it, so it is carried now (the landed row above). `_instruction_details` (ACTION) was in it until 2026-11-16: EHRbase writes it on every ACTION and the corpus spells it, so it is carried now (the landed row above). | Refused loudly on both sides, in every mode, and therefore visible in the PROBE-086 census: each key resolves but has no carrier (REQ-170). `other_details` is refused through a typed refusal naming the key and the deferral. `ism_transition/_reason:N` left this row on 2026-11-11: the Web Template now gives every ACTION the in-context `ism_transition` node, and the family is carried at any ISM transition node (the landed row above). **`_identifier:N` is deliberately not a router family**: every position that reaches a party reaches its identifier list through the party grammar, so `<entry>/_identifier:N` names no family and is unmatched content (`ErrUnknownPath` under `WithStrict`). Since Phase C3 every other underscore family the corpus writes is carried. | Deferred |
 | An `ELEMENT` with **value types**: one with two or more value alternatives other than the coded-text and free-text pair, or none, which the Web Template gives a node with one child per alternative, `<type>_value` ([REQ-053 § ELEMENT value types](../../../docs/specifications/wire.md#element-value-types)). | Both directions, FLAT and STRUCTURED. The value is spelled under the child of its type, in that datatype's grammar, its value decorations included (`<element>/quantity_value/_normal_range/…`). The ELEMENT's own `_uid`, `_link:N`, `_feeder_audit`, `_null_flavour` and `_null_reason` are spelled at the ELEMENT; under a child they are unmatched content. Encode writes the value under the first child whose type is the value's own, else a DV_CODED_TEXT under the first DV_TEXT child in the coded-text suffixes, and an interval whose bounds name no type (one open at both ends) under the first interval child, else as `\|raw` under the first child. That last one is a **deviation**: the reference writes no key for a value whose type matches no child. Decode reads a key at the ELEMENT itself (bare, suffixed, a sub-path, `\|raw` or a value decoration) as the same key under its first child: earlier releases gave such an ELEMENT one leaf of its first type and spelled it there. Keys that reach two children of one ELEMENT, or the ELEMENT itself and a child, are refused with `ErrUnknownPath` naming both, never merged; only keys the decode reads count, so a null key or an unmatched one reaches no child. A child id the Web Template does not give the ELEMENT is unmatched content: an interval child is read as `interval_of_<type>_value` alone, and the reference code's `interval<dv_…>_value` resolves nothing. The children share the ELEMENT's `/value` path by design and are not reused siblings (§ Conformance). **This changed decoded and emitted bytes.** Before 2026-11-11 such an ELEMENT was one leaf of its first type: a value of another type rode `\|raw`, the reference's and the CNF data's `<type>_value` keys were unmatched content, and an ELEMENT constraining no value had no node, so its keys were unmatched too. Pinned by `element_alternatives_test.go`. | landed (issue 425, 2026-11-11) |
 | `\|raw` escape hatch (canonical fragment for exotic/decorated datatypes) | Supported both directions: encode emits `\|raw` for non-core or decorated `DV_*`; decode accepts a `\|raw` fragment that carries a string `_type` and is not combined with any other suffix; encode stamps the fragment with the value's **dynamic** type when it can classify it. On decode, `\|raw` is **not** checked against the leaf's Web Template constraint (an explicit bypass) — a documented relaxation. It **is** checked against the RM attribute it fills (REQ-053, a value must fit its attribute): its `_type` must name that attribute's declared type or an RM subtype of it, so a collapsed ELEMENT's value admits any `DATA_VALUE` and an interval bound the RM holds as an interface any `DV_ORDERED`, while `_name\|raw` admits a `DV_TEXT` or a `DV_CODED_TEXT` only; and canonical JSON must decode the fragment as that `_type`, so a member of the wrong kind (`"magnitude": "abc"` in a `DV_QUANTITY`), or a class no value can be (an abstract one, or one spelled with parameters), does not fit either. A fragment that does not fit is refused, wrapping `ErrUnsupportedDatatype` and naming its `\|raw` key, never a member's value or its path inside the fragment. Before 2026-10-15 a fragment whose `_type` fitted but whose members did not failed in canonical JSON, naming a canonical path and quoting the value. A `\|raw` key that resolves to a node with children (the composition root, the `EVENT_CONTEXT`, a SECTION, an ENTRY, an EVENT, a CLUSTER, an ACTIVITY, an ISM_TRANSITION) is refused the same way in every mode, whatever its `_type`, since `\|raw` carries a datatype; a null one is absent. An ELEMENT with value types is the one node with children where a `\|raw` is read: as one under its first value type (§ ELEMENT value types row). Before 2026-10-15 a fragment there that fitted was placed at the node and then dropped without a word once the node's own keys rebuilt it, and failed in canonical JSON naming no FLAT key where the node had none. | landed (Task 6); attribute check 2026-10-15 |
-| `\|other` open-value-set free text for `DV_CODED_TEXT` | Supported: an **undecorated** `DV_TEXT` at a `DV_CODED_TEXT` leaf whose Web Template input is `listOpen` encodes to `\|other`; decode maps `\|other` back to `DV_TEXT`, requiring `listOpen` and rejecting `\|other` combined with **any** other suffix. `\|other` carries the value alone, so a decorated `DV_TEXT` (a `formatting`, a `hyperlink`, …) is not expressible in this form and rides `\|raw` instead. | landed (Task 6) |
+| `\|other` open-value-set free text for `DV_CODED_TEXT` | Supported: an **undecorated** `DV_TEXT` at a `DV_CODED_TEXT` leaf whose Web Template input is `listOpen` encodes to `\|other`; decode maps `\|other` back to `DV_TEXT`, rejecting `\|other` combined with **any** other suffix (`ErrUnsupportedDatatype`), and then a lone `\|other` where no input is `listOpen` (`ErrTemplateConstraint`). `\|other` carries the value alone, so a decorated `DV_TEXT` (a `formatting`, a `hyperlink`, …) is not expressible in this form and rides `\|raw` instead. | landed (Task 6) |
 | `.schema`-suffixed media types on input | **Landed 2026-09-05** (REQ-053 SHOULD): [`ParseMediaType`](mediatype.go) classifies one media-type token under the § REQ-053 contract (the two canonical strings and the deprecated `.schema`-suffixed variants — retired from the specification, still served by EHRbase — accepted; anything else refused with `ErrUnknownMediaType`); `Format.MediaType` emits the canonical strings only, never `.schema`. The codecs still take bytes — negotiation is the one call before them. | Landed |
 | `CODE_PHRASE` leaves (ENTRY `language` / `encoding`, and REQ-140's `_charset` / `_language` / `_encoding` members) — the reference emits these as leaves in their own right, under the `\|code` + `\|terminology` pair a `DV_CODED_TEXT`'s `defining_code` uses, **plus** a `\|preferred_term` that nested spelling has no channel for. | Supported both directions. The `\|preferred_term` suffix landed with REQ-140 Phase C3, because the corpus writes it at `dv_text/_language\|preferred_term`; **this narrows the `\|raw` boundary** for a standalone CODE_PHRASE, and the asymmetry with the nested form is deliberate — a `defining_code` carrying a `preferred_term` still rides `\|raw`, since `\|code`+`\|value`+`\|terminology` has nowhere to put it. The **all-zero** value writes nothing (the field is non-pointer at the ENTRY leaves, so "unset" and "zero" coincide and an unconditional emit would put blank leaves on every `ctx/`-decoded composition); a decorated `TERMINOLOGY_ID` rides `\|raw`, and it is the only shape that still does. A **partly-populated** value — an empty `code_string` beside a non-empty `TERMINOLOGY_ID` or a `preferred_term` — also rides `\|raw`: the empty-code skip would otherwise drop it silently, so it is deliberately not treated as captured (PR #86 review round 3). At the REQ-140 *member* positions the field is a **pointer**, so an empty code there is a typed error instead (§ DataValue-member families). | landed (PROBE-086 ratchet; `\|preferred_term` REQ-140 Phase C3) |
 | ENTRY `subject` (PARTY_PROXY) | **Landed 2026-08-05** (REQ-053 amendment, on REQ-140's party grammar). Both directions, byte-exact: PARTY_SELF is spelled by the **absence** of every party key — which is what keeps the `WithTemplate` PARTY_SELF completion byte-identical on re-encode — PARTY_IDENTIFIED emits `\|id` / `\|id_scheme` / `\|id_namespace` / `\|name` plus the nested `_identifier:N`, and PARTY_RELATED adds `/relationship`. Decode siphons the whole leaf as one party group before the `_` router, because those three key shapes address one RM value and the concrete subtype is only known once all three are in hand. `rmpath` resolves `subject` on the five ENTRY subtypes (REQ-121) and the `TestInContextLeavesResolveViaRmpath` exemptions are gone. | landed (REQ-140 Phase C2, 2026-08-05) |
@@ -455,14 +460,17 @@ partially or silently accepted.
   ordinal value, where the pairs at its path agree on one, so a template whose ordinals are coded
   outside `local` decodes to the value it lists rather than one its validation refuses as
   `primitive_not_in_list`. A `\|terminology` the body gives is kept as written, and refused with
-  `ErrUnsupportedDatatype`, naming its key, where those pairs give the code and value another:
+  `ErrTemplateConstraint`, naming its key, where those pairs give the code and value another:
   the template contradicts it. A leaf or a bound that carries `\|code` and leaves out `\|ordinal` or
   `\|value`, which ITS-REST 1.1.0 *Simplified Formats* § DV_ORDINAL allows "if symbol is
   defined in template", takes them from the same pairs (since 2026-11-10): the ordinal value where the pairs at its
   path give its code exactly one, and the code's term text in the pair's terminology, read as for
   a coded name. Pairs that give the code two values give it neither, and pairs that give it two
   texts give it no text. What they do not give stays a missing required suffix, refused naming
-  the key of the leaf or the bound. A
+  the key of the leaf or the bound, except for a code the pairs there do not hold, a value the
+  template refuses (`ErrTemplateConstraint`) unless an alternative there is a `DV_ORDINAL` no
+  `C_DV_ORDINAL` constrains or one that lists no pair; pairs that hold the code only in another
+  terminology than the body's `\|terminology` complete nothing. A
   `\|raw` ordinal keeps its own terminology, encode still writes a
   non-local ordinal as `\|raw`, since it cannot know the decode will have the template, and a
   `DV_SCALE` symbol takes its `\|terminology` and is otherwise `local`: the compiled template
@@ -493,8 +501,11 @@ partially or silently accepted.
   `\|terminology` the template does not determine (a reference set whose URI is of another
   scheme or names no terminology, a `DV_TEXT` node, alternatives that disagree), except at an
   ISM transition's current state, transition or careflow step, which take `openehr`,
-  `openehr` and `local` (§ Fail-loud posture), and a `\|value` it does not determine (a code outside the list, a
-  constraint that lists no code). Until 2026-11-10 `\|code` alone was
+  `openehr` and `local` (§ Fail-loud posture), and a `\|value` it does not determine (a
+  constraint that lists no code, an alternative that lists none, alternatives that disagree, a
+  listed code with no text). A
+  `\|value` left out where the constraint lists codes and not the body's code in the body's
+  terminology is a value the template refuses (`ErrTemplateConstraint`), naming the key. Until 2026-11-10 `\|code` alone was
   refused for want of `\|value`, and a coded text without `\|terminology` decoded with an empty
   terminology that validation then refused as `required`. Without the template decode is
   unchanged: a coded text needs `\|code` and `\|value` and takes no terminology it does not
