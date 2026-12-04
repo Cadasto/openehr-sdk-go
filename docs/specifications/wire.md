@@ -900,7 +900,7 @@ The `ctx/` forms of the other two EVENT_CONTEXT optionals carry only part of wha
 Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` or `|id` that is not the name, or the reference id, of the underscore facility beside it.
 Each index of the `ctx/` participation keys is one PARTICIPATION, the indexes run from 0 with no gap, and a key with no index is the `:0` one.
 Its `function` is required, and its optional `mode` names a member of the openEHR `participation mode` group by code or by rubric, two spellings of one member agreeing.
-Its performer is a PARTY_IDENTIFIED where a name or an identifier is given, and a PARTY_SELF otherwise; `ctx/participation_id` gives the performer an `external_ref` (*Reference defaults*, below).
+Its performer is a PARTY_IDENTIFIED where a name, an id or an identifier is given, and a PARTY_SELF otherwise; `ctx/participation_id` gives the performer an `external_ref` (*Reference defaults*, below).
 `ctx/participation_identifiers` gives the performer's `identifiers`, in one of two forms:
 
 - compact: one value of `issuer::assigner::id::type` items joined by `;`, an empty part read as absent;
@@ -924,16 +924,17 @@ Encode writes the pair.
 
 The `ctx/` forms carry part of a composer: `ctx/composer_name` a PARTY_IDENTIFIED that has a name and nothing else, `ctx/composer_self` a PARTY_SELF with no `external_ref`.
 `ctx/composer_id` adds the id of an `external_ref` (*Reference defaults*, below): to a PARTY_SELF where `ctx/composer_self` is `true`, and otherwise to a PARTY_IDENTIFIED, with the name where `ctx/composer_name` gives one.
-It is one more spelling of `<root>/composer|id`.
+It is one more spelling of `<root>/composer|id`: beside the real path it agrees with the `|id` there or the body is refused (*Composition-level metadata*, above), and a real-path composer that spells no `|id` takes the reference it builds.
 Decode **MUST** read the composer's real path as the carrier of the whole composer, in the party grammar of § REQ-140 ([ADR 0015](../adr/0015-flat-metadata-spelling.md)): `<root>/composer|name`, `|id`, `|id_scheme`, `|id_namespace` and `|type`, the `<root>/composer/_identifier:N` list and, for a PARTY_RELATED, `<root>/composer/relationship`; a `composer_self: true`, in either spelling, beside an `external_ref` reads as a PARTY_SELF carrying that reference.
 Encode **MUST** write a composer that one `ctx/` form carries whole in that form, and every other composer whole at its real path with no `ctx/` composer key, a PARTY_SELF that carries an `external_ref` as `<root>/composer_self: true` beside the reference's keys, so one body spells its composer one way.
 
 ##### Reference defaults
 
 A `ctx/` key that gives an id builds a PARTY_REF of type `PARTY` (§ REQ-140 *The party `external_ref` `type`*): `ctx/composer_id`, `ctx/participation_id`, `ctx/provider_id` and `ctx/health_care_facility|id`.
-Its namespace is `ctx/id_namespace`, and its id a GENERIC_ID in the scheme `ctx/id_scheme` gives, or a HIER_OBJECT_ID where that key is absent, the discriminator of the party grammar (§ REQ-140).
+Its namespace is `ctx/id_namespace`, and its id is always a GENERIC_ID, the one OBJECT_ID that has the scheme `ctx/id_scheme` names.
+The scheme is the one `ctx/id_scheme` gives, or `ctx/id_namespace` where that key is absent, as the reference implementation has it.
 Decode **MUST** refuse such an id with no `ctx/id_namespace`, naming the key and wrapping `simplified.ErrUnsupportedDatatype`, as the party grammar refuses `|id` without `|id_namespace`.
-`ctx/id_namespace` **MUST** also fill the namespace of every party reference and `_work_flow_id` the body spells without one, which the grammar otherwise refuses.
+`ctx/id_namespace` **MUST** also fill the namespace of every party reference, `_work_flow_id` and `_guideline_id` the body spells without one, which the grammar otherwise refuses.
 `ctx/id_scheme` fills no reference the body spells, since a reference spelled without `|id_scheme` is a HIER_OBJECT_ID.
 
 ##### Entry defaults
@@ -944,23 +945,32 @@ Decode **MUST** read each key in the table, in FLAT and in STRUCTURED, with or w
 | Key | Target | Value |
 |---|---|---|
 | `ctx/provider_name`, `ctx/provider_id` | each ENTRY's `provider` | a PARTY_IDENTIFIED with that name and a reference with that id (*Reference defaults*) |
-| `ctx/work_flow_id\|id`, `\|id_scheme`, `\|namespace` and `\|type` | each ENTRY's `work_flow_id` | read as `_work_flow_id` is (§ REQ-140); a missing `\|id_scheme` takes `ctx/id_scheme`, and a missing `\|namespace` takes `ctx/namespace`, else `ctx/id_namespace` |
+| `ctx/work_flow_id\|id`, `\|id_scheme`, `\|namespace` and `\|type` | each ENTRY's `work_flow_id` | an OBJECT_REF in the `_work_flow_id` suffixes (§ REQ-140), its id always a GENERIC_ID; a missing `\|id_scheme` takes `ctx/id_scheme`, else `ctx/id_namespace`, and a missing `\|namespace` takes `ctx/namespace`, else `ctx/id_namespace` |
 | `ctx/action_time` | each ACTION's `time` | a DV_DATE_TIME, taken ahead of `ctx/time` and `simplified.WithDefaultTime` |
 | `ctx/action_ism_transition_current_state` | each ACTION's ISM transition `current_state`, the transition built where the body spells none | the member of the openEHR `instruction states` group whose code, or else whose rubric, it holds |
 | `ctx/activity_timing` | each ACTIVITY's `timing` | a DV_PARSABLE of formalism `timing`, as the spec's own ACTIVITY examples write it |
-| `ctx/history_origin` | the origin of each OBSERVATION's `data` HISTORY | a DV_DATE_TIME, taken ahead of the earliest event time (*What the compiled template supplies*) |
+| `ctx/history_origin` | the origin of each OBSERVATION's `data` and `state` HISTORY | a DV_DATE_TIME, taken ahead of the earliest event time (*What the compiled template supplies*) |
 | `ctx/instruction_narrative` | each INSTRUCTION's `narrative` | a DV_TEXT |
 | `ctx/link:N\|meaning`, `\|type` and `\|target` | the COMPOSITION's `links`, where the body gives the root no `_link` | one LINK per index, read as `_link:N` is (§ REQ-140) |
 
 Decode **MUST** refuse, naming the key and wrapping `simplified.ErrUnsupportedDatatype`:
 
 - a current state that is neither a code nor a rubric of the group;
-- an empty `ctx/provider_name` (PARTY_IDENTIFIED `Name_valid`) or `ctx/instruction_narrative` (DV_TEXT `Valid_value`).
+- an empty `ctx/provider_name` (PARTY_IDENTIFIED `Name_valid`) or `ctx/instruction_narrative` (DV_TEXT `Valid_value`);
+- a `ctx/work_flow_id` that none of `|id_scheme`, `ctx/id_scheme` and `ctx/id_namespace` gives a scheme (GENERIC_ID `scheme` is mandatory).
 
+The times that stand behind `ctx/action_time` and `ctx/history_origin`, the start time and the earliest event time, reach an ACTION and a HISTORY only in a decode given the template (*What the compiled template supplies*, below).
 A key with a suffix or an index the table does not give it is unmatched content, and so is every other `ctx/` key this section does not name (§ REQ-170).
-Encode writes none of these keys, nor `ctx/composer_id`, `ctx/id_scheme` or `ctx/id_namespace`: a reader spreads each over every target the body leaves empty, so writing one would add data on the way back.
-Encode writes each value at its own key instead.
-`ctx/namespace` and `ctx/link` depart from the reference, which reads no `ctx/namespace` and appends the links to every LOCATABLE; registered in the package [deviations register](../../openehr/serialize/simplified/deviations.md).
+Encode writes none of these keys, nor `ctx/composer_id`, `ctx/id_scheme` or `ctx/id_namespace`, and writes each value at its own key instead.
+Writing one would add or change data on the way back: a reader spreads a default over every target the body leaves empty, the reference implementation spreads the links over every LOCATABLE, and the two reference keys qualify every reference a `ctx/` key builds.
+
+These readings depart from the reference implementation, and the package [deviations register](../../openehr/serialize/simplified/deviations.md) records them:
+
+- `ctx/namespace` is read, where the reference reads none;
+- `ctx/link` lands on the COMPOSITION alone, where the reference appends the links to every LOCATABLE;
+- `ctx/id_scheme` fills no reference the body spells, where the reference, which builds every party reference as a GENERIC_ID, fills those too;
+- `ctx/id_namespace` fills every party reference and `_guideline_id`, where the reference fills the provider's, the participations' and the `work_flow_id`'s;
+- an ACTION, an ACTIVITY or an INSTRUCTION that neither the body nor a `ctx/` key gives a current state, a timing or a narrative gets none, where the reference gives `completed`, `R1` and `<none>`.
 
 #### A value its RM class forbids
 
@@ -1124,7 +1134,7 @@ Decode given a compiled template takes these from it:
 - A body whose start time is absent in every spelling (an empty or `null` value is absent) takes `t` from `simplified.WithDefaultTime(t)`, in UTC and to the second, as if its `ctx/time` held it, except that on a `431|persistent` composition it builds no `EVENT_CONTEXT`.
   That time reaches the context `start_time` and setting, and each ACTION time and HISTORY origin that `ctx/action_time` and `ctx/history_origin` leave unset.
   The zero `t` leaves the option off.
-- A HISTORY whose `history_origin` the body leaves out (*Attributes with no Web Template node*, below) takes `ctx/history_origin` (*Entry defaults*, above), else the earliest time its own events carry, compared as instants, else the start time, given or defaulted; an EVENT the body gives no time takes its HISTORY's origin.
+- A HISTORY with no origin from the body's `history_origin` (*Attributes with no Web Template node*, below) or from `ctx/history_origin` (*Entry defaults*, above) takes the earliest time its own events carry, compared as instants, else the start time, given or defaulted; an EVENT the body gives no time takes its HISTORY's origin.
 
 #### Media types
 
