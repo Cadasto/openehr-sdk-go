@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-04
+
+Fifty-eighth `v0.x` minor: FLAT and STRUCTURED decode read the rest of the *Simplified Formats* `ctx/` keys, and tell a value the template refuses from one the format refuses. **Breaking:** decode refuses a malformed `ctx/` key it used to ignore, and an ordinal whose code the template lists only in another terminology.
+
+### Added
+
+- **`simplified.ErrTemplateConstraint`** marks a decode value the template refuses, as against one the format refuses, and still matches `ErrUnsupportedDatatype`, so existing `errors.Is` checks keep working (REQ-053).
+- **FLAT and STRUCTURED decode** read the reference ids, participation identifiers, provider, work flow id, ACTION, ACTIVITY, INSTRUCTION, history-origin and link `ctx/` keys, filling only what the body leaves empty (REQ-053).
+
+### Changed
+
+- **Breaking: FLAT and STRUCTURED decode** refuse a malformed `ctx/` key they used to ignore, such as an id with no `ctx/id_namespace`, and an ordinal whose code the template lists only in another terminology, and admit any code where a coded alternative lists none (REQ-053).
+
 ## [0.57.0] - 2026-12-03
 
 Fifty-seventh `v0.x` minor: the request span follows the OpenTelemetry HTTP client conventions and masks the request's path and query values and the server's error code. **Breaking:** the span's attribute names change, so queries and dashboards on `http.method`, `http.url`, `http.route`, `http.status_code` or `http.response_content_length` must move to the new names.
