@@ -35,7 +35,7 @@ To change a title, a canonical link, the spec stability or the implementation st
 | REQ-048 | RM meta-model introspection | [reference-model.md](reference-model.md#req-048--rm-meta-model-introspection-surface) | draft | landed |
 | REQ-050 | REST 1.1.0 pin | [wire.md](wire.md#req-050) | draft | landed |
 | REQ-052 | Canonical JSON | [wire.md](wire.md#req-052) | draft | landed |
-| REQ-053 | FLAT and STRUCTURED | [wire.md](wire.md#req-053) | draft | landed |
+| REQ-053 | FLAT and STRUCTURED | [wire.md](wire.md#req-053) | draft | partial |
 | REQ-054 | Optimistic concurrency | [wire.md](wire.md#req-054) | draft | landed |
 | REQ-055 | AQL builder | [aql.md](aql.md#req-055--aql-builder) | draft | landed |
 | REQ-056 | Canonical XML | [wire.md](wire.md#req-056) | draft | landed |

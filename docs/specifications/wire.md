@@ -953,6 +953,30 @@ Decode **MUST** refuse a suffix value, required or optional, that the canonical-
 
 The refusal wraps `simplified.ErrUnsupportedDatatype` and names the FLAT key, so it never surfaces as a canonical-JSON error naming a path the caller did not write.
 
+#### A value the template refuses
+
+Decode **MUST** refuse each of these values, which the format admits and the template at that position does not, with an error that wraps `simplified.ErrTemplateConstraint`, a sentinel that also matches `simplified.ErrUnsupportedDatatype`:
+
+- `|other` at a `DV_CODED_TEXT` leaf whose Web Template inputs are all closed (`listOpen` false), as the *Simplified Formats* spec (§ *Open Value-Sets and the `|other` Suffix*) requires;
+- with the compiled template, a coded value that leaves out its `|value` or `|ordinal` where the template lists codes at that position and not the body's (*What the compiled template supplies*, fifth fact, and the careflow step at a merging `ism_transition` node);
+- with the compiled template, an ordinal's `|terminology` that the template's pairs contradict (*What the compiled template supplies*, fourth fact);
+- a careflow step at an archetyped `ism_transition` node coded with a code other than the node's id (*Codec obligations*).
+
+A refusal the format alone decides **MUST NOT** match `simplified.ErrTemplateConstraint`: a malformed key or value, a misused suffix, a value its RM class forbids, a value that does not fit its attribute, and a missing required suffix the template does not determine.
+Where one leaf breaks a format rule and a rule above, decode **MUST** report the format rule.
+So `|other` beside `|code`, `|value` or `|terminology` is a misused suffix whatever the leaf's `listOpen`, and a `|code` that is not a string is a value that does not fit its attribute.
+Across leaves, decode makes no promise which refusal it reports first.
+The refusal names the key and carries no value from the input.
+The sentinel is a decode contract: an encode refusal, one the template decides included, such as a `DV_TEXT` at a closed `DV_CODED_TEXT` leaf, wraps `simplified.ErrUnsupportedDatatype` and **MUST NOT** match `simplified.ErrTemplateConstraint`.
+
+**Acceptance (template refusals):** each body below is decoded as FLAT and as STRUCTURED, with the Web Template and `simplified.WithStrict`:
+
+- at the closed `DV_CODED_TEXT` leaf of the `flat-conformance` corpus's `conformance_ehrbase.de.v0` template, `|other` in place of `|code`, `|value` and `|terminology` fails with an error matching both `simplified.ErrTemplateConstraint` and `simplified.ErrUnsupportedDatatype`, with and without the compiled template;
+- with the compiled template, a `|code` at that leaf set to a local code it does not list, with no `|value`, fails the same way, and so does a `DV_ORDINAL` leaf's `|terminology` that the template's pairs contradict;
+- `|other` beside `|code` and `|value` at that leaf, a `|code` there that is not a string with no `|value`, and a `|code` with no `|value` at a leaf where the template lists no codes each fail matching `simplified.ErrUnsupportedDatatype` and not `simplified.ErrTemplateConstraint`;
+- each refusal names its key and none of its values;
+- encoding, as FLAT and as STRUCTURED, a composition that holds a `DV_TEXT` at that closed leaf fails matching `simplified.ErrUnsupportedDatatype` and not `simplified.ErrTemplateConstraint`.
+
 #### Codec obligations
 
 The *Simplified Formats* spec (§Node ID Generation Rules) defines how segment identifiers are generated; the codecs take them from the Web Template projection ([REQ-106](clinical-modeling.md#req-106--webtemplate-json-export), [ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md)), the single source of ids.
@@ -1027,7 +1051,7 @@ Decode given a compiled template takes these from it:
 - The fourth is an ordinal's terminology.
   The formats carry the code and the ordinal value of a `DV_ORDINAL`, a leaf or a bound of a `DV_INTERVAL<DV_ORDINAL>` leaf, and its symbol's terminology only as an optional `|terminology`, which decode reads as written.
   Without one, decode without the template rebuilds the symbol in `local`, as the reference does.
-  Where the `C_DV_ORDINAL` pairs the template has at that position for that code and value agree on one terminology, decode gives a symbol without `|terminology` that terminology, and **MUST** refuse a `|terminology` that names another, wrapping `simplified.ErrUnsupportedDatatype` and naming the key.
+  Where the `C_DV_ORDINAL` pairs the template has at that position for that code and value agree on one terminology, decode gives a symbol without `|terminology` that terminology, and **MUST** refuse a `|terminology` that names another as a value the template refuses (*A value the template refuses*).
   A `|raw` value keeps its own, and a `DV_SCALE` symbol takes its `|terminology`, else `local`, since the compiled template holds no pairs for it.
   Encode writes a `local` symbol without its terminology, so one the template codes in another terminology at that code and value, a value the template refuses, comes back in the template's terminology: that round trip changes it.
 - The fifth is what a coded value leaves out, which the *Simplified Formats* spec lets a client omit where the template defines it.
@@ -1036,7 +1060,10 @@ Decode given a compiled template takes these from it:
   With no `|value` it takes its code's term text, read as for a coded node name, where that constraint lists the code and the coded text is in its terminology.
   A `DV_ORDINAL` leaf, and each bound of a `DV_INTERVAL<DV_ORDINAL>` leaf, with no `|ordinal` or no `|value` takes the ordinal value, and the code's term text in the pair's terminology, that the `C_DV_ORDINAL` pairs at its position give its code, where they give it one value.
   What the body gives is kept as written.
-  A `|terminology` the template does not determine is a missing required suffix ([§ REQ-170](#req-170--unmatched-content-on-decode)), except at an ISM transition, whose current state, transition and careflow step take theirs from the rules below; a `|value` or `|ordinal` it does not determine stays one, except a careflow step's, which the rules below also give.
+  A `|terminology` the template does not determine is a missing required suffix ([§ REQ-170](#req-170--unmatched-content-on-decode)), except at an ISM transition, whose current state, transition and careflow step take theirs from the rules below.
+  A `|value` or `|ordinal` it does not determine, a careflow step's at a merging node included (*Codec obligations*), is:
+  - a missing required suffix, where the template lists no code at that position or its alternatives there disagree;
+  - a value the template refuses (*A value the template refuses*), where it lists codes and not the body's code in the body's terminology.
   Decode without the template and a `DV_SCALE` complete nothing.
 - The sixth is the composition's category.
   A body that spells no `category` takes the code the template's COMPOSITION `category` constraint fixes, a `C_CODE_PHRASE` of the `openehr` terminology listing exactly one code, with that code's openEHR rubric as its text; where the template fixes none, it takes `433|event`.
