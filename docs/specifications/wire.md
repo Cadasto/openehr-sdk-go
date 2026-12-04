@@ -958,7 +958,8 @@ The refusal wraps `simplified.ErrUnsupportedDatatype` and names the FLAT key, so
 Decode **MUST** refuse each of these values, which the format admits and the template at that position does not, with an error that wraps `simplified.ErrTemplateConstraint`, a sentinel that also matches `simplified.ErrUnsupportedDatatype`:
 
 - `|other` at a `DV_CODED_TEXT` leaf whose Web Template inputs are all closed (`listOpen` false), as the *Simplified Formats* spec (§ *Open Value-Sets and the `|other` Suffix*) requires;
-- with the compiled template, a coded value that leaves out its `|value` or `|ordinal` where the template lists codes at that position and not the body's (*What the compiled template supplies*, fifth fact, and the careflow step at a merging `ism_transition` node);
+- with the compiled template, a coded value that leaves out its `|value` or `|ordinal` where the template lists codes at that position and not the body's (*What the compiled template supplies*, fifth fact);
+- with or without the compiled template, a careflow step with no `|value` at a merging `ism_transition` node, coded with a code the node does not list (*Codec obligations*);
 - with the compiled template, an ordinal's `|terminology` that the template's pairs contradict (*What the compiled template supplies*, fourth fact);
 - a careflow step at an archetyped `ism_transition` node coded with a code other than the node's id (*Codec obligations*).
 
@@ -1011,7 +1012,7 @@ The codecs **MUST**:
   - reads a `current_state` or `transition` that names no terminology (no `|terminology`, or a null one) as `openehr`, the only terminology RM `Current_state_valid` and `Transition_valid` admit, as a setting's terminology is implied by `Setting_valid`.
     It does so at this node and at an archetyped one alike, which has a `transition` leaf only where its archetype constrains one: [§ REQ-170](#req-170--unmatched-content-on-decode) refuses the key elsewhere;
   - at a node that merges archetyped ones, reads a careflow step that names no terminology (no `|terminology`, a null one, or a blank one) as `local`, and gives one with no `|value` the label the node's `careflow_step` input lists for its code, where it is coded in `local`;
-  - at that node, refuses no careflow step for its code, since no transition moves between nodes on encode, and leaves it to validation;
+  - at that node, refuses no careflow step that carries its `|value` for its code (one with none, coded with a code the node does not list, is a value the template refuses), since no transition moves between nodes on encode, and leaves it to validation;
   - at that node, gives a transition the body spells no careflow step for the one step whose `currentStates` hold its current state's code, as a `local` code with the step's label, and none where no step, or more than one, holds it;
   - at a node that merges no archetyped one, gives the transition no careflow step, since the format has no key for one;
   - rebuilds no transition for a body that spells none of it: decode invents no state.

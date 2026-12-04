@@ -20,7 +20,8 @@ This note proposes one new sentinel, `simplified.ErrTemplateConstraint`, drafted
   That message covers two cases the specification does not tell apart: the template lists codes and not this one, which is a template refusal, and the template lists no codes at all, which is a missing suffix.
 - **Every decode refusal that depends on the template**, found by reading the functions that consult the Web Template or the compiled template:
   - `|other` on a closed leaf: Web Template `listOpen`, in every template-driven decode;
-  - a coded text, ordinal or merged-node careflow step with no `|value` (or `|ordinal`) whose code the template does not list: `WithTemplate` only;
+  - a coded text or ordinal with no `|value` (or `|ordinal`) whose code the template does not list: `WithTemplate` only;
+  - a careflow step with no `|value` at the merging `ism_transition` node, coded with a code the node does not list: every template-driven decode, since the list comes from the Web Template;
   - an ordinal `|terminology` other than the one the template's pairs give its code and value (`settleOrdinalTerminology`): `WithTemplate` only;
   - a careflow step at an archetyped `ism_transition` node coded with another node's id (`settleIsmTransition`).
   
@@ -37,12 +38,11 @@ This note proposes one new sentinel, `simplified.ErrTemplateConstraint`, drafted
 ## Recommendation
 
 Option 1, as drafted in wire.md § REQ-053 *A value the template refuses*.
-The sentinel applies to the four refusals above.
+The sentinel applies to the five refusals above.
 A missing `|value` stays a plain format refusal where the template lists no code at that position, or where its alternatives there disagree.
 Where one leaf breaks a format rule and a template rule, the format rule is reported.
-That covers `|other` beside `|code`, and a `|code` that is not a string, which today reaches completion and is reported as a missing `|value`.
+That covers `|other` beside `|code`, and a `|code` that is not a string, which the decode already refuses as a value that does not fit its attribute.
 Which refusal comes first across different leaves stays unspecified, as the issue asks only for one key.
-REQ-053's map row moves to `implementation: partial` until the delivery lands.
 
 The delivery would also touch:
 
