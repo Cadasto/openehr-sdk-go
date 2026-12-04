@@ -1,10 +1,12 @@
 ---
 kind: plan
-harvested_through: 2026-12-03T09:34:49Z
+harvested_through: 2026-12-04T17:37:40Z
 ---
 # Backlog
 
 Leftovers of merged branches: defects the branch that found them did not fix, and suggestions. Each line is a lead, not a finding: verify it before acting. Lines are grouped by theme so one delivery can take a whole group; the sentence under each heading says what such a delivery is. A delivery whose `Files` touch a line's path verifies it, and fixes it or finds it stale; the next `/sdd-triage --backlog` deletes what is settled. `sdd-pr harvest` and `sdd-pr flip --carry` add new lines under `## Unsorted`, defects first; the next `/sdd-triage --backlog` sorts them into a group. Groups are ordered by what a caller loses: data first, then the shape of a failure, then example quality, coverage, performance and tooling. The file is kept at about 80 entries ([AGENTS.md § Spec-driven workflow](../AGENTS.md#spec-driven-workflow-agents)). Edit freely.
+
+## Unsorted
 
 ## Decode: a caller's hook at a polymorphic slot (REQ-040)
 Code in openehr/rm/typereg where a string hook a caller registers through typereg.RegisterUnmarshaler is skipped at a polymorphic slot, so a document the hook would read fails to decode. Lane: maintenance. Size: S.
@@ -13,7 +15,7 @@ Code in openehr/rm/typereg where a string hook a caller registers through typere
 ## FLAT and the compiled template: what a round trip drops, adds or misroutes (REQ-053, REQ-111, PROBE-086, PROBE-105)
 Code in internal/templatecompile and openehr/serialize/simplified where a compiled node or a FLAT body loses or misplaces content: a shared path's first node at 0..0, and empty structures indexed by bare path alone. Lane: maintenance. Size: M.
 - internal/templatecompile/compile.go:676 · a shared path whose first node is 0..0: registerPath keeps that first node, so NodeAt returns a node the template prohibits while the skeleton builds a later allowed alternative (clinical-modeling.md:2410 states Set's type check past it, not NodeAt); no vendored OPT has the shape, and the census (shared_path_test.go:69) logs one if it appears · from: test/compile-alternative-paths
-- openehr/serialize/simplified/flat_decode.go:3625 · Empty structures are indexed under the bare path alone, though rebuildEmptyStructures walks the names the template pins, so an unnamed node beside a named twin that gives other empty structures loses them for both (dropDisagreeingStructures, :3684); no corpus template shows the shape · by: triage · from: feat/simplified-template-defaults
+- openehr/serialize/simplified/flat_decode.go:4239 · Empty structures are indexed under the bare path alone, though rebuildEmptyStructures walks the names the template pins, so an unnamed node beside a named twin that gives other empty structures loses them for both (dropDisagreeingStructures, :4297); no corpus template shows the shape · by: triage · from: feat/simplified-template-defaults
 
 ## Builder: a positional path to the Nth list item (REQ-101, REQ-107)
 Code in openehr/composition, openehr/instance and internal/templateinstance/builderseed, where Set refuses a positional segment it cannot route to the item the skeleton built for it. Lane: full (REQ-101 first). Size: M.
@@ -75,10 +77,11 @@ Code in internal/templatecompile where each compiled template holds its term def
 Code in openehr/client/ehr/contribution where UnmarshalSubmission copies each version and tokenises the body more than once, measured on a body of ten compositions. Lane: maintenance. Size: S.
 - openehr/client/ehr/contribution/submission_decode.go:460 · UnmarshalSubmission copies each version twice (slices.Concat, objectEdit.bytes at :736) and tokenises the body at four levels (:152, :181, :333, :399): 5.6 ms and 2.77 MB for a 0.98 MB body of ten compositions whose own decode takes 2.5 ms and 0.63 MB · from: #534
 
-## Developer tools: the upstream drift reports, the CDR cross-check and the spec gate's changelog warnings (REQ-041, REQ-082)
-Code in scripts/sync-bmm.sh and scripts/sync-its-xml-schemas.sh, behind `make bmm-drift` and its ITS-XML twin, in cmd/cdrcheck, behind `make cdr-crosscheck`, and in the vendored scripts/sdd-check.py behind `make sdd-check`: what a drift report compares a pin with, what a cross-check run asks a CDR for and validates, and which changelog citations the spec gate warns about. Lane: maintenance. Size: S each.
+## Developer tools: the upstream drift reports, the CDR cross-check, the conformance report's reasons and the spec gate's changelog warnings (REQ-041, REQ-082)
+Code in scripts/sync-bmm.sh and scripts/sync-its-xml-schemas.sh, behind `make bmm-drift` and its ITS-XML twin, in cmd/cdrcheck, behind `make cdr-crosscheck`, in testkit/conformance/webtemplate's report, and in the vendored scripts/sdd-check.py behind `make sdd-check`: what a drift report compares a pin with, what a cross-check run asks a CDR for and validates, how the conformance report groups refusals, and which changelog citations the spec gate warns about. Lane: maintenance. Size: S each.
 - cmd/cdrcheck/cdr.go:242 · documents are posted with `Prefer: return=minimal`, so a FerroEHR 422 says only "the content fails validation at N path(s)" and the summary groups unrelated causes under one line (vital_signs and sdk_crosscheck_siblings share one); post with `return=representation`, for which FerroEHR lists each path and violation, and group refusals by them · from: CDR cross-check 2026-11-06
 - cmd/cdrcheck/cdr.go:205 · on a fresh EHRbase 2.37.1 the workers' first concurrent EHR creates under one new Basic user race: 5 of 884 answered 500 "User already created concurrently by different request", in both runs, and their documents went unposted; create one EHR per CDR before the workers start, or retry that 500 once · from: CDR cross-check 2026-11-06
 - cmd/cdrcheck/generate.go:270 · a CDR example whose root is PERSON is recorded as "root type PERSON is not one the run validates" (FerroEHR's three TestPerson.v2 examples), though the run validates its own PERSON documents; decode and validate every root type the generator writes · from: CDR cross-check 2026-11-06
+- testkit/conformance/webtemplate/runner.go:649 · reasonOf cuts its detail at "unsupported datatype: ", so every ErrTemplateConstraint refusal ("value refused by template: …") collapses into one bare "unsupported datatype" reason and loses its datatype detail · from: #540
 - scripts/sync-bmm.sh:329 · bmm-drift and its-xml-drift (sync-its-xml-schemas.sh:328) compare the pin with master, not with the ref the manifest records, so a pin on the unmerged integration/am14-opt-validation branch reports its own commits as changed upstream; compare with the recorded ref and report ahead and behind master separately · from: #378
-- scripts/sdd-check.py:2170 · the drift gate warns "unknown identifier cited" for the 25 retired requirements CHANGELOG.md cites (the first at REQ-178), though each is listed in retired-requirements.md; the script is vendored from the sdd plugin, so the fix is upstream or a gate setting that reads the retirement archive · from: #514
+- scripts/sdd-check.py:2172 · the drift gate warns "unknown identifier cited" for the 25 retired requirements CHANGELOG.md cites (the first at REQ-178), though each is listed in retired-requirements.md; the script is vendored from the sdd plugin, so the fix is upstream or a gate setting that reads the retirement archive · from: #514
