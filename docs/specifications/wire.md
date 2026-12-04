@@ -851,7 +851,7 @@ Both variants serialize the **same** RM data (a `COMPOSITION`) under **template-
   Every other substituted subtype (the value's dynamic type differing from the leaf's declared type) rides `|raw`.
   The inverse substitution — an uncoded `DV_TEXT` at a `DV_CODED_TEXT` leaf — stays the `|other` open-value-set form.
 - Structural levels are removed relative to the canonical path: container attributes (`content`, `data`, `events`, `items`, …) are elided, and the `ITEM_STRUCTURE` family, `HISTORY`, and single unnamed `EVENT`s are collapsed.
-- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location` and a facility's name), as *Composition-level metadata* below sets out.
+- Composition-level metadata is carried under the `ctx/` prefix (mandatory `language`, `territory`; optional `composer`, `time`, `setting`, and the EVENT_CONTEXT's `end_time`, `location` and a facility's name), with the defaults the other `ctx/` keys give, as *Composition-level metadata* below sets out.
 - Optional RM attributes the template does not constrain use an underscore prefix (`_uid`, `_link`, `_normal_range`, …) — the normative attribute vocabulary and value grammar are [§ REQ-140](#req-140--underscore-prefixed-rm-attributes); the `|raw` suffix embeds a pre-serialized canonical RM fragment, which **MUST** carry `_type`.
 
 **FLAT** is a single-level map of `path → primitive | object`.
@@ -894,16 +894,22 @@ The `ctx/` forms of the other two EVENT_CONTEXT optionals carry only part of wha
 
 | Field | Encode writes | Decode reads |
 |---|---|---|
-| health care facility | `ctx/health_care_facility\|name` for a PARTY_IDENTIFIED holding a name and nothing else; any other facility whole at `<root>/context/_health_care_facility` | both spellings; beside the underscore facility, the `ctx/` name is checked against its name, and the underscore facility is kept whole |
-| participations | `<root>/context/_participation:N` | that, and `ctx/participation_name`, `ctx/participation_function` and `ctx/participation_mode`, each with an optional `:N`, as defaults |
+| health care facility | `ctx/health_care_facility\|name` for a PARTY_IDENTIFIED holding a name and nothing else; any other facility whole at `<root>/context/_health_care_facility` | both spellings, and `ctx/health_care_facility\|id` as the id of the facility's `external_ref` (*Reference defaults*, below); beside the underscore facility, the `ctx/` name and id are checked against its own, and the underscore facility is kept whole |
+| participations | `<root>/context/_participation:N` | that, and `ctx/participation_name`, `_function`, `_mode`, `_id` and `_identifiers`, each with an optional `:N`, as defaults |
 
-Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` that is not the name of the underscore facility beside it.
+Decode **MUST** refuse, naming both keys, a `ctx/health_care_facility|name` or `|id` that is not the name, or the reference id, of the underscore facility beside it.
 Each index of the `ctx/` participation keys is one PARTICIPATION, the indexes run from 0 with no gap, and a key with no index is the `:0` one.
-Its `function` is required, its optional `mode` names a member of the openEHR `participation mode` group by code or by rubric, two spellings of one member agreeing, and its performer is a PARTY_IDENTIFIED with the name, or PARTY_SELF where no name is given.
+Its `function` is required, and its optional `mode` names a member of the openEHR `participation mode` group by code or by rubric, two spellings of one member agreeing.
+Its performer is a PARTY_IDENTIFIED where a name, an id or an identifier is given, and a PARTY_SELF otherwise; `ctx/participation_id` gives the performer an `external_ref` (*Reference defaults*, below).
+`ctx/participation_identifiers` gives the performer's `identifiers`, in one of two forms:
+
+- compact: one value of `issuer::assigner::id::type` items joined by `;`, an empty part read as absent;
+- expanded: `ctx/participation_identifiers:N|issuer:M`, `|assigner:M`, `|id:M` and `|type:M`, each `M` one DV_IDENTIFIER, the indexes running from 0 with no gap.
+
+Decode **MUST** refuse, naming the key and wrapping `simplified.ErrUnsupportedDatatype`, a compact item that does not have four parts, an identifier with no `id` (DV_IDENTIFIER `Id_valid`), and both forms for one participation.
 Decode **MUST** give these participations, as the reference implementation gives its request defaults, to the EVENT_CONTEXT where the body gives it no `_participation`, and to every ENTRY whose `other_participations` the body leaves empty.
 Encode keeps participations in the underscore grammar, since a reader that applies the `ctx/` keys as defaults would add them to every ENTRY that has none.
 A `ctx/` field of the EVENT_CONTEXT builds one where the body builds none, as `ctx/time` does.
-Every other `ctx/participation_*` key, and `ctx/health_care_facility|id`, is unmatched content (§ REQ-170).
 
 ##### A bare setting
 
@@ -917,8 +923,55 @@ Encode writes the pair.
 ##### The composer
 
 The `ctx/` forms carry part of a composer: `ctx/composer_name` a PARTY_IDENTIFIED that has a name and nothing else, `ctx/composer_self` a PARTY_SELF with no `external_ref`.
+`ctx/composer_id` adds the id of an `external_ref` (*Reference defaults*, below): to a PARTY_SELF where `ctx/composer_self` is `true`, and otherwise to a PARTY_IDENTIFIED, with the name where `ctx/composer_name` gives one.
+It is one more spelling of `<root>/composer|id`: beside the real path it agrees with the `|id` there or the body is refused (*Composition-level metadata*, above), and a real-path composer that spells no `|id` takes the reference it builds.
 Decode **MUST** read the composer's real path as the carrier of the whole composer, in the party grammar of § REQ-140 ([ADR 0015](../adr/0015-flat-metadata-spelling.md)): `<root>/composer|name`, `|id`, `|id_scheme`, `|id_namespace` and `|type`, the `<root>/composer/_identifier:N` list and, for a PARTY_RELATED, `<root>/composer/relationship`; a `composer_self: true`, in either spelling, beside an `external_ref` reads as a PARTY_SELF carrying that reference.
 Encode **MUST** write a composer that one `ctx/` form carries whole in that form, and every other composer whole at its real path with no `ctx/` composer key, a PARTY_SELF that carries an `external_ref` as `<root>/composer_self: true` beside the reference's keys, so one body spells its composer one way.
+
+##### Reference defaults
+
+A `ctx/` key that gives an id builds a PARTY_REF of type `PARTY` (§ REQ-140 *The party `external_ref` `type`*): `ctx/composer_id`, `ctx/participation_id`, `ctx/provider_id` and `ctx/health_care_facility|id`.
+Its namespace is `ctx/id_namespace`, and its id is always a GENERIC_ID, the one OBJECT_ID that has the scheme `ctx/id_scheme` names.
+The scheme is the one `ctx/id_scheme` gives, or `ctx/id_namespace` where that key is absent, as the reference implementation has it.
+Decode **MUST** refuse such an id with no `ctx/id_namespace`, naming the key and wrapping `simplified.ErrUnsupportedDatatype`, since OBJECT_REF `namespace` is mandatory.
+`ctx/id_namespace` **MUST** also fill the namespace of every party reference, `_work_flow_id` and `_guideline_id` the body spells without one, which decode otherwise refuses, OBJECT_REF `namespace` being mandatory.
+`ctx/id_scheme` fills no reference the body spells, since a reference spelled without `|id_scheme` is a HIER_OBJECT_ID.
+
+##### Entry defaults
+
+The *Simplified Formats* spec (§ *Context Information*) defines more `ctx/` keys, each the default for an RM attribute the body can also spell at its own key.
+Decode **MUST** read each key in the table, in FLAT and in STRUCTURED, with or without the compiled template `simplified.WithTemplate` gives, and give its value to every target the body leaves without one:
+
+| Key | Target | Value |
+|---|---|---|
+| `ctx/provider_name`, `ctx/provider_id` | each ENTRY's `provider` | a PARTY_IDENTIFIED with that name and a reference with that id (*Reference defaults*) |
+| `ctx/work_flow_id\|id`, `\|id_scheme`, `\|namespace` and `\|type` | each ENTRY's `work_flow_id` | an OBJECT_REF in the `_work_flow_id` suffixes (§ REQ-140), its id always a GENERIC_ID; a missing `\|id_scheme` takes `ctx/id_scheme`, else `ctx/id_namespace`, and a missing `\|namespace` takes `ctx/namespace`, else `ctx/id_namespace` |
+| `ctx/action_time` | each ACTION's `time` | a DV_DATE_TIME, taken ahead of `ctx/time` and `simplified.WithDefaultTime` |
+| `ctx/action_ism_transition_current_state` | each ACTION's ISM transition `current_state`, the transition built where the body spells none | the member of the openEHR `instruction states` group whose code, or else whose rubric, it holds |
+| `ctx/activity_timing` | each ACTIVITY's `timing` | a DV_PARSABLE of formalism `timing`, as the spec's own ACTIVITY examples write it |
+| `ctx/history_origin` | the origin of each OBSERVATION's `data` and `state` HISTORY | a DV_DATE_TIME, taken ahead of the earliest event time (*What the compiled template supplies*) |
+| `ctx/instruction_narrative` | each INSTRUCTION's `narrative` | a DV_TEXT |
+| `ctx/link:N\|meaning`, `\|type` and `\|target` | the COMPOSITION's `links`, where the body gives the root no `_link` | one LINK per index, read as `_link:N` is (§ REQ-140) |
+
+Decode **MUST** refuse, naming the key and wrapping `simplified.ErrUnsupportedDatatype`:
+
+- a current state that is neither a code nor a rubric of the group;
+- an empty `ctx/provider_name` (PARTY_IDENTIFIED `Name_valid`) or `ctx/instruction_narrative` (DV_TEXT `Valid_value`);
+- a `ctx/work_flow_id` with no `|id` or no `|type`, one that none of `|namespace`, `ctx/namespace` and `ctx/id_namespace` gives a namespace, or one that none of `|id_scheme`, `ctx/id_scheme` and `ctx/id_namespace` gives a scheme (OBJECT_REF `id`, `namespace` and `type`, and GENERIC_ID `scheme`, are mandatory).
+
+The times that stand behind `ctx/action_time` and `ctx/history_origin`, the start time and the earliest event time, reach an ACTION and a HISTORY only in a decode given the template (*What the compiled template supplies*, below).
+A current state from `ctx/` beside a careflow step the body spells, whose current states do not hold it, is not refused here: validation judges the pair.
+A key with a suffix or an index the table does not give it is unmatched content, and so is every other `ctx/` key REQ-053 does not name (§ REQ-170).
+Encode writes none of these keys, nor `ctx/composer_id`, `ctx/id_scheme` or `ctx/id_namespace`, and writes each value at its own key instead.
+Writing one would add or change data on the way back: a reader spreads a default over every target the body leaves empty, the reference implementation spreads the links over every LOCATABLE, and `ctx/id_scheme` and `ctx/id_namespace` qualify every reference a `ctx/` key builds.
+
+These readings depart from the reference implementation, and the package [deviations register](../../openehr/serialize/simplified/deviations.md) records them:
+
+- `ctx/namespace` is read, where the reference reads none;
+- `ctx/link` lands on the COMPOSITION alone, where the reference appends the links to every LOCATABLE;
+- `ctx/id_scheme` fills no reference the body spells, where the reference, which builds every party reference as a GENERIC_ID, fills those too;
+- `ctx/id_namespace` fills every party reference and `_guideline_id`, where the reference fills the provider's, the participations' and the `work_flow_id`'s;
+- an ACTION, an ACTIVITY or an INSTRUCTION that neither the body nor a `ctx/` key gives a current state, a timing or a narrative gets none, where the reference gives `completed`, `R1` and `<none>`.
 
 #### A value its RM class forbids
 
@@ -1016,7 +1069,7 @@ The codecs **MUST**:
   - at that node, refuses no careflow step that carries its `|value` for its code (one with none, coded with a code the node does not list, is a value the template refuses), since no transition moves between nodes on encode, and leaves it to validation;
   - at that node, gives a transition the body spells no careflow step for the one step whose `currentStates` hold its current state's code, as a `local` code with the step's label, and none where no step, or more than one, holds it;
   - at a node that merges no archetyped one, gives the transition no careflow step, since the format has no key for one;
-  - rebuilds no transition for a body that spells none of it: decode invents no state.
+  - rebuilds no transition for a body that spells none of it and gives no `ctx/action_ism_transition_current_state` (*Entry defaults*): decode invents no state.
 - Refuse with `ErrUnknownPath`, never merging them into one object, keys that reach two different Web Template nodes standing for one single-valued RM attribute (an ACTION has one ISM_TRANSITION, an ELEMENT one value).
 - Interconvert FLAT ↔ STRUCTURED **without** an OPT (the two are mechanical restructurings of one identifier grammar).
 - Report a missing or mismatched Web Template / OPT as a typed error when conversion cannot proceed without it.
@@ -1079,9 +1132,10 @@ Decode given a compiled template takes these from it:
 
   An ACTIVITY that pins no name thus takes its own node's value beside a sibling of its node id that pins one.
   An id the body gives is kept as written.
-- A body whose start time is absent in every spelling (an empty or `null` value is absent) takes `t` from `simplified.WithDefaultTime(t)`, in UTC and to the second, as if its `ctx/time` held it (context `start_time` and setting, ACTION time, HISTORY origin), except that on a `431|persistent` composition it builds no `EVENT_CONTEXT`.
+- A body whose start time is absent in every spelling (an empty or `null` value is absent) takes `t` from `simplified.WithDefaultTime(t)`, in UTC and to the second, as if its `ctx/time` held it, except that on a `431|persistent` composition it builds no `EVENT_CONTEXT`.
+  That time reaches the context `start_time` and setting, and each ACTION time and HISTORY origin that `ctx/action_time` and `ctx/history_origin` leave unset.
   The zero `t` leaves the option off.
-- A HISTORY whose `history_origin` the body leaves out (*Attributes with no Web Template node*, below) takes the earliest time its own events carry, compared as instants, else the start time, given or defaulted; an EVENT the body gives no time takes its HISTORY's origin.
+- A HISTORY with no origin from the body's `history_origin` (*Attributes with no Web Template node*, below) or from `ctx/history_origin` (*Entry defaults*, above) takes the earliest time its own events carry, compared as instants, else the start time, given or defaulted; an EVENT the body gives no time takes its HISTORY's origin.
 
 #### Media types
 

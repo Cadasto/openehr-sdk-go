@@ -154,7 +154,7 @@ func partyLeafSuffixes(g rmattrGroup) (map[string]any, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	return partySuffixes(g, ts, ids)
+	return partySuffixes(g, ts, ids, nil)
 }
 
 // partyTails splits a standalone party's tails, own being its own-suffix set,
@@ -208,7 +208,7 @@ func partyProxyLeafSuffixes(g rmattrGroup) (map[string]any, error) {
 	}
 	// partySuffixes reads its four own suffixes by name and never iterates, so the
 	// `_type` left in ts is invisible to it — `_type` and `type` are distinct keys.
-	party, populated, err := partySuffixes(g, ts, ids)
+	party, populated, err := partySuffixes(g, ts, ids, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,11 @@ func partyProxyLeafSuffixes(g rmattrGroup) (map[string]any, error) {
 // populated is false when the position carries no party key at all. What that
 // means is the caller's to decide — a PARTICIPATION performer becomes PARTY_SELF,
 // an ENTRY `subject` stays absent — so this reports the fact instead of picking.
-func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any) (party map[string]any, populated bool, err error) {
+//
+// ctxRef, where not nil, is the external_ref a ctx/ key builds for this party
+// (ctx/composer_id), taken where the tails spell no `|id`; it counts toward
+// `Basic_validity` as a spelled one does.
+func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any, ctxRef map[string]any) (party map[string]any, populated bool, err error) {
 	party = map[string]any{"_type": "PARTY_IDENTIFIED"}
 	if len(identifiers) > 0 {
 		party["identifiers"] = identifiers
@@ -263,6 +267,9 @@ func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any) (party map[
 	ref, haveRef, err := partyExternalRef(g, ts)
 	if err != nil {
 		return nil, false, err
+	}
+	if !haveRef && ctxRef != nil {
+		ref, haveRef = ctxRef, true
 	}
 	if haveRef {
 		party["external_ref"] = ref
@@ -296,7 +303,9 @@ func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any) (party map[
 }
 
 // partyExternalRef rebuilds PARTY_IDENTIFIED.external_ref from `|id`,
-// `|id_scheme`, `|id_namespace` and the optional `|type`.
+// `|id_scheme`, `|id_namespace` and the optional `|type`. A missing
+// `|id_namespace` takes the namespace ctx/id_namespace gives, where it gives
+// one ([rmattrGroup.refs]); ctx/id_scheme gives no scheme here.
 //
 // `|id` is what makes a reference exist: a scheme, a namespace or a type on its
 // own qualifies nothing, so any of them alone is refused rather than dropped.
@@ -334,8 +343,11 @@ func partyExternalRef(g rmattrGroup, ts rmattrTails) (map[string]any, bool, erro
 		return nil, false, nil
 	}
 	if !haveNamespace {
-		return nil, false, fmt.Errorf("%w: %s is missing |id_namespace (RM-mandatory on OBJECT_REF)",
-			ErrUnsupportedDatatype, g.prefix())
+		// ctx/id_namespace fills a namespace the body leaves out (REQ-053).
+		if namespace, haveNamespace = g.refs.defaultNamespace(); !haveNamespace {
+			return nil, false, fmt.Errorf("%w: %s is missing |id_namespace (RM-mandatory on OBJECT_REF), and no ctx/id_namespace gives one",
+				ErrUnsupportedDatatype, g.prefix())
+		}
 	}
 	objectID := map[string]any{"_type": "HIER_OBJECT_ID", "value": id}
 	if haveScheme {
@@ -420,7 +432,14 @@ func decodeComposer(g *rmattrGroup, ci ctxInfo, origin map[string]string) (map[s
 		if err := g.settleDups(); err != nil {
 			return nil, err
 		}
-		return ctxComposerJSON(ci), nil
+		composer := ctxComposerJSON(ci)
+		if ci.composerRef != nil {
+			if composer == nil {
+				composer = map[string]any{"_type": "PARTY_IDENTIFIED"}
+			}
+			composer["external_ref"] = ci.composerRef
+		}
+		return composer, nil
 	}
 	if err != nil {
 		return nil, err
@@ -434,10 +453,35 @@ func decodeComposer(g *rmattrGroup, ci ctxInfo, origin map[string]string) (map[s
 	if err != nil {
 		return nil, err
 	}
+	if err := takeComposerRef(*g, composer, ci); err != nil {
+		return nil, err
+	}
 	if err := g.settleDups(); err != nil {
 		return nil, err
 	}
 	return composer, nil
+}
+
+// takeComposerRef gives composer, read from the real-path group g, the
+// reference ctx/composer_id builds, where ci carries one: ctx/composer_id is
+// one more spelling of `<root>/composer|id`. A composer that spells no |id
+// takes the reference; one that does keeps its own, whose id must be the one
+// ctx/composer_id gives, or decode refuses naming both keys (REQ-053).
+func takeComposerRef(g rmattrGroup, composer map[string]any, ci ctxInfo) error {
+	if ci.composerRef == nil {
+		return nil
+	}
+	own, spelled := composer["external_ref"]
+	if !spelled {
+		composer["external_ref"] = ci.composerRef
+		return nil
+	}
+	want, _ := refID(ci.composerRef)
+	if got, _ := refID(own); got != want {
+		return fmt.Errorf("%w: conflicting spellings of the composer's reference id: %q and %q give different values; remove one",
+			ErrUnknownPath, ci.composerIDLabel, g.key("|id"))
+	}
+	return nil
 }
 
 // ctxComposerJSON is the composer the ctx/ fields spell on their own: a
@@ -467,7 +511,9 @@ func composerPartyJSON(g rmattrGroup, ts rmattrTails, ci ctxInfo, origin map[str
 	if err != nil {
 		return nil, err
 	}
-	party, populated, err := partySuffixes(g, ts, ids)
+	// ctx/composer_id's reference is given before the party is judged, so a
+	// relationship it is the only identity beside is read (REQ-053).
+	party, populated, err := partySuffixes(g, ts, ids, ci.composerRef)
 	if err != nil {
 		return nil, err
 	}
@@ -616,7 +662,7 @@ func decodeRMAttrParticipation(g rmattrGroup, _ string) (any, error) {
 		}
 		p["mode"] = mode
 	}
-	performer, populated, err := partySuffixes(g, ts, ids)
+	performer, populated, err := partySuffixes(g, ts, ids, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -733,17 +779,16 @@ type ctxParticipationField struct {
 }
 
 // ctxParticipations builds the PARTICIPATIONs the ctx/ participation keys
-// spell, one per index (REQ-053), from slots, each index's fields by name.
-// The indexes run from 0 with no gap, as an `_participation:N` list's do.
+// spell, one per index (REQ-053), from slots, each index's fields by slot
+// ([ctxPartKey.slot]). The indexes run from 0 with no gap, as an
+// `_participation:N` list's do.
 //
 // `function` is the DV_TEXT the RM makes mandatory, and a participation
 // without one is refused as [decodeRMAttrParticipation] refuses it. `mode`
 // is a member of the openEHR `participation mode` group named by its code
 // or its rubric, as the reference reads it ([ctxParticipationModeJSON]).
-// The performer is a PARTY_IDENTIFIED with the name, where one is given, and
-// the record subject, PARTY_SELF, where none is. An empty name is refused, as
-// the RM forbids it (`Name_valid`).
-func ctxParticipations(slots map[int]map[string]ctxParticipationField) ([]any, error) {
+// The performer is built by [ctxPerformer] from refs.
+func ctxParticipations(slots map[int]map[string]ctxParticipationField, refs *ctxRefs) ([]any, error) {
 	out := make([]any, 0, len(slots))
 	for i, index := range slices.Sorted(maps.Keys(slots)) {
 		fields := slots[index]
@@ -764,17 +809,64 @@ func ctxParticipations(slots map[int]map[string]ctxParticipationField) ([]any, e
 			}
 			p["mode"] = coded
 		}
-		p["performer"] = map[string]any{"_type": "PARTY_SELF"}
-		if name, given := fields["name"]; given {
-			if name.value == "" {
-				return nil, fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a performer carrying no name is spelled by the key's absence",
-					ErrUnsupportedDatatype, name.label)
-			}
-			p["performer"] = map[string]any{"_type": "PARTY_IDENTIFIED", "name": name.value}
+		performer, err := ctxPerformer(fields, refs)
+		if err != nil {
+			return nil, err
 		}
+		p["performer"] = performer
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+// ctxPerformer builds the performer of one ctx/ participation from its
+// fields: a PARTY_IDENTIFIED carrying the name, the external_ref the id
+// builds from refs ([ctxRefs.partyRef]) and the identifiers, in the compact
+// form or the expanded one, where any is given, and the record subject,
+// PARTY_SELF, otherwise. An empty name is refused, as the RM forbids it
+// (`Name_valid`), and so are both identifier forms for one participation,
+// naming the compact key.
+func ctxPerformer(fields map[string]ctxParticipationField, refs *ctxRefs) (map[string]any, error) {
+	party := map[string]any{"_type": "PARTY_IDENTIFIED"}
+	if name, given := fields["name"]; given {
+		if name.value == "" {
+			return nil, fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a performer carrying no name is spelled by the key's absence",
+				ErrUnsupportedDatatype, name.label)
+		}
+		party["name"] = name.value
+	}
+	if id, given := fields["id"]; given {
+		ref, err := refs.partyRef(id.label, id.value)
+		if err != nil {
+			return nil, err
+		}
+		party["external_ref"] = ref
+	}
+	compact, given := fields[ctxIdentifiersField]
+	if given && spellsExpandedIdentifiers(fields) {
+		// Judged before the expanded keys are read, so a gap among them does
+		// not hide the two forms (REQ-053).
+		return nil, fmt.Errorf("%w: %q gives the performer's identifiers in the compact form beside the expanded one; remove one",
+			ErrUnsupportedDatatype, compact.label)
+	}
+	expanded, err := expandedIdentifiers(fields)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case given:
+		ids, err := compactIdentifiers(compact.label, compact.value)
+		if err != nil {
+			return nil, err
+		}
+		party["identifiers"] = ids
+	case len(expanded) > 0:
+		party["identifiers"] = expanded
+	}
+	if len(party) == 1 {
+		return map[string]any{"_type": partySelfType}, nil
+	}
+	return party, nil
 }
 
 // anyCtxParticipationLabel names one body key of a ctx/ participation, the

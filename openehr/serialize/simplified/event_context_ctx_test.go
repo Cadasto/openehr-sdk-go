@@ -537,11 +537,16 @@ func TestREQ053CtxParticipationRefusals(t *testing.T) {
 }
 
 // TestREQ170CtxContextKeysNotReadAreUnmatched — REQ-170: a ctx/ participation
-// key other than the name, function and mode, and ctx/health_care_facility|id,
-// are unmatched content, reported and not read.
+// key other than the name, function, mode, id and identifiers, an identifier
+// key with no index or with a suffix outside DV_IDENTIFIER's, and a facility
+// suffix other than |name and |id, are unmatched content, reported and not
+// read.
 func TestREQ170CtxContextKeysNotReadAreUnmatched(t *testing.T) {
 	wt, _ := templateOf(t, ecTemplateID)
-	unread := []string{"ctx/participation_id", "ctx/participation_id_namespace:0", "ctx/health_care_facility|id"}
+	unread := []string{
+		"ctx/participation_id_namespace:0", "ctx/participation_identifiers|id",
+		"ctx/participation_identifiers:0|note:0", "ctx/health_care_facility|id_scheme",
+	}
 	body := ecBody(map[string]any{"ctx/participation_function": "requester"})
 	for _, k := range unread {
 		body[k] = "x"
@@ -550,10 +555,10 @@ func TestREQ170CtxContextKeysNotReadAreUnmatched(t *testing.T) {
 		t.Run(format, func(t *testing.T) {
 			comp, reported := unmatchedOf(t, format, wt, body)
 			for _, k := range unread {
-				// STRUCTURED names a member by its member path, and the
-				// facility's |id is a member of its object there.
+				// STRUCTURED names a member by its member path, and a
+				// suffix is a member of its field's object there.
 				if format == "STRUCTURED" {
-					k = strings.Replace(k, "facility|", "facility/|", 1)
+					k = strings.Replace(k, "|", "/|", 1)
 				}
 				if !slices.Contains(reported, k) {
 					t.Errorf("reported %v, want %q among them", reported, k)

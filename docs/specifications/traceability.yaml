@@ -488,7 +488,10 @@ requirements:
       - openehr/serialize/simplified/composition_name_test.go
       - openehr/serialize/simplified/composition_pinned_name_test.go
       - openehr/serialize/simplified/context_test.go
+      - openehr/serialize/simplified/ctx_entry_defaults_internal_test.go
+      - openehr/serialize/simplified/ctx_entry_defaults_test.go
       - openehr/serialize/simplified/ctx_error_values_test.go
+      - openehr/serialize/simplified/ctx_reference_test.go
       - openehr/serialize/simplified/datatypes_test.go
       - openehr/serialize/simplified/element_alternatives_test.go
       - openehr/serialize/simplified/empty_duration_uri_test.go
@@ -2366,6 +2369,8 @@ requirements:
       - openehr/serialize/simplified/composer_test.go
       - openehr/serialize/simplified/composition_name_test.go
       - openehr/serialize/simplified/context_test.go
+      - openehr/serialize/simplified/ctx_entry_defaults_test.go
+      - openehr/serialize/simplified/ctx_reference_test.go
       - openehr/serialize/simplified/element_alternatives_test.go
       - openehr/serialize/simplified/event_context_ctx_test.go
       - openehr/serialize/simplified/flat_decode_test.go

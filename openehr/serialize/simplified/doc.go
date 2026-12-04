@@ -46,13 +46,46 @@
 //
 // The context's health care facility travels as ctx/health_care_facility|name
 // when it is a name and nothing else, and otherwise whole under
-// "<root>/context/_health_care_facility"; decode reads both, and a name given
-// beside the whole facility must be its name. Encode writes participations
-// under "<root>/context/_participation:N" only. Decode also reads
-// ctx/participation_name, ctx/participation_function and
-// ctx/participation_mode, each with an optional ":N", one participation per
-// index, as the reference implementation reads them: as defaults for the
-// context and for every entry the body gives no other participations.
+// "<root>/context/_health_care_facility"; decode reads both, and also
+// ctx/health_care_facility|id as the id of the facility's reference. A name or
+// an id given beside the whole facility must be its name, or its reference's
+// id. Encode writes participations under "<root>/context/_participation:N"
+// only. Decode also reads ctx/participation_name, ctx/participation_function,
+// ctx/participation_mode, ctx/participation_id and
+// ctx/participation_identifiers, each with an optional ":N", one participation
+// per index, as the reference implementation reads them: as defaults for the
+// context and for every entry the body gives no other participations. The
+// identifiers come as one "issuer::assigner::id::type" value, items joined by
+// ";" and an empty part absent, or as ctx/participation_identifiers:N|id:M and
+// its "|issuer:M", "|assigner:M" and "|type:M" companions, one identifier per
+// M.
+//
+// ctx/composer_id, ctx/participation_id, ctx/health_care_facility|id and
+// ctx/provider_id each build a reference of type PARTY: its namespace is
+// ctx/id_namespace, which decode requires beside them, and its id a
+// GENERIC_ID whose scheme is ctx/id_scheme, else ctx/id_namespace.
+// ctx/id_namespace also fills the namespace of every party reference, work
+// flow id and guideline id the body spells without one; ctx/id_scheme fills
+// nothing the body spells. Encode writes none of these keys, and each
+// reference at its own key.
+//
+// Decode also reads the entry defaults, as the reference implementation does,
+// and gives each value to every target the body leaves without one:
+// ctx/provider_name and ctx/provider_id to each entry's provider;
+// ctx/work_flow_id|id, "|id_scheme", "|namespace" and "|type" to each entry's
+// work flow id, whose id is a GENERIC_ID, its scheme ctx/id_scheme, else
+// ctx/id_namespace, and its namespace ctx/namespace, else ctx/id_namespace,
+// where the suffixes give neither; ctx/action_time to each ACTION's time;
+// ctx/action_ism_transition_current_state, an instruction state's code or
+// rubric, to each ACTION's current state, with an ISM transition built where
+// the body spells none; ctx/activity_timing to each ACTIVITY's timing, in the
+// formalism "timing"; ctx/history_origin to the origin of each OBSERVATION's
+// histories; ctx/instruction_narrative to each INSTRUCTION's narrative; and
+// ctx/link:N|meaning, "|type" and "|target" to the composition's links, one
+// link per index, where the body gives the composition none. An ACTION, an
+// ACTIVITY or an INSTRUCTION that neither the body nor these keys give a
+// current state, a timing or a narrative gets none. Encode writes none of
+// these keys either.
 //
 // The format gives a body without ctx/time the current time, but decode reads
 // no clock. With [WithTemplate], [WithDefaultTime] passes it one: a body with
@@ -61,7 +94,8 @@
 //
 // The composer is the one field those short forms carry only in part:
 // ctx/composer_name carries a party with a name and nothing else, and
-// ctx/composer_self a composer that is the record subject, with no reference.
+// ctx/composer_self a composer that is the record subject; ctx/composer_id
+// gives either a reference, and is one more spelling of "<root>/composer|id".
 // The composer's own path under the template root carries the whole composer,
 // in the party spelling every other party position uses: "<root>/composer|name",
 // "|id", "|id_scheme", "|id_namespace" and "|type" for its external

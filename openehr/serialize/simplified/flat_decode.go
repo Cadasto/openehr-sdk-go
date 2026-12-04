@@ -189,6 +189,13 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err != nil {
 		return nil, err
 	}
+	// ctx/id_namespace fills the namespace of every reference the body spells
+	// without one (REQ-053), so each party group below carries it.
+	refs, err := readCtxRefs(ctx, ctxOrigin)
+	if err != nil {
+		return nil, err
+	}
+	composer.refs = &refs
 	budget := &allocBudget{limit: maxTotalNodes}
 	sib := reusedSiblingsOf(wt)
 	// The three passes below walk content in sorted order and share one parse of
@@ -216,6 +223,9 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err != nil {
 		return nil, err
 	}
+	for i := range compositeGroups {
+		compositeGroups[i].refs = &refs
+	}
 	// Siphon off the underscore-prefixed RM attributes (REQ-140): a path
 	// segment starting with `_` ends Web Template resolution at the segment
 	// before it, so those keys are grouped per (owner path, family, :index) and
@@ -224,6 +234,9 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	attrGroups, err := rmattrGroups(content, parsed, sink)
 	if err != nil {
 		return nil, err
+	}
+	for i := range attrGroups {
+		attrGroups[i].refs = &refs
 	}
 	// Group the remaining FLAT keys by leaf instance (key minus the |suffix);
 	// each group's suffix->value pairs build one DataValue. keys keeps the key
@@ -364,7 +377,8 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	// Every key is placed, so each rebuilt ISM transition can now get the careflow
 	// step its node names, or have the body's checked against it, and a current
 	// state that names no terminology gets `openehr` (REQ-053).
-	if err := settleIsmTransitions(compJSON, wt); err != nil {
+	stateless, err := settleIsmTransitions(compJSON, wt)
+	if err != nil {
 		return nil, err
 	}
 	// A sparse :index (":0" and ":2" with no ":1") would have gap-filled an
@@ -396,6 +410,17 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	}
 	if err := applyContext(compJSON, ci, composerJSON, budget); err != nil {
 		return nil, err
+	}
+	// The ctx/ entry defaults fill what the body leaves out, in both modes,
+	// before the template's completion supplies the times behind
+	// ctx/action_time and ctx/history_origin (REQ-053).
+	if err := applyEntryDefaults(compJSON, ci.entry, budget); err != nil {
+		return nil, err
+	}
+	// A merged-node transition the body spelled no current state for may now
+	// have one from ctx/, and so the careflow step it names (REQ-053).
+	for _, p := range stateless {
+		inferCareflowStep(p.tr, p.node)
 	}
 	// Conformant mode (a template was supplied, so tmpl is non-nil): every key
 	// is placed, so each rebuilt node gets the required structures with no
@@ -710,36 +735,64 @@ const (
 
 // The ctx/ short forms of the EVENT_CONTEXT optionals (REQ-053, ADR 0015
 // decision 6). ctxEndTime and ctxLocation carry end_time and location whole,
-// and ctxFacilityName a facility that is a name alone. facilityBase is the
-// facility's underscore spelling below the template root, and facilityOrigin
-// the ctxOrigin entry that records the body key it arrived under, for
-// [applyContext] to name beside ctxFacilityName.
+// ctxFacilityName a facility's name and ctxFacilityID the id of its
+// external_ref ([ctxRefs]). facilityBase is the facility's underscore spelling
+// below the template root, and facilityOrigin and facilityIDOrigin the
+// ctxOrigin entries that record the body key it arrived under and its |id
+// key, for [applyContext] to name beside the ctx/ forms.
 const (
-	ctxEndTime      = "ctx/end_time"
-	ctxLocation     = "ctx/location"
-	ctxFacilityName = "ctx/health_care_facility|name"
-	facilityBase    = "context/_health_care_facility"
-	facilityOrigin  = facilityBase
+	ctxEndTime       = "ctx/end_time"
+	ctxLocation      = "ctx/location"
+	ctxFacilityName  = "ctx/health_care_facility|name"
+	ctxFacilityID    = "ctx/health_care_facility|id"
+	facilityBase     = "context/_health_care_facility"
+	facilityOrigin   = facilityBase
+	facilityIDOrigin = facilityBase + "|id"
+)
+
+// The ctx/ reference keys (REQ-053): ctxIDNamespace and ctxIDScheme give the
+// namespace and the scheme of the references the decode builds ([ctxRefs]),
+// and ctxComposerID the id of the composer's.
+const (
+	ctxIDNamespace = "ctx/id_namespace"
+	ctxIDScheme    = "ctx/id_scheme"
+	ctxComposerID  = "ctx/composer_id"
 )
 
 // ctxParticipationPrefix starts each ctx/ participation key the decode reads,
 // `ctx/participation_<field>` or `ctx/participation_<field>:N`, and
 // ctxParticipationFields are the fields read ([ctxParticipationKey]).
-const ctxParticipationPrefix = "ctx/participation_"
+// ctxIdentifierFields are the DV_IDENTIFIER fields an expanded
+// `ctx/participation_identifiers:N|<field>:M` key spells.
+const (
+	ctxParticipationPrefix = "ctx/participation_"
+	ctxIdentifiersField    = "identifiers"
+)
 
-var ctxParticipationFields = map[string]bool{"name": true, "function": true, "mode": true}
+var (
+	ctxParticipationFields = map[string]bool{"name": true, "function": true, "mode": true, "id": true, ctxIdentifiersField: true}
+	ctxIdentifierFields    = map[string]bool{"issuer": true, "assigner": true, "id": true, "type": true}
+)
 
-// ctxFields are the ctx/ keys the decode reads into context (REQ-053). Any
-// other ctx/ key is unmatched content (REQ-170), except [ctxSettingBare],
-// [ctxSettingTerminology] and the participation keys [ctxParticipationKey]
-// reads.
-var ctxFields = map[string]bool{
-	"ctx/language": true, "ctx/territory": true,
-	"ctx/composer_name": true, "ctx/composer_self": true,
-	"ctx/time":         true,
-	"ctx/setting|code": true, "ctx/setting|value": true,
-	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true,
-}
+// ctxFields are the ctx/ keys the decode reads into context (REQ-053), the
+// entry defaults among them ([ctxEntryKeys]). Any other ctx/ key is unmatched
+// content (REQ-170), except [ctxSettingBare], [ctxSettingTerminology], the
+// participation keys [ctxParticipationKey] reads and the link keys
+// [ctxLinkKey] reads.
+var ctxFields = func() map[string]bool {
+	fields := map[string]bool{
+		"ctx/language": true, "ctx/territory": true,
+		"ctx/composer_name": true, "ctx/composer_self": true, ctxComposerID: true,
+		"ctx/time":         true,
+		"ctx/setting|code": true, "ctx/setting|value": true,
+		ctxEndTime: true, ctxLocation: true, ctxFacilityName: true, ctxFacilityID: true,
+		ctxIDNamespace: true, ctxIDScheme: true,
+	}
+	for _, key := range ctxEntryKeys {
+		fields[key] = true
+	}
+	return fields
+}()
 
 // ctxKeyRead reports whether key is a ctx/ key the decode reads, rather than
 // unmatched content (REQ-170).
@@ -747,43 +800,92 @@ func ctxKeyRead(key string) bool {
 	if ctxFields[key] || key == ctxSettingBare || key == ctxSettingTerminology {
 		return true
 	}
-	_, _, isParticipation, _ := ctxParticipationKey(key)
-	return isParticipation
+	if _, isParticipation, _ := ctxParticipationKey(key); isParticipation {
+		return true
+	}
+	_, _, isLink, _ := ctxLinkKey(key)
+	return isLink
+}
+
+// ctxPartKey is a ctx/ participation key as [ctxParticipationKey] reads it:
+// its field, the participation index, and, for an expanded
+// `ctx/participation_identifiers:N|<item>:M` key, the DV_IDENTIFIER field item
+// and its index itemIndex. item is empty for every other key.
+type ctxPartKey struct {
+	field     string
+	index     int
+	item      string
+	itemIndex int
+}
+
+// spelling is the one ctx/ key k is recorded under, so the unindexed and
+// `:0` spellings of a participation meet in [putCtx].
+func (k ctxPartKey) spelling() string {
+	s := ctxParticipationPrefix + k.field + ":" + strconv.Itoa(k.index)
+	if k.item != "" {
+		s += "|" + k.item + ":" + strconv.Itoa(k.itemIndex)
+	}
+	return s
+}
+
+// slot is the name k's value takes among its participation's fields
+// ([ctxParticipations]): the field, or for an expanded identifier key the
+// `identifiers|<item>:M` it spells.
+func (k ctxPartKey) slot() string {
+	if k.item == "" {
+		return k.field
+	}
+	return k.field + "|" + k.item + ":" + strconv.Itoa(k.itemIndex)
 }
 
 // ctxParticipationKey reads key as a ctx/ participation key: its field, and
 // the index it carries, 0 where it carries none, as the reference reads it.
-// isParticipation is false for a key the decode does not read as one, such
-// as `ctx/participation_id` or one with a |suffix: that key is unmatched
-// content (REQ-170). An index that is not a decimal, or that passes
-// [maxRepeatIndex], is refused naming the key.
-func ctxParticipationKey(key string) (field string, index int, isParticipation bool, err error) {
+// Only ctx/participation_identifiers takes a suffix, `|issuer:M`,
+// `|assigner:M`, `|id:M` or `|type:M`, each M one DV_IDENTIFIER.
+// isParticipation is false for a key the decode does not read as one, such as
+// `ctx/participation_id_namespace`, one with another suffix, or an identifier
+// suffix with no index: that key is unmatched content (REQ-170). An index that
+// is not a decimal, or that passes [maxRepeatIndex], is refused naming the key.
+func ctxParticipationKey(key string) (k ctxPartKey, isParticipation bool, err error) {
 	rest, ok := strings.CutPrefix(key, ctxParticipationPrefix)
-	if !ok || strings.ContainsAny(rest, "|/") {
-		return "", 0, false, nil
+	if !ok || strings.Contains(rest, "/") {
+		return ctxPartKey{}, false, nil
 	}
-	field, idx, indexed := strings.Cut(rest, ":")
+	head, suffix, suffixed := strings.Cut(rest, "|")
+	field, idx, indexed := strings.Cut(head, ":")
 	if !ctxParticipationFields[field] {
-		return "", 0, false, nil
+		return ctxPartKey{}, false, nil
 	}
-	if !indexed {
-		return field, 0, true, nil
+	k.field = field
+	if suffixed {
+		item, itemIdx, itemIndexed := strings.Cut(suffix, ":")
+		if field != ctxIdentifiersField || !ctxIdentifierFields[item] || !itemIndexed || strings.Contains(itemIdx, "|") {
+			return ctxPartKey{}, false, nil
+		}
+		k.item = item
+		if k.itemIndex, err = ctxKeyIndex(key, itemIdx); err != nil {
+			return ctxPartKey{}, true, err
+		}
 	}
-	n, convErr := strconv.Atoi(idx)
-	if convErr != nil || n < 0 || strconv.Itoa(n) != idx {
-		return "", 0, true, fmt.Errorf("%w: invalid :index %q in %q", ErrUnknownPath, idx, key)
+	if indexed {
+		if k.index, err = ctxKeyIndex(key, idx); err != nil {
+			return ctxPartKey{}, true, err
+		}
 	}
-	if n > maxRepeatIndex {
-		return "", 0, true, fmt.Errorf("%w: %q :index %d exceeds bound %d", ErrUnknownPath, key, n, maxRepeatIndex)
-	}
-	return field, n, true, nil
+	return k, true, nil
 }
 
-// ctxParticipationSpelling is the one ctx/ key a participation field and
-// index are recorded under, so its unindexed and `:0` spellings meet in
-// [putCtx].
-func ctxParticipationSpelling(field string, index int) string {
-	return ctxParticipationPrefix + field + ":" + strconv.Itoa(index)
+// ctxKeyIndex reads idx, an index key carries, refusing one that is not a
+// decimal or that passes [maxRepeatIndex].
+func ctxKeyIndex(key, idx string) (int, error) {
+	n, err := strconv.Atoi(idx)
+	if err != nil || n < 0 || strconv.Itoa(n) != idx {
+		return 0, fmt.Errorf("%w: invalid :index %q in %q", ErrUnknownPath, idx, key)
+	}
+	if n > maxRepeatIndex {
+		return 0, fmt.Errorf("%w: %q :index %d exceeds bound %d", ErrUnknownPath, key, n, maxRepeatIndex)
+	}
+	return n, nil
 }
 
 // metadataSegPaths are the root-relative segment paths the metadata spellings
@@ -1053,8 +1155,9 @@ func MetadataWitnessSpellings() []string {
 // under, so an error names the spelling the payload actually used rather than a
 // ctx/ form its author may never have written.
 // It also records, under [facilityOrigin], a body key of the underscore
-// health care facility, which stays content. A ctx/ participation key is
-// recorded under the one spelling [ctxParticipationSpelling] gives it.
+// health care facility, which stays content, and under [facilityIDOrigin]
+// its |id key. A ctx/ participation key is recorded under the one spelling
+// [ctxPartKey.spelling] gives it.
 //
 // A real path that contradicts an explicit ctx/ entry is an error rather than a
 // precedence rule: preferring either silently would corrupt composition
@@ -1091,7 +1194,7 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 			// A ctx/ participation key is one field of the PARTICIPATION
 			// its index names, recorded under one spelling so that `:0`
 			// and no index meet as two spellings of one key (REQ-053).
-			if field, index, isParticipation, err := ctxParticipationKey(key); isParticipation {
+			if pk, isParticipation, err := ctxParticipationKey(key); isParticipation {
 				if err != nil {
 					return nil, nil, nil, nil, nil, err
 				}
@@ -1100,10 +1203,25 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 				}
 				// A mode by rubric and its code name one member, so both
 				// spellings meet as the code.
-				if field == "mode" {
+				if pk.field == "mode" {
 					val = participationModeCode(val)
 				}
-				if err := putCtx(ctx, ctxOrigin, ctxParticipationSpelling(field, index), val, key); err != nil {
+				if err := putCtx(ctx, ctxOrigin, pk.spelling(), val, key); err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				continue
+			}
+			// A ctx/link key is one suffix of the LINK its index names,
+			// recorded as written, so its index reads as `_link:N`'s does
+			// (REQ-053).
+			if _, _, isLink, err := ctxLinkKey(key); isLink {
+				if err != nil {
+					return nil, nil, nil, nil, nil, err
+				}
+				if val == nil {
+					continue
+				}
+				if err := putCtx(ctx, ctxOrigin, key, val, key); err != nil {
 					return nil, nil, nil, nil, nil, err
 				}
 				continue
@@ -1113,12 +1231,13 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 				continue
 			}
 			// A ctx/ field the decode reads that holds null is absent
-			// (REQ-053): a null ctx/language is a missing one. ctx/time
-			// and ctx/end_time spell DV_DATE_TIMEs, so a "" there is
-			// absent as a "" at their real paths is (below), and neither
-			// spelling's "" disagrees with the other's time. Every other
-			// ctx/ field keeps its reading of "".
-			if val == nil || ((key == "ctx/time" || key == ctxEndTime) && val == "") {
+			// (REQ-053): a null ctx/language is a missing one. ctx/time,
+			// ctx/end_time, ctx/action_time and ctx/history_origin spell
+			// DV_DATE_TIMEs, so a "" there is absent as a "" at their real
+			// paths is (below), and neither spelling's "" disagrees with
+			// the other's time. Every other ctx/ field keeps its reading of
+			// "".
+			if val == nil || (ctxDateTimeField(key) && val == "") {
 				continue
 			}
 			if key == ctxSettingBare {
@@ -1262,6 +1381,9 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 			if tail := strings.TrimPrefix(rest, ":0"); facilityTail(tail) {
 				if _, seen := ctxOrigin[facilityOrigin]; !seen || tail == "|name" {
 					ctxOrigin[facilityOrigin] = key
+				}
+				if tail == "|id" {
+					ctxOrigin[facilityIDOrigin] = key
 				}
 			}
 		}
@@ -1423,6 +1545,18 @@ type ctxInfo struct {
 	facilityName, facilityLabel, facilityKey string
 	haveFacilityName                         bool
 	participations                           []any
+	// refs is what ctx/id_namespace and ctx/id_scheme give a reference
+	// ([ctxRefs]). composerRef and facilityRef are the references
+	// ctx/composer_id and ctx/health_care_facility|id build, nil where the
+	// body spells neither; composerIDLabel and facilityIDLabel name the keys
+	// they arrived under, and facilityIDKey the underscore facility's |id key,
+	// for a disagreement.
+	refs                                            ctxRefs
+	composerRef, facilityRef                        map[string]any
+	composerIDLabel, facilityIDLabel, facilityIDKey string
+	// entry holds what the ctx/ entry defaults give their targets
+	// ([applyEntryDefaults]).
+	entry entryDefaults
 }
 
 // buildsContext reports whether ci carries a field that builds an
@@ -1430,7 +1564,7 @@ type ctxInfo struct {
 // A default start time on a persistent composition builds none (REQ-053).
 func (ci ctxInfo) buildsContext() bool {
 	return (ci.haveTime && !ci.timeBuildsNoContext) || ci.haveSettingCode ||
-		ci.haveEndTime || ci.haveLocation || ci.haveFacilityName || len(ci.participations) > 0
+		ci.haveEndTime || ci.haveLocation || ci.haveFacilityName || ci.facilityRef != nil || len(ci.participations) > 0
 }
 
 // parseCtx decodes the ctx/ entries. Only the core context fields reach it:
@@ -1446,18 +1580,30 @@ func (ci ctxInfo) buildsContext() bool {
 func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 	var ci ctxInfo
 	var err error
+	// The reference keys first: a ctx/ id key builds its reference from them
+	// whatever order the keys sort in.
+	if ci.refs, err = readCtxRefs(ctx, origin); err != nil {
+		return ci, err
+	}
 	participations := make(map[int]map[string]ctxParticipationField)
+	var entry ctxEntryFields
 	for _, key := range slices.Sorted(maps.Keys(ctx)) {
 		val, label := ctx[key], ctxSpelling(origin, key)
-		if field, index, isParticipation, _ := ctxParticipationKey(key); isParticipation {
+		if _, _, isLink, _ := ctxLinkKey(key); isLink || slices.Contains(ctxEntryKeys, key) {
+			if err = entry.read(key, label, val); err != nil {
+				return ci, err
+			}
+			continue
+		}
+		if pk, isParticipation, _ := ctxParticipationKey(key); isParticipation {
 			var s string
 			if s, err = ctxString(label, val); err != nil {
 				return ci, err
 			}
-			if participations[index] == nil {
-				participations[index] = make(map[string]ctxParticipationField)
+			if participations[pk.index] == nil {
+				participations[pk.index] = make(map[string]ctxParticipationField)
 			}
-			participations[index][field] = ctxParticipationField{value: s, label: label}
+			participations[pk.index][pk.slot()] = ctxParticipationField{value: s, label: label}
 			continue
 		}
 		switch strings.TrimPrefix(key, "ctx/") {
@@ -1476,6 +1622,14 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 				err = fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a composer carrying no name is spelled by the key's absence",
 					ErrUnsupportedDatatype, label)
 			}
+		case "composer_id":
+			var id string
+			if id, err = ctxString(label, val); err == nil {
+				ci.composerRef, err = ci.refs.partyRef(label, id)
+				ci.composerIDLabel = label
+			}
+		case "id_namespace", "id_scheme":
+			// Read above, by readCtxRefs.
 		case "composer_self":
 			b, ok := val.(bool)
 			if !ok {
@@ -1506,6 +1660,13 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 				err = fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a facility carrying no name is spelled by the key's absence",
 					ErrUnsupportedDatatype, label)
 			}
+		case "health_care_facility|id":
+			var id string
+			if id, err = ctxString(label, val); err == nil {
+				ci.facilityRef, err = ci.refs.partyRef(label, id)
+				ci.facilityIDLabel = label
+				ci.facilityIDKey = cmp.Or(origin[facilityIDOrigin], origin[facilityOrigin])
+			}
 		default:
 			err = fmt.Errorf("simplified: %q reached the ctx/ parser, which reads only the fields in ctxFields", key)
 		}
@@ -1513,7 +1674,10 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 			return ci, err
 		}
 	}
-	if ci.participations, err = ctxParticipations(participations); err != nil {
+	if ci.participations, err = ctxParticipations(participations, &ci.refs); err != nil {
+		return ci, err
+	}
+	if ci.entry, err = entry.build(&ci.refs); err != nil {
 		return ci, err
 	}
 	// Half of the ctx/setting pair, in either spelling, is completed from the
@@ -1575,6 +1739,16 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 	return ci, nil
 }
 
+// ctxDateTimeField reports whether key is a ctx/ field that spells a
+// DV_DATE_TIME, whose "" is absent.
+func ctxDateTimeField(key string) bool {
+	switch key {
+	case "ctx/time", ctxEndTime, ctxActionTime, ctxHistoryOrigin:
+		return true
+	}
+	return false
+}
+
 // ctxString asserts a ctx/ value is a JSON string, failing loudly otherwise.
 func ctxString(key string, val any) (string, error) {
 	s, ok := val.(string)
@@ -1624,24 +1798,19 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, 
 	if ci.haveLocation {
 		ctxObj["location"] = ci.location
 	}
-	if ci.haveFacilityName {
-		facility, given := ctxObj["health_care_facility"].(map[string]any)
-		switch {
-		case !given:
-			ctxObj["health_care_facility"] = map[string]any{"_type": "PARTY_IDENTIFIED", "name": ci.facilityName}
-		case facility["name"] != ci.facilityName:
-			return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give it the same name; remove one",
-				ErrUnknownPath, ci.facilityLabel, cmp.Or(ci.facilityKey, facilityBase))
-		}
+	if err := applyCtxFacility(ctxObj, ci); err != nil {
+		return err
 	}
 	if len(ci.participations) > 0 {
+		// Each copy holds the performers' identifier lists too (REQ-053).
+		slots := listSlots(ci.participations)
 		if given, _ := ctxObj["participations"].([]any); len(given) == 0 {
-			if err := budget.add(len(ci.participations)); err != nil {
+			if err := budget.add(slots); err != nil {
 				return err
 			}
 			ctxObj["participations"] = deepCopyJSON(ci.participations)
 		}
-		if err := fillEntryParticipations(compJSON["content"], ci.participations, budget); err != nil {
+		if err := fillEntryParticipations(compJSON["content"], ci.participations, slots, budget); err != nil {
 			return err
 		}
 	}
@@ -1660,16 +1829,53 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, 
 	return nil
 }
 
+// applyCtxFacility gives ctxObj, an EVENT_CONTEXT, the health care facility
+// ctx/health_care_facility|name and |id spell: a PARTY_IDENTIFIED with that
+// name and the reference the id builds, where the body gives the context no
+// facility. Beside the underscore facility each must be that facility's
+// name, or the id of its reference, or decode refuses naming both keys
+// (REQ-053); the underscore facility is then kept whole.
+func applyCtxFacility(ctxObj map[string]any, ci ctxInfo) error {
+	if !ci.haveFacilityName && ci.facilityRef == nil {
+		return nil
+	}
+	facility, given := ctxObj["health_care_facility"].(map[string]any)
+	if !given {
+		facility = map[string]any{"_type": "PARTY_IDENTIFIED"}
+		if ci.haveFacilityName {
+			facility["name"] = ci.facilityName
+		}
+		if ci.facilityRef != nil {
+			facility["external_ref"] = ci.facilityRef
+		}
+		ctxObj["health_care_facility"] = facility
+		return nil
+	}
+	if ci.haveFacilityName && facility["name"] != ci.facilityName {
+		return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give it the same name; remove one",
+			ErrUnknownPath, ci.facilityLabel, cmp.Or(ci.facilityKey, facilityBase))
+	}
+	if ci.facilityRef != nil {
+		want, _ := refID(ci.facilityRef)
+		if got, has := refID(facility["external_ref"]); !has || got != want {
+			return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give its reference the same id; remove one",
+				ErrUnknownPath, ci.facilityIDLabel, cmp.Or(ci.facilityIDKey, facilityBase))
+		}
+	}
+	return nil
+}
+
 // fillEntryParticipations gives every ENTRY in node, at any depth, whose
 // other_participations the body leaves empty a copy of participations, the
 // ctx/ participations, as the reference implementation gives a default to
 // each ENTRY (REQ-053). An ENTRY is any class the RM makes a descendant of
-// ENTRY. Each copy is charged to budget, and an exhausted budget is returned.
-func fillEntryParticipations(node any, participations []any, budget *allocBudget) error {
+// ENTRY. Each copy is charged to budget as slots, the list slots
+// participations holds at any depth, and an exhausted budget is returned.
+func fillEntryParticipations(node any, participations []any, slots int, budget *allocBudget) error {
 	switch n := node.(type) {
 	case []any:
 		for _, e := range n {
-			if err := fillEntryParticipations(e, participations, budget); err != nil {
+			if err := fillEntryParticipations(e, participations, slots, budget); err != nil {
 				return err
 			}
 		}
@@ -1677,7 +1883,7 @@ func fillEntryParticipations(node any, participations []any, budget *allocBudget
 		if t, _ := n["_type"].(string); t != "" {
 			if entry, _ := tcimpl.ClassConformsTo(bmmtype.Class(t), "ENTRY"); entry {
 				if given, _ := n["other_participations"].([]any); len(given) == 0 {
-					if err := budget.add(len(participations)); err != nil {
+					if err := budget.add(slots); err != nil {
 						return err
 					}
 					n["other_participations"] = deepCopyJSON(participations)
@@ -1685,12 +1891,30 @@ func fillEntryParticipations(node any, participations []any, budget *allocBudget
 			}
 		}
 		for _, v := range n {
-			if err := fillEntryParticipations(v, participations, budget); err != nil {
+			if err := fillEntryParticipations(v, participations, slots, budget); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// listSlots counts the list slots v holds at any depth: the slots a copy of
+// it materialises, for the allocation budget.
+func listSlots(v any) int {
+	n := 0
+	switch x := v.(type) {
+	case []any:
+		n = len(x)
+		for _, e := range x {
+			n += listSlots(e)
+		}
+	case map[string]any:
+		for _, e := range x {
+			n += listSlots(e)
+		}
+	}
+	return n
 }
 
 // persistentComposition reports whether compJSON, with ci, is a persistent
@@ -2360,12 +2584,23 @@ func codeInputList(leaf *webtemplate.Node) []webtemplate.InputListItem {
 // (REQ-111) each settle against their own node. That record and the node id
 // [walkAQL] recorded on a per-step transition are removed, so neither reaches
 // canjson.
-func settleIsmTransitions(compJSON map[string]any, wt *webtemplate.WebTemplate) error {
+//
+// It returns each transition at a merged node that the body spelled neither
+// a current state nor a careflow step for: a ctx/ current state, applied
+// later, still names its careflow step ([inferCareflowStep]).
+func settleIsmTransitions(compJSON map[string]any, wt *webtemplate.WebTemplate) ([]statelessTransition, error) {
 	ism := tablesFor(wt).ism()
 	if !ism.found {
-		return nil
+		return nil, nil
 	}
 	return settleIsmTransitionsUnder(compJSON, ism.nodes)
+}
+
+// statelessTransition is a transition settled at the merged node node with no
+// current state and no careflow step.
+type statelessTransition struct {
+	tr   map[string]any
+	node mergedIsmNode
 }
 
 // holdsNested reports whether a member of obj is an object or a list.
@@ -2386,16 +2621,17 @@ const ismNodeKey = "_ism_transition_node"
 
 // settleIsmTransitionsUnder walks obj in sorted attribute order, so a body with
 // two bad transitions names the same one on every run.
-func settleIsmTransitionsUnder(obj map[string]any, nodes ismNodes) error {
-	_, err := settleIsmTransitionsIn(obj, nodes, nil)
-	return err
+func settleIsmTransitionsUnder(obj map[string]any, nodes ismNodes) ([]statelessTransition, error) {
+	var stateless []statelessTransition
+	_, err := settleIsmTransitionsIn(obj, nodes, nil, &stateless)
+	return stateless, err
 }
 
 // settleIsmTransitionsIn is [settleIsmTransitionsUnder] with one buffer for the
 // sorted attributes of every object on the way down: each object's sit after
 // its parent's, and are dropped once it is walked. It returns the buffer,
 // which may have grown, cut back to what it was passed.
-func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) ([]string, error) {
+func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string, stateless *[]statelessTransition) ([]string, error) {
 	if !holdsNested(obj) {
 		return attrs, nil // no member a transition could be or sit under
 	}
@@ -2408,7 +2644,7 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 		switch v := obj[attrs[i]].(type) {
 		case map[string]any:
 			if v["_type"] != "ISM_TRANSITION" {
-				if attrs, err = settleIsmTransitionsIn(v, nodes, attrs[:end]); err != nil {
+				if attrs, err = settleIsmTransitionsIn(v, nodes, attrs[:end], stateless); err != nil {
 					return attrs[:base], err
 				}
 				continue
@@ -2421,6 +2657,9 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 					return attrs[:base], err
 				}
 			} else if m, ok := nodes.merged[at]; ok {
+				if v["current_state"] == nil && v["careflow_step"] == nil {
+					*stateless = append(*stateless, statelessTransition{v, m})
+				}
 				if err := settleMergedIsmTransition(v, m); err != nil {
 					return attrs[:base], err
 				}
@@ -2428,7 +2667,7 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 		case []any:
 			for _, e := range v {
 				if m, ok := e.(map[string]any); ok {
-					if attrs, err = settleIsmTransitionsIn(m, nodes, attrs[:end]); err != nil {
+					if attrs, err = settleIsmTransitionsIn(m, nodes, attrs[:end], stateless); err != nil {
 						return attrs[:base], err
 					}
 				}
@@ -2535,12 +2774,7 @@ const localTerminology = "local"
 func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 	raw, carried := tr["careflow_step"]
 	if !carried {
-		if s, ok := m.stepFor(tr["current_state"]); ok {
-			tr["careflow_step"] = map[string]any{
-				"_type": "DV_CODED_TEXT", "value": s.Label,
-				"defining_code": codePhraseJSON(s.Value, localTerminology),
-			}
-		}
+		inferCareflowStep(tr, m)
 		return nil
 	}
 	step, _ := raw.(map[string]any)
@@ -2577,6 +2811,21 @@ func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 		return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errUnlistedCode("DV_CODED_TEXT", "value"))
 	}
 	return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errMissingSuffix("DV_CODED_TEXT", "value"))
+}
+
+// inferCareflowStep gives tr, a transition at the merged node m that carries
+// no careflow step, the one step m lists for its current state, where there
+// is one.
+func inferCareflowStep(tr map[string]any, m mergedIsmNode) {
+	if tr["careflow_step"] != nil {
+		return
+	}
+	if s, ok := m.stepFor(tr["current_state"]); ok {
+		tr["careflow_step"] = map[string]any{
+			"_type": "DV_CODED_TEXT", "value": s.Label,
+			"defining_code": codePhraseJSON(s.Value, localTerminology),
+		}
+	}
 }
 
 // label returns the label m lists for the careflow-step code, "" for none,

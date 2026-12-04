@@ -80,6 +80,9 @@ type rmattrGroup struct {
 	// disagree are then two spellings of that field, refused as every other
 	// metadata field's are (REQ-053), not as a sub-path spelled twice.
 	metadata string
+	// refs is what ctx/id_namespace gives a reference the group spells
+	// without a namespace ([ctxRefs.defaultNamespace]), or nil for nothing.
+	refs *ctxRefs
 }
 
 // tailDup is a second spelling of a tail: the key the group holds, the key
@@ -868,8 +871,9 @@ var objectRefTails = map[string]bool{"|id": true, "|id_scheme": true, "|namespac
 
 // decodeRMAttrObjectRef decodes `_work_flow_id` / `_guideline_id` into a
 // canonical OBJECT_REF. `|namespace` and `|type` are RM-mandatory on
-// OBJECT_REF, so they are required rather than defaulted; `|id_scheme` selects
-// the OBJECT_ID subtype (see the file comment).
+// OBJECT_REF, so they are required rather than defaulted, except that a
+// missing `|namespace` takes the one ctx/id_namespace gives ([rmattrGroup.refs]);
+// `|id_scheme` selects the OBJECT_ID subtype (see the file comment).
 func decodeRMAttrObjectRef(g rmattrGroup, _ string) (any, error) {
 	if err := checkRMAttrTails(g, objectRefTails); err != nil {
 		return nil, err
@@ -878,9 +882,13 @@ func decodeRMAttrObjectRef(g rmattrGroup, _ string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	namespace, err := rmattrString(g, "|namespace")
-	if err != nil {
-		return nil, err
+	// ctx/id_namespace fills a namespace the body leaves out (REQ-053).
+	namespace, filled := g.refs.defaultNamespace()
+	if _, spelled := g.tails["|namespace"]; spelled || !filled {
+		var err error
+		if namespace, err = rmattrString(g, "|namespace"); err != nil {
+			return nil, err
+		}
 	}
 	typ, err := rmattrString(g, "|type")
 	if err != nil {
