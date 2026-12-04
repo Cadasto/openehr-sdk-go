@@ -2462,7 +2462,7 @@ func impliedOpenehrTerminology(tr map[string]any) {
 // than the one it is spelled under, and is refused as a value the template
 // refuses, wrapping [ErrTemplateConstraint] (REQ-053). One in any other
 // terminology, or whose terminology_id has another shape, names no archetype
-// node at all, and is refused by the format.
+// node at all, and is refused by the format, whatever its code.
 func settleIsmTransition(tr map[string]any, n ismNode) error {
 	delete(tr, "archetype_node_id")
 	step, carried := tr["careflow_step"]
@@ -2475,14 +2475,11 @@ func settleIsmTransition(tr map[string]any, n ismNode) error {
 	}
 	dc := definingCodeOf(step)
 	code, coded := dc["code_string"].(string)
-	if code != n.id {
-		// A step with no string code names no node: the format refuses it.
-		refusal := ErrTemplateConstraint
-		if !coded {
-			refusal = ErrUnsupportedDatatype
-		}
+	// The format's refusals come first: a step with no string code, or one
+	// outside the local terminology, names no node at all (REQ-053).
+	if !coded {
 		return fmt.Errorf("%w: %s/careflow_step is not coded with its node's id %s; a careflow step coded otherwise names another node",
-			refusal, n.flat, n.id)
+			ErrUnsupportedDatatype, n.flat, n.id)
 	}
 	switch tid := dc["terminology_id"].(type) {
 	case nil:
@@ -2503,6 +2500,10 @@ func settleIsmTransition(tr map[string]any, n ismNode) error {
 	default:
 		return fmt.Errorf("%w: %s/careflow_step carries a terminology_id of JSON type %T, not a TERMINOLOGY_ID object",
 			ErrUnsupportedDatatype, n.flat, tid)
+	}
+	if code != n.id {
+		return fmt.Errorf("%w: %s/careflow_step is not coded with its node's id %s; a careflow step coded otherwise names another node",
+			ErrTemplateConstraint, n.flat, n.id)
 	}
 	return nil
 }

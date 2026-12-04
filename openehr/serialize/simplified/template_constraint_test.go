@@ -221,8 +221,8 @@ func TestREQ053TemplateConstraintCompletion(t *testing.T) {
 // TestREQ053TemplateConstraintCareflowStep — REQ-053: a careflow step at an
 // archetyped ism_transition node coded with a code other than the node's id,
 // and one at the merging node with no |value whose code the node does not
-// list, are values the template refuses. The node's id in a terminology other
-// than local is a format refusal.
+// list, are values the template refuses. The node's id, or another node's, in
+// a terminology other than local is a format refusal, which wins.
 func TestREQ053TemplateConstraintCareflowStep(t *testing.T) {
 	wt, compiled := conformanceTarget(t)
 	step := func(node, code, terminology string, valued bool) map[string]any {
@@ -259,6 +259,13 @@ func TestREQ053TemplateConstraintCareflowStep(t *testing.T) {
 		{
 			name:   "the node's id in another terminology at an archetyped node",
 			leaves: step("transition", "at0005", "SNOMED-CT", true),
+			key:    constraintAction + "/transition/careflow_step",
+			values: []string{"SNOMED-CT", constraintSecret},
+			node:   true,
+		},
+		{
+			name:   "another node's id in another terminology at an archetyped node",
+			leaves: step("transition", "at0006", "SNOMED-CT", true),
 			key:    constraintAction + "/transition/careflow_step",
 			values: []string{"SNOMED-CT", constraintSecret},
 			node:   true,
