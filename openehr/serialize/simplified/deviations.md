@@ -468,7 +468,8 @@ partially or silently accepted.
   a coded name. Pairs that give the code two values give it neither, and pairs that give it two
   texts give it no text. What they do not give stays a missing required suffix, refused naming
   the key of the leaf or the bound, except for a code the pairs there do not hold, a value the
-  template refuses (`ErrTemplateConstraint`). A
+  template refuses (`ErrTemplateConstraint`) unless an alternative there is a `DV_ORDINAL` no
+  `C_DV_ORDINAL` constrains. A
   `\|raw` ordinal keeps its own terminology, encode still writes a
   non-local ordinal as `\|raw`, since it cannot know the decode will have the template, and a
   `DV_SCALE` symbol takes its `\|terminology` and is otherwise `local`: the compiled template
@@ -500,7 +501,8 @@ partially or silently accepted.
   scheme or names no terminology, a `DV_TEXT` node, alternatives that disagree), except at an
   ISM transition's current state, transition or careflow step, which take `openehr`,
   `openehr` and `local` (§ Fail-loud posture), and a `\|value` it does not determine (a
-  constraint that lists no code, alternatives that disagree, a listed code with no text). A
+  constraint that lists no code, an alternative that lists none, alternatives that disagree, a
+  listed code with no text). A
   `\|value` left out where the constraint lists codes and not the body's code in the body's
   terminology is a value the template refuses (`ErrTemplateConstraint`), naming the key. Until 2026-11-10 `\|code` alone was
   refused for want of `\|value`, and a coded text without `\|terminology` decoded with an empty

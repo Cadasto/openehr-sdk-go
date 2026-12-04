@@ -3132,6 +3132,10 @@ type templateIndex struct {
 	// ordinalCodes maps the compiled path of a C_DV_ORDINAL node, and its
 	// bare path, to what its pairs give each code ([ordinalCode]).
 	ordinalCodes map[string]map[string]ordinalCode
+	// anyOrdinal holds the compiled path of a DV_ORDINAL node that no
+	// C_DV_ORDINAL constrains, and its bare path: an alternative there
+	// admits any code.
+	anyOrdinal map[string]bool
 	// codedValues maps the compiled path of a DV_CODED_TEXT node, and its
 	// bare path, to what its defining_code constraint gives a coded value
 	// there ([codedTerms]).
@@ -3327,6 +3331,16 @@ type ordinalCode struct {
 // ([ordinalCode]), looked up as [templateIndex.ordinalTerminologies] looks up
 // the pairs. ok is false where no pair there holds code, where the code is
 // ambiguous, and where there is no C_DV_ORDINAL at path.
+// ordinalOpenAt reports whether an alternative at path, looked up as
+// [templateIndex.ordinalCodesAt] looks it up, is a DV_ORDINAL no C_DV_ORDINAL
+// constrains, and so admits any code.
+func (x *templateIndex) ordinalOpenAt(path string) bool {
+	if _, held := x.ordinalCodes[path]; held {
+		return x.anyOrdinal[path]
+	}
+	return x.anyOrdinal[bareAQLPath(path)]
+}
+
 func (x *templateIndex) ordinalCodeAt(path, code string) (c ordinalCode, ok bool) {
 	c, ok = x.ordinalCodesAt(path)[code]
 	return c, ok && !c.ambiguous
@@ -3383,7 +3397,8 @@ func codedTermsOf(n *templatecompile.CompiledNode) codedTerms {
 // value there. A second node at that path, an alternative, that names
 // another terminology, or none, leaves the path with nothing; one that names
 // the same adds the texts of its codes, and a code the two give different
-// texts is left with none.
+// texts is left with none. The path lists the codes of both, or none where
+// either lists none and so admits any code of the terminology.
 func (x *templateIndex) addCodedTerms(path string, t codedTerms) {
 	prev, seen := x.codedValues[path]
 	switch {
@@ -3403,11 +3418,14 @@ func (x *templateIndex) addCodedTerms(path string, t codedTerms) {
 			}
 			texts[code] = text
 		}
-		listed := maps.Clone(prev.listed)
-		if listed == nil {
-			listed = make(map[string]bool, len(t.listed))
+		// An alternative that lists no code admits any code of its
+		// terminology, so the path lists none: a code with no value there
+		// is a missing suffix, not one the template refuses.
+		var listed map[string]bool
+		if len(prev.listed) > 0 && len(t.listed) > 0 {
+			listed = maps.Clone(prev.listed)
+			maps.Copy(listed, t.listed)
 		}
-		maps.Copy(listed, t.listed)
 		x.codedValues[path] = codedTerms{terminology: prev.terminology, listed: listed, texts: texts}
 	}
 }
@@ -3492,10 +3510,11 @@ func (x *templateIndex) completeOrdinal(dv map[string]any, path string) error {
 	dc, _ := symbol["defining_code"].(map[string]any)
 	code, _ := dc["code_string"].(string)
 	c, ok := x.ordinalCodeAt(path, code)
-	// The pairs list codes there and not this one: what it leaves out is a
-	// value the template refuses, not one it fails to determine.
+	// The pairs list codes there and not this one, and no alternative there
+	// admits any code: what it leaves out is a value the template refuses,
+	// not one it fails to determine.
 	missing := errMissingSuffix
-	if codes := x.ordinalCodesAt(path); len(codes) > 0 {
+	if codes := x.ordinalCodesAt(path); len(codes) > 0 && !x.ordinalOpenAt(path) {
 		if _, held := codes[code]; !held {
 			missing = errUnlistedCode
 		}
@@ -3891,6 +3910,7 @@ func buildTemplateIndex(c *templatecompile.Compiled) *templateIndex {
 		structures:         make(map[string][]emptyStructure),
 		ordinals:           make(map[string]map[ordinalPair]string),
 		ordinalCodes:       make(map[string]map[string]ordinalCode),
+		anyOrdinal:         make(map[string]bool),
 		codedValues:        make(map[string]codedTerms),
 		actionArchetypeIDs: make(map[string]string),
 	}
@@ -3904,6 +3924,10 @@ func buildTemplateIndex(c *templatecompile.Compiled) *templateIndex {
 			if bare := bareAQLPath(path); bare != path {
 				x.addOrdinals(bare, n, ord)
 			}
+		} else if n.RMTypeName() == "DV_ORDINAL" {
+			path := n.AQLPath()
+			x.anyOrdinal[path] = true
+			x.anyOrdinal[bareAQLPath(path)] = true
 		}
 		if n.RMTypeName() == "ACTIVITY" {
 			// Under the compiled path alone: the completion walk keeps the
