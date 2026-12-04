@@ -262,8 +262,8 @@ func TestREQ053CtxCurrentStateInfersCareflowStep(t *testing.T) {
 	wt, compiled := conformanceWT(t)
 	for _, tc := range []struct{ state, step string }{{"524", "at0005"}, {"532", "at0006"}} {
 		body := rmattrBody(map[string]any{
-			conformanceIsm + "/transition|code":        "548",
-			conformanceIsm + "/transition|value":       "finish",
+			conformanceIsm + "/transition|code":       "548",
+			conformanceIsm + "/transition|value":      "finish",
 			"ctx/action_ism_transition_current_state": tc.state,
 		})
 		for format, decode := range bothFormats(t, body) {
