@@ -795,3 +795,33 @@ func TestREQ053CtxParticipationCopiesChargeTheBudget(t *testing.T) {
 		}
 	}
 }
+
+// TestREQ053CtxParticipationIdentifierCopiesChargeTheBudget — REQ-053: a
+// ctx/ participation's performer identifiers are copied with it to the
+// context and to every ENTRY, so each copy charges the budget for the
+// identifiers as well as the participation; otherwise a long identifier list
+// times many ENTRYs grows past the budget unrefused.
+func TestREQ053CtxParticipationIdentifierCopiesChargeTheBudget(t *testing.T) {
+	build := func() (map[string]any, ctxInfo) {
+		identifiers := make([]any, 3)
+		for i := range identifiers {
+			identifiers[i] = map[string]any{"_type": "DV_IDENTIFIER", "id": "x"}
+		}
+		participation := map[string]any{
+			"_type":     "PARTICIPATION",
+			"performer": map[string]any{"_type": "PARTY_IDENTIFIED", "identifiers": identifiers},
+		}
+		comp := map[string]any{"_type": "COMPOSITION", "content": []any{map[string]any{"_type": "EVALUATION"}}}
+		return comp, ctxInfo{language: "en", territory: "NL", participations: []any{participation}}
+	}
+	// The context and the ENTRY each take the participation and its three
+	// identifiers: four slots each.
+	comp, ci := build()
+	if err := applyContext(comp, ci, nil, &allocBudget{limit: 7}); !errors.Is(err, ErrUnknownPath) {
+		t.Fatalf("applyContext under a budget of 7 = %v, want ErrUnknownPath", err)
+	}
+	comp, ci = build()
+	if err := applyContext(comp, ci, nil, &allocBudget{limit: 8}); err != nil {
+		t.Fatalf("applyContext under a budget of 8 = %v", err)
+	}
+}

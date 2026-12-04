@@ -377,7 +377,8 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	// Every key is placed, so each rebuilt ISM transition can now get the careflow
 	// step its node names, or have the body's checked against it, and a current
 	// state that names no terminology gets `openehr` (REQ-053).
-	if err := settleIsmTransitions(compJSON, wt); err != nil {
+	stateless, err := settleIsmTransitions(compJSON, wt)
+	if err != nil {
 		return nil, err
 	}
 	// A sparse :index (":0" and ":2" with no ":1") would have gap-filled an
@@ -415,6 +416,11 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	// ctx/action_time and ctx/history_origin (REQ-053).
 	if err := applyEntryDefaults(compJSON, ci.entry, budget); err != nil {
 		return nil, err
+	}
+	// A merged-node transition the body spelled no current state for may now
+	// have one from ctx/, and so the careflow step it names (REQ-053).
+	for _, p := range stateless {
+		inferCareflowStep(p.tr, p.node)
 	}
 	// Conformant mode (a template was supplied, so tmpl is non-nil): every key
 	// is placed, so each rebuilt node gets the required structures with no
@@ -1796,13 +1802,15 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, 
 		return err
 	}
 	if len(ci.participations) > 0 {
+		// Each copy holds the performers' identifier lists too (REQ-053).
+		slots := listSlots(ci.participations)
 		if given, _ := ctxObj["participations"].([]any); len(given) == 0 {
-			if err := budget.add(len(ci.participations)); err != nil {
+			if err := budget.add(slots); err != nil {
 				return err
 			}
 			ctxObj["participations"] = deepCopyJSON(ci.participations)
 		}
-		if err := fillEntryParticipations(compJSON["content"], ci.participations, budget); err != nil {
+		if err := fillEntryParticipations(compJSON["content"], ci.participations, slots, budget); err != nil {
 			return err
 		}
 	}
@@ -1861,12 +1869,13 @@ func applyCtxFacility(ctxObj map[string]any, ci ctxInfo) error {
 // other_participations the body leaves empty a copy of participations, the
 // ctx/ participations, as the reference implementation gives a default to
 // each ENTRY (REQ-053). An ENTRY is any class the RM makes a descendant of
-// ENTRY. Each copy is charged to budget, and an exhausted budget is returned.
-func fillEntryParticipations(node any, participations []any, budget *allocBudget) error {
+// ENTRY. Each copy is charged to budget as slots, the list slots
+// participations holds at any depth, and an exhausted budget is returned.
+func fillEntryParticipations(node any, participations []any, slots int, budget *allocBudget) error {
 	switch n := node.(type) {
 	case []any:
 		for _, e := range n {
-			if err := fillEntryParticipations(e, participations, budget); err != nil {
+			if err := fillEntryParticipations(e, participations, slots, budget); err != nil {
 				return err
 			}
 		}
@@ -1874,7 +1883,7 @@ func fillEntryParticipations(node any, participations []any, budget *allocBudget
 		if t, _ := n["_type"].(string); t != "" {
 			if entry, _ := tcimpl.ClassConformsTo(bmmtype.Class(t), "ENTRY"); entry {
 				if given, _ := n["other_participations"].([]any); len(given) == 0 {
-					if err := budget.add(len(participations)); err != nil {
+					if err := budget.add(slots); err != nil {
 						return err
 					}
 					n["other_participations"] = deepCopyJSON(participations)
@@ -1882,12 +1891,30 @@ func fillEntryParticipations(node any, participations []any, budget *allocBudget
 			}
 		}
 		for _, v := range n {
-			if err := fillEntryParticipations(v, participations, budget); err != nil {
+			if err := fillEntryParticipations(v, participations, slots, budget); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// listSlots counts the list slots v holds at any depth: the slots a copy of
+// it materialises, for the allocation budget.
+func listSlots(v any) int {
+	n := 0
+	switch x := v.(type) {
+	case []any:
+		n = len(x)
+		for _, e := range x {
+			n += listSlots(e)
+		}
+	case map[string]any:
+		for _, e := range x {
+			n += listSlots(e)
+		}
+	}
+	return n
 }
 
 // persistentComposition reports whether compJSON, with ci, is a persistent
@@ -2557,12 +2584,23 @@ func codeInputList(leaf *webtemplate.Node) []webtemplate.InputListItem {
 // (REQ-111) each settle against their own node. That record and the node id
 // [walkAQL] recorded on a per-step transition are removed, so neither reaches
 // canjson.
-func settleIsmTransitions(compJSON map[string]any, wt *webtemplate.WebTemplate) error {
+//
+// It returns each transition at a merged node that the body spelled neither
+// a current state nor a careflow step for: a ctx/ current state, applied
+// later, still names its careflow step ([inferCareflowStep]).
+func settleIsmTransitions(compJSON map[string]any, wt *webtemplate.WebTemplate) ([]statelessTransition, error) {
 	ism := tablesFor(wt).ism()
 	if !ism.found {
-		return nil
+		return nil, nil
 	}
 	return settleIsmTransitionsUnder(compJSON, ism.nodes)
+}
+
+// statelessTransition is a transition settled at the merged node node with no
+// current state and no careflow step.
+type statelessTransition struct {
+	tr   map[string]any
+	node mergedIsmNode
 }
 
 // holdsNested reports whether a member of obj is an object or a list.
@@ -2583,16 +2621,17 @@ const ismNodeKey = "_ism_transition_node"
 
 // settleIsmTransitionsUnder walks obj in sorted attribute order, so a body with
 // two bad transitions names the same one on every run.
-func settleIsmTransitionsUnder(obj map[string]any, nodes ismNodes) error {
-	_, err := settleIsmTransitionsIn(obj, nodes, nil)
-	return err
+func settleIsmTransitionsUnder(obj map[string]any, nodes ismNodes) ([]statelessTransition, error) {
+	var stateless []statelessTransition
+	_, err := settleIsmTransitionsIn(obj, nodes, nil, &stateless)
+	return stateless, err
 }
 
 // settleIsmTransitionsIn is [settleIsmTransitionsUnder] with one buffer for the
 // sorted attributes of every object on the way down: each object's sit after
 // its parent's, and are dropped once it is walked. It returns the buffer,
 // which may have grown, cut back to what it was passed.
-func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) ([]string, error) {
+func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string, stateless *[]statelessTransition) ([]string, error) {
 	if !holdsNested(obj) {
 		return attrs, nil // no member a transition could be or sit under
 	}
@@ -2605,7 +2644,7 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 		switch v := obj[attrs[i]].(type) {
 		case map[string]any:
 			if v["_type"] != "ISM_TRANSITION" {
-				if attrs, err = settleIsmTransitionsIn(v, nodes, attrs[:end]); err != nil {
+				if attrs, err = settleIsmTransitionsIn(v, nodes, attrs[:end], stateless); err != nil {
 					return attrs[:base], err
 				}
 				continue
@@ -2618,6 +2657,9 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 					return attrs[:base], err
 				}
 			} else if m, ok := nodes.merged[at]; ok {
+				if v["current_state"] == nil && v["careflow_step"] == nil {
+					*stateless = append(*stateless, statelessTransition{v, m})
+				}
 				if err := settleMergedIsmTransition(v, m); err != nil {
 					return attrs[:base], err
 				}
@@ -2625,7 +2667,7 @@ func settleIsmTransitionsIn(obj map[string]any, nodes ismNodes, attrs []string) 
 		case []any:
 			for _, e := range v {
 				if m, ok := e.(map[string]any); ok {
-					if attrs, err = settleIsmTransitionsIn(m, nodes, attrs[:end]); err != nil {
+					if attrs, err = settleIsmTransitionsIn(m, nodes, attrs[:end], stateless); err != nil {
 						return attrs[:base], err
 					}
 				}
@@ -2732,12 +2774,7 @@ const localTerminology = "local"
 func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 	raw, carried := tr["careflow_step"]
 	if !carried {
-		if s, ok := m.stepFor(tr["current_state"]); ok {
-			tr["careflow_step"] = map[string]any{
-				"_type": "DV_CODED_TEXT", "value": s.Label,
-				"defining_code": codePhraseJSON(s.Value, localTerminology),
-			}
-		}
+		inferCareflowStep(tr, m)
 		return nil
 	}
 	step, _ := raw.(map[string]any)
@@ -2774,6 +2811,21 @@ func settleMergedIsmTransition(tr map[string]any, m mergedIsmNode) error {
 		return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errUnlistedCode("DV_CODED_TEXT", "value"))
 	}
 	return fmt.Errorf("simplified: decode %q: %w", m.flat+"/"+careflowStepLeaf, errMissingSuffix("DV_CODED_TEXT", "value"))
+}
+
+// inferCareflowStep gives tr, a transition at the merged node m that carries
+// no careflow step, the one step m lists for its current state, where there
+// is one.
+func inferCareflowStep(tr map[string]any, m mergedIsmNode) {
+	if tr["careflow_step"] != nil {
+		return
+	}
+	if s, ok := m.stepFor(tr["current_state"]); ok {
+		tr["careflow_step"] = map[string]any{
+			"_type": "DV_CODED_TEXT", "value": s.Label,
+			"defining_code": codePhraseJSON(s.Value, localTerminology),
+		}
+	}
 }
 
 // label returns the label m lists for the careflow-step code, "" for none,

@@ -253,6 +253,40 @@ func TestREQ053MergedIsmTransitionInfersCareflowStep(t *testing.T) {
 	}
 }
 
+// TestREQ053CtxCurrentStateInfersCareflowStep — REQ-053: a transition the
+// body spells at the node that merges the archetyped ones, with no current
+// state and no careflow step, takes its current state from
+// ctx/action_ism_transition_current_state and then the one careflow step whose
+// current states hold it, as a current state the body spells does.
+func TestREQ053CtxCurrentStateInfersCareflowStep(t *testing.T) {
+	wt, compiled := conformanceWT(t)
+	for _, tc := range []struct{ state, step string }{{"524", "at0005"}, {"532", "at0006"}} {
+		body := rmattrBody(map[string]any{
+			conformanceIsm + "/transition|code":        "548",
+			conformanceIsm + "/transition|value":       "finish",
+			"ctx/action_ism_transition_current_state": tc.state,
+		})
+		for format, decode := range bothFormats(t, body) {
+			for mode, opts := range map[string][]Option{"default": nil, "WithTemplate": {WithTemplate(compiled)}} {
+				t.Run(tc.state+"/"+format+"/"+mode, func(t *testing.T) {
+					comp, err := decode(wt, opts...)
+					if err != nil {
+						t.Fatalf("decode: %v", err)
+					}
+					tr := firstAction(t, comp).IsmTransition
+					if tr.CurrentState.DefiningCode.CodeString != tc.state {
+						t.Fatalf("current_state = %+v, want %s", tr.CurrentState, tc.state)
+					}
+					got := tr.CareflowStep
+					if got == nil || got.DefiningCode.CodeString != tc.step || got.DefiningCode.TerminologyID.Value != "local" {
+						t.Errorf("careflow_step = %+v, want local::%s", got, tc.step)
+					}
+				})
+			}
+		}
+	}
+}
+
 // TestREQ053IsmTransitionImpliesOpenehr — REQ-053. The in-context `transition`
 // leaf advertises `|code` and `|value` only, as the reference's does. RM
 // Transition_valid admits a code of the openEHR terminology alone, so decode

@@ -154,7 +154,7 @@ func partyLeafSuffixes(g rmattrGroup) (map[string]any, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	return partySuffixes(g, ts, ids)
+	return partySuffixes(g, ts, ids, nil)
 }
 
 // partyTails splits a standalone party's tails, own being its own-suffix set,
@@ -208,7 +208,7 @@ func partyProxyLeafSuffixes(g rmattrGroup) (map[string]any, error) {
 	}
 	// partySuffixes reads its four own suffixes by name and never iterates, so the
 	// `_type` left in ts is invisible to it — `_type` and `type` are distinct keys.
-	party, populated, err := partySuffixes(g, ts, ids)
+	party, populated, err := partySuffixes(g, ts, ids, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,11 @@ func partyProxyLeafSuffixes(g rmattrGroup) (map[string]any, error) {
 // populated is false when the position carries no party key at all. What that
 // means is the caller's to decide — a PARTICIPATION performer becomes PARTY_SELF,
 // an ENTRY `subject` stays absent — so this reports the fact instead of picking.
-func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any) (party map[string]any, populated bool, err error) {
+//
+// ctxRef, where not nil, is the external_ref a ctx/ key builds for this party
+// (ctx/composer_id), taken where the tails spell no `|id`; it counts toward
+// `Basic_validity` as a spelled one does.
+func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any, ctxRef map[string]any) (party map[string]any, populated bool, err error) {
 	party = map[string]any{"_type": "PARTY_IDENTIFIED"}
 	if len(identifiers) > 0 {
 		party["identifiers"] = identifiers
@@ -263,6 +267,9 @@ func partySuffixes(g rmattrGroup, ts rmattrTails, identifiers []any) (party map[
 	ref, haveRef, err := partyExternalRef(g, ts)
 	if err != nil {
 		return nil, false, err
+	}
+	if !haveRef && ctxRef != nil {
+		ref, haveRef = ctxRef, true
 	}
 	if haveRef {
 		party["external_ref"] = ref
@@ -504,7 +511,9 @@ func composerPartyJSON(g rmattrGroup, ts rmattrTails, ci ctxInfo, origin map[str
 	if err != nil {
 		return nil, err
 	}
-	party, populated, err := partySuffixes(g, ts, ids)
+	// ctx/composer_id's reference is given before the party is judged, so a
+	// relationship it is the only identity beside is read (REQ-053).
+	party, populated, err := partySuffixes(g, ts, ids, ci.composerRef)
 	if err != nil {
 		return nil, err
 	}
@@ -653,7 +662,7 @@ func decodeRMAttrParticipation(g rmattrGroup, _ string) (any, error) {
 		}
 		p["mode"] = mode
 	}
-	performer, populated, err := partySuffixes(g, ts, ids)
+	performer, populated, err := partySuffixes(g, ts, ids, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -833,15 +842,18 @@ func ctxPerformer(fields map[string]ctxParticipationField, refs *ctxRefs) (map[s
 		}
 		party["external_ref"] = ref
 	}
+	compact, given := fields[ctxIdentifiersField]
+	if given && spellsExpandedIdentifiers(fields) {
+		// Judged before the expanded keys are read, so a gap among them does
+		// not hide the two forms (REQ-053).
+		return nil, fmt.Errorf("%w: %q gives the performer's identifiers in the compact form beside the expanded one; remove one",
+			ErrUnsupportedDatatype, compact.label)
+	}
 	expanded, err := expandedIdentifiers(fields)
 	if err != nil {
 		return nil, err
 	}
-	compact, given := fields[ctxIdentifiersField]
 	switch {
-	case given && len(expanded) > 0:
-		return nil, fmt.Errorf("%w: %q gives the performer's identifiers in the compact form beside the expanded one; remove one",
-			ErrUnsupportedDatatype, compact.label)
 	case given:
 		ids, err := compactIdentifiers(compact.label, compact.value)
 		if err != nil {

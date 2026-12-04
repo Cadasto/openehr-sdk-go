@@ -86,15 +86,17 @@ func refID(ref any) (string, bool) {
 // compactIdentifiers reads a compact ctx/participation_identifiers value, s,
 // spelled label: `issuer::assigner::id::type` items joined by `;`, each one
 // DV_IDENTIFIER, an empty part absent. An item that does not have four parts,
-// and one with no id (DV_IDENTIFIER `Id_valid`), are refused naming label.
+// and one with no id (DV_IDENTIFIER `Id_valid`), are refused naming label and
+// never the item, which can hold a person's identifier.
 func compactIdentifiers(label, s string) ([]any, error) {
 	items := strings.Split(s, ";")
 	out := make([]any, 0, len(items))
 	for i, item := range items {
 		parts := strings.Split(item, "::")
 		if len(parts) != 4 {
-			return nil, fmt.Errorf("%w: %q item %d, %q, does not have the four parts issuer::assigner::id::type",
-				ErrUnsupportedDatatype, label, i, item)
+			// The item is left out: it can hold a person's identifier.
+			return nil, fmt.Errorf("%w: %q item %d does not have the four parts issuer::assigner::id::type",
+				ErrUnsupportedDatatype, label, i)
 		}
 		dv, err := identifierFromParts(label, parts[0], parts[1], parts[2], parts[3])
 		if err != nil {
@@ -119,6 +121,17 @@ func identifierFromParts(label, issuer, assigner, id, typ string) (map[string]an
 		}
 	}
 	return dv, nil
+}
+
+// spellsExpandedIdentifiers reports whether fields, one participation's fields
+// by slot, hold an expanded ctx/participation_identifiers key.
+func spellsExpandedIdentifiers(fields map[string]ctxParticipationField) bool {
+	for slot := range fields {
+		if strings.HasPrefix(slot, ctxIdentifiersField+"|") {
+			return true
+		}
+	}
+	return false
 }
 
 // expandedIdentifiers builds the DV_IDENTIFIERs the expanded

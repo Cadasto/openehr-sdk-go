@@ -146,6 +146,24 @@ func TestREQ053CtxComposerIDBuildsReference(t *testing.T) {
 			},
 		},
 		{
+			"beside a real-path relationship, the reference its only identity",
+			withoutName(map[string]any{
+				"ctx/composer_id": "123", "ctx/id_namespace": refNamespace,
+				composer + "/relationship|code": "10", composer + "/relationship|value": "mother", composer + "/relationship|terminology": "openehr",
+			}),
+			map[string]any{
+				"_type":        "PARTY_RELATED",
+				"external_ref": partyRefJSON("123", refNamespace, refNamespace),
+				"relationship": map[string]any{
+					"_type": "DV_CODED_TEXT", "value": "mother",
+					"defining_code": map[string]any{
+						"_type": "CODE_PHRASE", "code_string": "10",
+						"terminology_id": map[string]any{"_type": "TERMINOLOGY_ID", "value": "openehr"},
+					},
+				},
+			},
+		},
+		{
 			"beside an agreeing real-path |id",
 			ecBody(map[string]any{
 				"ctx/composer_id": "123", "ctx/id_namespace": refNamespace, "ctx/id_scheme": refScheme,
@@ -472,6 +490,7 @@ func TestREQ053CtxParticipationIdentifierRefusals(t *testing.T) {
 		{"expanded with no id", map[string]any{"ctx/participation_identifiers:0|issuer:0": "issuer3"}, simplified.ErrUnsupportedDatatype, "ctx/participation_identifiers:0|issuer:0"},
 		{"expanded with an empty id", map[string]any{"ctx/participation_identifiers:0|id:0": ""}, simplified.ErrUnsupportedDatatype, "ctx/participation_identifiers:0|id:0"},
 		{"both forms", map[string]any{"ctx/participation_identifiers:0": "a::b::c::d", "ctx/participation_identifiers:0|id:0": "id3"}, simplified.ErrUnsupportedDatatype, "ctx/participation_identifiers:0"},
+		{"both forms, the expanded one with a gap", map[string]any{"ctx/participation_identifiers:0": "a::b::c::d", "ctx/participation_identifiers:0|id:2": "id5"}, simplified.ErrUnsupportedDatatype, "ctx/participation_identifiers:0"},
 		{"expanded gap", map[string]any{"ctx/participation_identifiers:0|id:0": "id3", "ctx/participation_identifiers:0|id:2": "id5"}, simplified.ErrUnknownPath, "ctx/participation_identifiers:0|id:2"},
 		{"expanded bad index", map[string]any{"ctx/participation_identifiers:0|id:x": "id3"}, simplified.ErrUnknownPath, "ctx/participation_identifiers:0|id:x"},
 	}
@@ -489,6 +508,28 @@ func TestREQ053CtxParticipationIdentifierRefusals(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestREQ053CtxParticipationIdentifierRefusalKeepsTheValue — REQ-053: a
+// compact identifier item refused for its parts is named by its key and
+// position, and its value, which can hold a person's identifier, stays out
+// of the error.
+func TestREQ053CtxParticipationIdentifierRefusalKeepsTheValue(t *testing.T) {
+	wt, _ := templateOf(t, ecTemplateID)
+	const secret = "9434765919"
+	keys := map[string]any{
+		"ctx/participation_function":      "requester",
+		"ctx/participation_identifiers:0": "NHS::Trust::" + secret,
+	}
+	for _, format := range cdrFormats {
+		_, err := decodeFormat(t, format, wt, ecBody(keys))
+		if !errors.Is(err, simplified.ErrUnsupportedDatatype) {
+			t.Fatalf("%s decode = %v, want ErrUnsupportedDatatype", format, err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("%s decode error %q carries the identifier value", format, err)
+		}
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/cadasto/openehr-sdk-go/internal/bmmtype"
@@ -259,8 +258,8 @@ func ctxCurrentStateJSON(f ctxParticipationField) (map[string]any, error) {
 		}
 	}
 	if !member {
-		return nil, fmt.Errorf("%w: %q holds %s, which is neither a code nor a rubric of the openEHR instruction states group",
-			ErrUnsupportedDatatype, f.label, strconv.Quote(f.value))
+		return nil, fmt.Errorf("%w: %q is neither a code nor a rubric of the openEHR instruction states group",
+			ErrUnsupportedDatatype, f.label)
 	}
 	return map[string]any{
 		"_type": "DV_CODED_TEXT", "value": rubric,
