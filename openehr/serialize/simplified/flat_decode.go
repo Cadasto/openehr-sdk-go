@@ -189,6 +189,13 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err != nil {
 		return nil, err
 	}
+	// ctx/id_namespace fills the namespace of every reference the body spells
+	// without one (REQ-053), so each party group below carries it.
+	refs, err := readCtxRefs(ctx, ctxOrigin)
+	if err != nil {
+		return nil, err
+	}
+	composer.refs = &refs
 	budget := &allocBudget{limit: maxTotalNodes}
 	sib := reusedSiblingsOf(wt)
 	// The three passes below walk content in sorted order and share one parse of
@@ -216,6 +223,9 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	if err != nil {
 		return nil, err
 	}
+	for i := range compositeGroups {
+		compositeGroups[i].refs = &refs
+	}
 	// Siphon off the underscore-prefixed RM attributes (REQ-140): a path
 	// segment starting with `_` ends Web Template resolution at the segment
 	// before it, so those keys are grouped per (owner path, family, :index) and
@@ -224,6 +234,9 @@ func decodeFlat(flat map[string]any, wt *webtemplate.WebTemplate, tmpl *template
 	attrGroups, err := rmattrGroups(content, parsed, sink)
 	if err != nil {
 		return nil, err
+	}
+	for i := range attrGroups {
+		attrGroups[i].refs = &refs
 	}
 	// Group the remaining FLAT keys by leaf instance (key minus the |suffix);
 	// each group's suffix->value pairs build one DataValue. keys keeps the key
@@ -710,24 +723,44 @@ const (
 
 // The ctx/ short forms of the EVENT_CONTEXT optionals (REQ-053, ADR 0015
 // decision 6). ctxEndTime and ctxLocation carry end_time and location whole,
-// and ctxFacilityName a facility that is a name alone. facilityBase is the
-// facility's underscore spelling below the template root, and facilityOrigin
-// the ctxOrigin entry that records the body key it arrived under, for
-// [applyContext] to name beside ctxFacilityName.
+// ctxFacilityName a facility's name and ctxFacilityID the id of its
+// external_ref ([ctxRefs]). facilityBase is the facility's underscore spelling
+// below the template root, and facilityOrigin and facilityIDOrigin the
+// ctxOrigin entries that record the body key it arrived under and its |id
+// key, for [applyContext] to name beside the ctx/ forms.
 const (
-	ctxEndTime      = "ctx/end_time"
-	ctxLocation     = "ctx/location"
-	ctxFacilityName = "ctx/health_care_facility|name"
-	facilityBase    = "context/_health_care_facility"
-	facilityOrigin  = facilityBase
+	ctxEndTime       = "ctx/end_time"
+	ctxLocation      = "ctx/location"
+	ctxFacilityName  = "ctx/health_care_facility|name"
+	ctxFacilityID    = "ctx/health_care_facility|id"
+	facilityBase     = "context/_health_care_facility"
+	facilityOrigin   = facilityBase
+	facilityIDOrigin = facilityBase + "|id"
+)
+
+// The ctx/ reference keys (REQ-053): ctxIDNamespace and ctxIDScheme give the
+// namespace and the scheme of the references the decode builds ([ctxRefs]),
+// and ctxComposerID the id of the composer's.
+const (
+	ctxIDNamespace = "ctx/id_namespace"
+	ctxIDScheme    = "ctx/id_scheme"
+	ctxComposerID  = "ctx/composer_id"
 )
 
 // ctxParticipationPrefix starts each ctx/ participation key the decode reads,
 // `ctx/participation_<field>` or `ctx/participation_<field>:N`, and
 // ctxParticipationFields are the fields read ([ctxParticipationKey]).
-const ctxParticipationPrefix = "ctx/participation_"
+// ctxIdentifierFields are the DV_IDENTIFIER fields an expanded
+// `ctx/participation_identifiers:N|<field>:M` key spells.
+const (
+	ctxParticipationPrefix = "ctx/participation_"
+	ctxIdentifiersField    = "identifiers"
+)
 
-var ctxParticipationFields = map[string]bool{"name": true, "function": true, "mode": true}
+var (
+	ctxParticipationFields = map[string]bool{"name": true, "function": true, "mode": true, "id": true, ctxIdentifiersField: true}
+	ctxIdentifierFields    = map[string]bool{"issuer": true, "assigner": true, "id": true, "type": true}
+)
 
 // ctxFields are the ctx/ keys the decode reads into context (REQ-053). Any
 // other ctx/ key is unmatched content (REQ-170), except [ctxSettingBare],
@@ -735,10 +768,11 @@ var ctxParticipationFields = map[string]bool{"name": true, "function": true, "mo
 // reads.
 var ctxFields = map[string]bool{
 	"ctx/language": true, "ctx/territory": true,
-	"ctx/composer_name": true, "ctx/composer_self": true,
+	"ctx/composer_name": true, "ctx/composer_self": true, ctxComposerID: true,
 	"ctx/time":         true,
 	"ctx/setting|code": true, "ctx/setting|value": true,
-	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true,
+	ctxEndTime: true, ctxLocation: true, ctxFacilityName: true, ctxFacilityID: true,
+	ctxIDNamespace: true, ctxIDScheme: true,
 }
 
 // ctxKeyRead reports whether key is a ctx/ key the decode reads, rather than
@@ -747,43 +781,89 @@ func ctxKeyRead(key string) bool {
 	if ctxFields[key] || key == ctxSettingBare || key == ctxSettingTerminology {
 		return true
 	}
-	_, _, isParticipation, _ := ctxParticipationKey(key)
+	_, isParticipation, _ := ctxParticipationKey(key)
 	return isParticipation
+}
+
+// ctxPartKey is a ctx/ participation key as [ctxParticipationKey] reads it:
+// its field, the participation index, and, for an expanded
+// `ctx/participation_identifiers:N|<item>:M` key, the DV_IDENTIFIER field item
+// and its index itemIndex. item is empty for every other key.
+type ctxPartKey struct {
+	field     string
+	index     int
+	item      string
+	itemIndex int
+}
+
+// spelling is the one ctx/ key k is recorded under, so the unindexed and
+// `:0` spellings of a participation meet in [putCtx].
+func (k ctxPartKey) spelling() string {
+	s := ctxParticipationPrefix + k.field + ":" + strconv.Itoa(k.index)
+	if k.item != "" {
+		s += "|" + k.item + ":" + strconv.Itoa(k.itemIndex)
+	}
+	return s
+}
+
+// slot is the name k's value takes among its participation's fields
+// ([ctxParticipations]): the field, or for an expanded identifier key the
+// `identifiers|<item>:M` it spells.
+func (k ctxPartKey) slot() string {
+	if k.item == "" {
+		return k.field
+	}
+	return k.field + "|" + k.item + ":" + strconv.Itoa(k.itemIndex)
 }
 
 // ctxParticipationKey reads key as a ctx/ participation key: its field, and
 // the index it carries, 0 where it carries none, as the reference reads it.
-// isParticipation is false for a key the decode does not read as one, such
-// as `ctx/participation_id` or one with a |suffix: that key is unmatched
-// content (REQ-170). An index that is not a decimal, or that passes
-// [maxRepeatIndex], is refused naming the key.
-func ctxParticipationKey(key string) (field string, index int, isParticipation bool, err error) {
+// Only ctx/participation_identifiers takes a suffix, `|issuer:M`,
+// `|assigner:M`, `|id:M` or `|type:M`, each M one DV_IDENTIFIER.
+// isParticipation is false for a key the decode does not read as one, such as
+// `ctx/participation_id_namespace`, one with another suffix, or an identifier
+// suffix with no index: that key is unmatched content (REQ-170). An index that
+// is not a decimal, or that passes [maxRepeatIndex], is refused naming the key.
+func ctxParticipationKey(key string) (k ctxPartKey, isParticipation bool, err error) {
 	rest, ok := strings.CutPrefix(key, ctxParticipationPrefix)
-	if !ok || strings.ContainsAny(rest, "|/") {
-		return "", 0, false, nil
+	if !ok || strings.Contains(rest, "/") {
+		return ctxPartKey{}, false, nil
 	}
-	field, idx, indexed := strings.Cut(rest, ":")
+	head, suffix, suffixed := strings.Cut(rest, "|")
+	field, idx, indexed := strings.Cut(head, ":")
 	if !ctxParticipationFields[field] {
-		return "", 0, false, nil
+		return ctxPartKey{}, false, nil
 	}
-	if !indexed {
-		return field, 0, true, nil
+	k.field = field
+	if suffixed {
+		item, itemIdx, itemIndexed := strings.Cut(suffix, ":")
+		if field != ctxIdentifiersField || !ctxIdentifierFields[item] || !itemIndexed || strings.Contains(itemIdx, "|") {
+			return ctxPartKey{}, false, nil
+		}
+		k.item = item
+		if k.itemIndex, err = ctxKeyIndex(key, itemIdx); err != nil {
+			return ctxPartKey{}, true, err
+		}
 	}
-	n, convErr := strconv.Atoi(idx)
-	if convErr != nil || n < 0 || strconv.Itoa(n) != idx {
-		return "", 0, true, fmt.Errorf("%w: invalid :index %q in %q", ErrUnknownPath, idx, key)
+	if indexed {
+		if k.index, err = ctxKeyIndex(key, idx); err != nil {
+			return ctxPartKey{}, true, err
+		}
 	}
-	if n > maxRepeatIndex {
-		return "", 0, true, fmt.Errorf("%w: %q :index %d exceeds bound %d", ErrUnknownPath, key, n, maxRepeatIndex)
-	}
-	return field, n, true, nil
+	return k, true, nil
 }
 
-// ctxParticipationSpelling is the one ctx/ key a participation field and
-// index are recorded under, so its unindexed and `:0` spellings meet in
-// [putCtx].
-func ctxParticipationSpelling(field string, index int) string {
-	return ctxParticipationPrefix + field + ":" + strconv.Itoa(index)
+// ctxKeyIndex reads idx, an index key carries, refusing one that is not a
+// decimal or that passes [maxRepeatIndex].
+func ctxKeyIndex(key, idx string) (int, error) {
+	n, err := strconv.Atoi(idx)
+	if err != nil || n < 0 || strconv.Itoa(n) != idx {
+		return 0, fmt.Errorf("%w: invalid :index %q in %q", ErrUnknownPath, idx, key)
+	}
+	if n > maxRepeatIndex {
+		return 0, fmt.Errorf("%w: %q :index %d exceeds bound %d", ErrUnknownPath, key, n, maxRepeatIndex)
+	}
+	return n, nil
 }
 
 // metadataSegPaths are the root-relative segment paths the metadata spellings
@@ -1053,8 +1133,9 @@ func MetadataWitnessSpellings() []string {
 // under, so an error names the spelling the payload actually used rather than a
 // ctx/ form its author may never have written.
 // It also records, under [facilityOrigin], a body key of the underscore
-// health care facility, which stays content. A ctx/ participation key is
-// recorded under the one spelling [ctxParticipationSpelling] gives it.
+// health care facility, which stays content, and under [facilityIDOrigin]
+// its |id key. A ctx/ participation key is recorded under the one spelling
+// [ctxPartKey.spelling] gives it.
 //
 // A real path that contradicts an explicit ctx/ entry is an error rather than a
 // precedence rule: preferring either silently would corrupt composition
@@ -1091,7 +1172,7 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 			// A ctx/ participation key is one field of the PARTICIPATION
 			// its index names, recorded under one spelling so that `:0`
 			// and no index meet as two spellings of one key (REQ-053).
-			if field, index, isParticipation, err := ctxParticipationKey(key); isParticipation {
+			if pk, isParticipation, err := ctxParticipationKey(key); isParticipation {
 				if err != nil {
 					return nil, nil, nil, nil, nil, err
 				}
@@ -1100,10 +1181,10 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 				}
 				// A mode by rubric and its code name one member, so both
 				// spellings meet as the code.
-				if field == "mode" {
+				if pk.field == "mode" {
 					val = participationModeCode(val)
 				}
-				if err := putCtx(ctx, ctxOrigin, ctxParticipationSpelling(field, index), val, key); err != nil {
+				if err := putCtx(ctx, ctxOrigin, pk.spelling(), val, key); err != nil {
 					return nil, nil, nil, nil, nil, err
 				}
 				continue
@@ -1262,6 +1343,9 @@ func siphonContext(flat map[string]any, keys []string, rootID string, sink *unma
 			if tail := strings.TrimPrefix(rest, ":0"); facilityTail(tail) {
 				if _, seen := ctxOrigin[facilityOrigin]; !seen || tail == "|name" {
 					ctxOrigin[facilityOrigin] = key
+				}
+				if tail == "|id" {
+					ctxOrigin[facilityIDOrigin] = key
 				}
 			}
 		}
@@ -1423,6 +1507,15 @@ type ctxInfo struct {
 	facilityName, facilityLabel, facilityKey string
 	haveFacilityName                         bool
 	participations                           []any
+	// refs is what ctx/id_namespace and ctx/id_scheme give a reference
+	// ([ctxRefs]). composerRef and facilityRef are the references
+	// ctx/composer_id and ctx/health_care_facility|id build, nil where the
+	// body spells neither; composerIDLabel and facilityIDLabel name the keys
+	// they arrived under, and facilityIDKey the underscore facility's |id key,
+	// for a disagreement.
+	refs                                            ctxRefs
+	composerRef, facilityRef                        map[string]any
+	composerIDLabel, facilityIDLabel, facilityIDKey string
 }
 
 // buildsContext reports whether ci carries a field that builds an
@@ -1430,7 +1523,7 @@ type ctxInfo struct {
 // A default start time on a persistent composition builds none (REQ-053).
 func (ci ctxInfo) buildsContext() bool {
 	return (ci.haveTime && !ci.timeBuildsNoContext) || ci.haveSettingCode ||
-		ci.haveEndTime || ci.haveLocation || ci.haveFacilityName || len(ci.participations) > 0
+		ci.haveEndTime || ci.haveLocation || ci.haveFacilityName || ci.facilityRef != nil || len(ci.participations) > 0
 }
 
 // parseCtx decodes the ctx/ entries. Only the core context fields reach it:
@@ -1446,18 +1539,23 @@ func (ci ctxInfo) buildsContext() bool {
 func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 	var ci ctxInfo
 	var err error
+	// The reference keys first: a ctx/ id key builds its reference from them
+	// whatever order the keys sort in.
+	if ci.refs, err = readCtxRefs(ctx, origin); err != nil {
+		return ci, err
+	}
 	participations := make(map[int]map[string]ctxParticipationField)
 	for _, key := range slices.Sorted(maps.Keys(ctx)) {
 		val, label := ctx[key], ctxSpelling(origin, key)
-		if field, index, isParticipation, _ := ctxParticipationKey(key); isParticipation {
+		if pk, isParticipation, _ := ctxParticipationKey(key); isParticipation {
 			var s string
 			if s, err = ctxString(label, val); err != nil {
 				return ci, err
 			}
-			if participations[index] == nil {
-				participations[index] = make(map[string]ctxParticipationField)
+			if participations[pk.index] == nil {
+				participations[pk.index] = make(map[string]ctxParticipationField)
 			}
-			participations[index][field] = ctxParticipationField{value: s, label: label}
+			participations[pk.index][pk.slot()] = ctxParticipationField{value: s, label: label}
 			continue
 		}
 		switch strings.TrimPrefix(key, "ctx/") {
@@ -1476,6 +1574,14 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 				err = fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a composer carrying no name is spelled by the key's absence",
 					ErrUnsupportedDatatype, label)
 			}
+		case "composer_id":
+			var id string
+			if id, err = ctxString(label, val); err == nil {
+				ci.composerRef, err = ci.refs.partyRef(label, id)
+				ci.composerIDLabel = label
+			}
+		case "id_namespace", "id_scheme":
+			// Read above, by readCtxRefs.
 		case "composer_self":
 			b, ok := val.(bool)
 			if !ok {
@@ -1506,6 +1612,13 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 				err = fmt.Errorf("%w: %q is present but empty (RM invariant `Name_valid`); a facility carrying no name is spelled by the key's absence",
 					ErrUnsupportedDatatype, label)
 			}
+		case "health_care_facility|id":
+			var id string
+			if id, err = ctxString(label, val); err == nil {
+				ci.facilityRef, err = ci.refs.partyRef(label, id)
+				ci.facilityIDLabel = label
+				ci.facilityIDKey = cmp.Or(origin[facilityIDOrigin], origin[facilityOrigin])
+			}
 		default:
 			err = fmt.Errorf("simplified: %q reached the ctx/ parser, which reads only the fields in ctxFields", key)
 		}
@@ -1513,7 +1626,7 @@ func parseCtx(ctx map[string]any, origin map[string]string) (ctxInfo, error) {
 			return ci, err
 		}
 	}
-	if ci.participations, err = ctxParticipations(participations); err != nil {
+	if ci.participations, err = ctxParticipations(participations, &ci.refs); err != nil {
 		return ci, err
 	}
 	// Half of the ctx/setting pair, in either spelling, is completed from the
@@ -1624,15 +1737,8 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, 
 	if ci.haveLocation {
 		ctxObj["location"] = ci.location
 	}
-	if ci.haveFacilityName {
-		facility, given := ctxObj["health_care_facility"].(map[string]any)
-		switch {
-		case !given:
-			ctxObj["health_care_facility"] = map[string]any{"_type": "PARTY_IDENTIFIED", "name": ci.facilityName}
-		case facility["name"] != ci.facilityName:
-			return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give it the same name; remove one",
-				ErrUnknownPath, ci.facilityLabel, cmp.Or(ci.facilityKey, facilityBase))
-		}
+	if err := applyCtxFacility(ctxObj, ci); err != nil {
+		return err
 	}
 	if len(ci.participations) > 0 {
 		if given, _ := ctxObj["participations"].([]any); len(given) == 0 {
@@ -1655,6 +1761,42 @@ func applyContext(compJSON map[string]any, ci ctxInfo, composer map[string]any, 
 		ctxObj["setting"] = map[string]any{
 			"_type": "DV_CODED_TEXT", "value": ci.settingValue,
 			"defining_code": codePhraseJSON(ci.settingCode, terminology.ID),
+		}
+	}
+	return nil
+}
+
+// applyCtxFacility gives ctxObj, an EVENT_CONTEXT, the health care facility
+// ctx/health_care_facility|name and |id spell: a PARTY_IDENTIFIED with that
+// name and the reference the id builds, where the body gives the context no
+// facility. Beside the underscore facility each must be that facility's
+// name, or the id of its reference, or decode refuses naming both keys
+// (REQ-053); the underscore facility is then kept whole.
+func applyCtxFacility(ctxObj map[string]any, ci ctxInfo) error {
+	if !ci.haveFacilityName && ci.facilityRef == nil {
+		return nil
+	}
+	facility, given := ctxObj["health_care_facility"].(map[string]any)
+	if !given {
+		facility = map[string]any{"_type": "PARTY_IDENTIFIED"}
+		if ci.haveFacilityName {
+			facility["name"] = ci.facilityName
+		}
+		if ci.facilityRef != nil {
+			facility["external_ref"] = ci.facilityRef
+		}
+		ctxObj["health_care_facility"] = facility
+		return nil
+	}
+	if ci.haveFacilityName && facility["name"] != ci.facilityName {
+		return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give it the same name; remove one",
+			ErrUnknownPath, ci.facilityLabel, cmp.Or(ci.facilityKey, facilityBase))
+	}
+	if ci.facilityRef != nil {
+		want, _ := refID(ci.facilityRef)
+		if got, has := refID(facility["external_ref"]); !has || got != want {
+			return fmt.Errorf("%w: conflicting spellings of the health care facility: %q and %q do not give its reference the same id; remove one",
+				ErrUnknownPath, ci.facilityIDLabel, cmp.Or(ci.facilityIDKey, facilityBase))
 		}
 	}
 	return nil

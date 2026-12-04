@@ -46,13 +46,27 @@
 //
 // The context's health care facility travels as ctx/health_care_facility|name
 // when it is a name and nothing else, and otherwise whole under
-// "<root>/context/_health_care_facility"; decode reads both, and a name given
-// beside the whole facility must be its name. Encode writes participations
-// under "<root>/context/_participation:N" only. Decode also reads
-// ctx/participation_name, ctx/participation_function and
-// ctx/participation_mode, each with an optional ":N", one participation per
-// index, as the reference implementation reads them: as defaults for the
-// context and for every entry the body gives no other participations.
+// "<root>/context/_health_care_facility"; decode reads both, and also
+// ctx/health_care_facility|id as the id of the facility's reference. A name or
+// an id given beside the whole facility must be its name, or its reference's
+// id. Encode writes participations under "<root>/context/_participation:N"
+// only. Decode also reads ctx/participation_name, ctx/participation_function,
+// ctx/participation_mode, ctx/participation_id and
+// ctx/participation_identifiers, each with an optional ":N", one participation
+// per index, as the reference implementation reads them: as defaults for the
+// context and for every entry the body gives no other participations. The
+// identifiers come as one "issuer::assigner::id::type" value, items joined by
+// ";" and an empty part absent, or as ctx/participation_identifiers:N|id:M and
+// its "|issuer:M", "|assigner:M" and "|type:M" companions, one identifier per
+// M.
+//
+// ctx/composer_id, ctx/participation_id and ctx/health_care_facility|id each
+// build a reference of type PARTY: its namespace is ctx/id_namespace, which
+// decode requires beside them, and its id a GENERIC_ID whose scheme is
+// ctx/id_scheme, else ctx/id_namespace. ctx/id_namespace also fills the
+// namespace of every party reference, work flow id and guideline id the body
+// spells without one; ctx/id_scheme fills nothing the body spells. Encode
+// writes none of these keys, and each reference at its own key.
 //
 // The format gives a body without ctx/time the current time, but decode reads
 // no clock. With [WithTemplate], [WithDefaultTime] passes it one: a body with
@@ -61,7 +75,8 @@
 //
 // The composer is the one field those short forms carry only in part:
 // ctx/composer_name carries a party with a name and nothing else, and
-// ctx/composer_self a composer that is the record subject, with no reference.
+// ctx/composer_self a composer that is the record subject; ctx/composer_id
+// gives either a reference, and is one more spelling of "<root>/composer|id".
 // The composer's own path under the template root carries the whole composer,
 // in the party spelling every other party position uses: "<root>/composer|name",
 // "|id", "|id_scheme", "|id_namespace" and "|type" for its external
