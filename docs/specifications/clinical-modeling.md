@@ -989,7 +989,7 @@ A declared attribute that no instance of the value's class can carry **MUST** be
 At each attribute, in this order:
 
 1. **Admission.** Where the bound template node prohibits the attribute (§ REQ-102 *Structural — prohibited attributes*) and the attribute is present, the engine reports one issue, code `prohibited`, at the attribute's path, and does not enter the attribute.
-   Where the value of a single-valued attribute, or an item of a multi-valued one, binds to none of the children the template allows under the same section's binding rules, the engine reports it as that section says (`slot_fill`, `rm_type_mismatch` or `alternative_mismatch`) and does not enter it.
+   Where the value of a single-valued attribute, or an item of a multi-valued one, binds to none of the children the template allows under *Structural — binding items*, the engine reports it as that part says (`slot_fill`, `rm_type_mismatch` or `alternative_mismatch`) and does not enter it.
    Where an item binds to a child the template does not allow, one whose occurrences upper bound is 0 (*Structural — prohibited attributes*), the child's occurrences finding of step 3 is the report for it, and the engine does not enter the item.
    Where the template does not mention the attribute, it is unconstrained: the engine visits it with the RM rules alone.
 2. **Presence.** An attribute the template requires or the RM mandates that the instance lacks is reported once, by the layer *One finding per defect* below names.
