@@ -12,14 +12,5 @@
         ]
       }
     ]
-  },
-  "enabledPlugins": {
-    "claude-md-management@claude-plugins-official": true,
-    "feature-dev@claude-plugins-official": true,
-    "go-coding@cadasto": true,
-    "gopls-lsp@claude-plugins-official": true,
-    "pr-review-toolkit@claude-plugins-official": true,
-    "sdd@cadasto": true,
-    "superpowers@claude-plugins-official": true
   }
 }

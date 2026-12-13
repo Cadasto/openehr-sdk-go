@@ -38,8 +38,6 @@ knowledge base in which only the constitution binds).
 
 Pair with the gopls-lsp plugin for code intelligence (defs/refs/rename/vulncheck). The plugin is there so you run the deterministic tool instead of working a rule out by hand. The LSP tool sees only the session's starting folder, so from a worktree run `gopls` in the shell instead: `cd .worktrees/<branch> && gopls references <file>:<line>:<col>` (also `definition` and `implementation`).
 
-The codebase-memory-mcp knowledge graph is optional: a per-user install the repository does not configure. Where it is installed, it indexes the main checkout, not `.worktrees/`, so ask it structural questions about `main` only: the architecture (`get_architecture`), hotspots, files that change together, and the callers of a distinctive name (`search_graph`, `trace_path`). It matches calls by bare name, so a common name such as `Run` gives false callers; on a branch, and for exact answers, use `gopls`.
-
 ## openEHR ground truth (MCP / skills)
 
 This repo is an openEHR workspace. Before guessing an RM path, terminology code, or ITS-JSON shape, look it up with the openehr-assistant plugin. Load its skills with the Skill tool (`openehr-assistant:<name>`) and type its commands as `/<name>`:
