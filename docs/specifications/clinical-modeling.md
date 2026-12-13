@@ -201,7 +201,7 @@ Each leaves wide room above real templates, schemas and records while still boun
 The compiled-template form (`templatecompile.Compiled`) is the argument the template-driven entry points take, among them the composition builder (REQ-101, `NewBuilder` and `NewSkeleton`), the RM instance synthesiser (REQ-107, `Generate`), the validator (REQ-102, `Validate` and its typed wrappers), and the AQL static lint (REQ-109, `lint.Options.Compiled`).
 
 The SDK **MUST** ship a public constructor that turns an OPT, read into the operational template model of [§ REQ-176](#req-176--adl-14-operational-template-model), into that compiled form without exposing any `internal/` package, so external consumers can drive the full read → compile → build → validate pipeline through public packages alone.
-The reader's tolerances are [§ REQ-176 § What the reader tolerates](#what-the-reader-tolerates)'s, and its bounds [§ REQ-108](#req-108--untrusted-document-bounds)'s.
+The reader's tolerances are [§ *What the reader tolerates*](#what-the-reader-tolerates)'s, and its bounds [§ REQ-108](#req-108--untrusted-document-bounds)'s.
 
 ### Surface
 
@@ -345,7 +345,7 @@ The class is read without generic parameters; the properties are those the compi
 `ISM_TRANSITION.name` is one.
 `EVENT.offset`, a function, is not, and nor is `ITEM_STRUCTURE.items`, a property of the descendants `ITEM_TREE` and `ITEM_LIST`.
 The compile **MUST NOT** mark an attribute of a class the lookup does not know, any attribute when the lookup gives no class hierarchy, or an attribute it injects.
-No instance of the node's class can carry a marked attribute, so the model's reader refuses no OPT that declares one, in either mode, and the validators leave it out ([§ REQ-171 *One walk*](#one-walk)) and list it in `Coverage` ([§ REQ-171 *Coverage*](#coverage)).
+No instance of the node's class can carry a marked attribute, so the model's reader refuses no OPT that declares one, in either mode, and the validators leave it out ([§ REQ-171 *One walk*](#one-walk)) and list it in `Coverage` ([*Coverage*](#coverage)).
 
 ### Template terms
 
@@ -402,7 +402,7 @@ The SDK **MUST** expose every OPT primitive constraint as a typed value attached
 The `constraints` package imports neither the OPT reader nor the compile step, so code generators and downstream validators can use the constraint types alone ([module-layout.md § REQ-013](module-layout.md#req-013--building-block-independence)).
 
 The compile step builds these values from the primitive classes of the operational template model ([§ REQ-176](#req-176--adl-14-operational-template-model)): the `item` of a `C_PRIMITIVE_OBJECT`, `C_CODE_PHRASE`, `C_CODE_REFERENCE`, `C_DV_QUANTITY`, `C_DV_ORDINAL` and `CONSTRAINT_REF` ([§ REQ-111](#req-111--public-compiled-template-bridge) *Reading the model*).
-The rules below bind the compile step, which reads a value the OPT's schema does not allow as [§ REQ-111](#req-111--public-compiled-template-bridge) *What the compile step tolerates* says.
+The rules below bind the compile step, which reads a value the OPT's schema does not allow as [*What the compile step tolerates*](#what-the-compile-step-tolerates) says.
 
 ### Scope
 
@@ -605,8 +605,7 @@ Two cases are exceptions to the rule for bounded constraints, where the example 
   `CTime` with the range `<00:00:00` gives `"12:00:00"`, though `"00:00:00Z"` is valid.
   An OPT reaches it where neither the pattern nor a `timezone_validity` constrains the zone, through an excluded bound that reaches the end of the day, such as `23:59`, or lies at its start, for a time, or through two bounds closer together than the last field the pattern writes.
 
-The factory is the leaf primitive of the REQ-107 template-driven instance generator and stays on the sealed interface so the closed type-switch remains the only entry point for new primitive shapes, with no reflection ([idiom.md § Generics and reflection](idiom.md#generics-and-reflection)).
-See § REQ-107 for the generator contract.
+The factory is the leaf primitive of the template-driven instance generator ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator)) and stays on the sealed interface so the closed type-switch remains the only entry point for new primitive shapes, with no reflection ([idiom.md § Generics and reflection](idiom.md#generics-and-reflection)).
 
 ### Slot assertions
 
@@ -830,14 +829,14 @@ So a container with no member meets an existence lower bound of 1 where the coun
 A list the instance does not carry is no container, so it fails that existence whatever its counts ask.
 Canonical JSON can carry such a list with no member: it writes `ITEM_LIST.items`, `ITEM_TREE.items` and `ITEM_TABLE.rows` present and empty ([reference-model.md § Property → Go field](reference-model.md#property--go-field)).
 Two readings cannot carry it: canonical XML writes no element for an empty list ([wire.md § REQ-056](wire.md#req-056)), and a FLAT or STRUCTURED decode without the template has no key for a structure with no member ([wire.md § REQ-053](wire.md#req-053)), so a document read from either with such a list holding no member draws `required` there.
-A FLAT or STRUCTURED decode given the template rebuilds a required structure with no member with its list present and empty where the generator writes it so ([wire.md § REQ-053](wire.md#req-053)).
+A FLAT or STRUCTURED decode given the template rebuilds a required structure with no member with its list present and empty where the generator writes it so.
 The template *asks for a member* where its cardinality lower bound, or the occurrences lower bound of a child it allows, is bounded and at least 1, or where the list is one the floor holds non-empty once present.
 A child that states no occurrences, or occurrences with an unbounded lower bound, asks for none here, although the generator builds a member of it ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator) *What a visit writes*).
 The lists the floor holds non-empty once present are those [§ REQ-112 *Non-empty lists*](#non-empty-lists) evaluates: `COMPOSITION.content`, `EVENT_CONTEXT.participations`, `INSTRUCTION.activities`, `SECTION.items` and `ATTESTATION.items`, and `HISTORY.events` while the HISTORY has no `summary`.
 Those rules refuse such a list that is present and holds no item, and a HISTORY with neither an event nor a summary, so the container its existence asks for cannot exist without a member.
 So such a list that its existence requires draws `required` both when it is absent and when it is present and empty.
 The RM gives other lists the same rule, `ENTRY.other_participations`, `ACTOR.roles` and `PARTY.contacts` among them; the floor does not evaluate it there, so their existence asks for no member.
-`LOCATABLE.links` is one of them that the floor does evaluate, and it reports a `links` that is present and holds no item ([§ REQ-112 *LOCATABLE links and EVENT_CONTEXT location*](#locatable-links-and-event_context-location)), but it is not among the lists the floor holds non-empty for the template's sake, so the existence of `links` asks for no member either.
+`LOCATABLE.links` is one of them that the floor does evaluate, and it reports a `links` that is present and holds no item ([*LOCATABLE links and EVENT_CONTEXT location*](#locatable-links-and-event_context-location)), but it is not among the lists the floor holds non-empty for the template's sake, so the existence of `links` asks for no member either.
 So an `ITEM_LIST` or `ITEM_TREE` whose `items` carry existence `1..1`, cardinality `0..*` and no allowed child validates with its `items` present and empty, and draws `required` at them where they are left out.
 
 #### A mandatory child under an optional list
@@ -851,8 +850,8 @@ So an instance that leaves a prohibited list out validates, unless its existence
 A counted child is counted whether the list holds items, is present and empty, or is absent, except on an absent list the template requires by its existence, which fails existence alone (the table's first row).
 The children of a list the OPT writes as a single-valued attribute, as some OPTs write a `COMPOSITION`'s `content` under a `C_SINGLE_ATTRIBUTE`, are alternatives that attribute's existence decides ([§ REQ-111 *Template terms*](#template-terms)), so an absent such list draws nothing from them.
 An absent list holds no item, so a counted child's occurrences finding there is written at the path § *Issue paths* writes for a node the OPT requires and the instance lacks: the child's own predicate below the list's path, or the list's path for a child that declares no id.
-That a child whose occurrences lower bound is at least 1 asks for its container is the reading [§ REQ-111 *Template terms*](#template-terms) chooses, so that a list `Generate` leaves out under `Required` that the template leaves optional by its existence is one validators accept as absent.
-On a list the template leaves optional by its existence, the list's own `cardinality` is not reported when the list is absent, since a cardinality lower bound does not ask for the container ([§ REQ-111 *Template terms*](#template-terms)).
+That a child whose occurrences lower bound is at least 1 asks for its container is the reading [*Template terms*](#template-terms) chooses, so that a list `Generate` leaves out under `Required` that the template leaves optional by its existence is one validators accept as absent.
+On a list the template leaves optional by its existence, the list's own `cardinality` is not reported when the list is absent, since a cardinality lower bound does not ask for the container ([*Template terms*](#template-terms)).
 Nor is it reported when the list is present and empty, since canonical XML writes no element for an empty list ([wire.md § REQ-056](wire.md#req-056)) and canonical JSON leaves out a present empty optional list other than those [reference-model.md § Property → Go field](reference-model.md#property--go-field) names ([wire.md § REQ-052](wire.md#req-052), *An absent mandatory member*).
 So an absent and an empty optional list draw the same template findings, as they do on existence.
 
@@ -990,8 +989,8 @@ A declared attribute that no instance of the value's class can carry **MUST** be
 At each attribute, in this order:
 
 1. **Admission.** Where the bound template node prohibits the attribute (§ REQ-102 *Structural — prohibited attributes*) and the attribute is present, the engine reports one issue, code `prohibited`, at the attribute's path, and does not enter the attribute.
-   Where the value of a single-valued attribute, or an item of a multi-valued one, binds to none of the children the template allows under the binding rules of § REQ-102, the engine reports it as that section says (`slot_fill`, `rm_type_mismatch` or `alternative_mismatch`) and does not enter it.
-   Where an item binds to a child the template does not allow, one whose occurrences upper bound is 0 (§ REQ-102 *Structural — prohibited attributes*), the child's occurrences finding of step 3 is the report for it, and the engine does not enter the item.
+   Where the value of a single-valued attribute, or an item of a multi-valued one, binds to none of the children the template allows under the same section's binding rules, the engine reports it as that section says (`slot_fill`, `rm_type_mismatch` or `alternative_mismatch`) and does not enter it.
+   Where an item binds to a child the template does not allow, one whose occurrences upper bound is 0 (*Structural — prohibited attributes*), the child's occurrences finding of step 3 is the report for it, and the engine does not enter the item.
    Where the template does not mention the attribute, it is unconstrained: the engine visits it with the RM rules alone.
 2. **Presence.** An attribute the template requires or the RM mandates that the instance lacks is reported once, by the layer *One finding per defect* below names.
    § REQ-102's rule that existence and cardinality both fire on one present, empty list concerns two template clauses and stays.
@@ -1093,7 +1092,7 @@ An issue from `aqlvalidation.Validate` or `aqlvalidation.ValidateWithTypeRelatio
   - or, at a primitive leaf, the `Violation.Code` of § REQ-103.
 
 `Code` keeps the vocabulary of § REQ-102 *Issue codes*, so a caller that dispatches on it keeps working.
-An issue whose code is already specific to a rule, any code [§ REQ-102 *Issue codes*](#issue-codes) gives an RM-floor rule other than `rm_invariant`, **MUST** carry both that code and the rule's name.
+An issue whose code is already specific to a rule, any code [§ *Issue codes*](#issue-codes) gives an RM-floor rule other than `rm_invariant`, **MUST** carry both that code and the rule's name.
 `rm_invariant` stays the code of every other RM rule; `Rule` is what tells them apart, so a caller never needs `Detail` to learn which rule failed.
 `Layer` and `Rule` carry structure, never a submitted value ([§ REQ-168 *Field classes*](#field-classes)).
 
@@ -1116,7 +1115,7 @@ Whether an attribute is present **MUST** be decided from its declared type and t
 A pointer is present when it is not nil; an interface when it holds a value that is not a nil pointer; a string when it is not empty; a number or a boolean always; a list or a hash when it is not nil, and it is empty when it is present and holds no item or entry.
 A value held by value is present when it is not its type's zero value, an interface field holding a nil pointer counting as zero.
 At an attribute the RM marks mandatory, three types are also empty when their content is missing: a DV_TEXT whose `value` is empty, whether held directly or through an interface; a DV_CODED_TEXT with an empty `value` and an empty defining code; a CODE_PHRASE with an empty `code_string` and an empty terminology.
-At an optional attribute such a value is present, so the walk enters it and reports what it lacks; an object reference held by value is likewise present unless it is the zero value, so § REQ-112's reference entry reports each missing part at its own path.
+At an optional attribute such a value is present, so the walk enters it and reports what it lacks; an object reference held by value is likewise present unless it is the zero value, so the floor's reference entry reports each missing part at its own path.
 Three readings are fixed by § REQ-112: an interval bound is absent as [*Driver*](#driver) says; EHR_STATUS `subject` is always present from the Go value; and ARCHETYPED `archetype_id` and `rm_version` are always present from the Go value, their emptiness being the *ARCHETYPED* entry's to report.
 A decode's report of missing members overrides the Go value's reading at each member it names ([*Value-typed mandatory presence*](#value-typed-mandatory-presence)).
 
@@ -1222,7 +1221,7 @@ A Go value whose type is no RM type the type registry knows surfaces `rm_type_un
 ### Driver
 
 The floor is the walk of [§ REQ-171 *One walk*](#one-walk) with no template: every attribute is unconstrained, so the walk applies the RM rules alone.
-It reads values through the generated attribute access of § REQ-171 *Structural access* and takes the structural knowledge from `openehr/rm/rminfo` for the pinned Reference Model.
+It reads values through the generated attribute access of [*Structural access*](#structural-access) and takes the structural knowledge from `openehr/rm/rminfo` for the pinned Reference Model.
 The RM rules **MUST** read the pinned Reference Model's facts whatever `rminfo.Lookup` compiled a template: a lookup given to `templatecompile.WithRMInfo` changes which attributes the compiled template carries, not which attributes the RM makes mandatory.
 
 - `RequiredAttributes(rmType)` drives the per-node required-set check.
@@ -1253,7 +1252,7 @@ Beside the structural required-set walk above, the entries cover the node-level 
 
 `code_string` non-empty (`Code_string_valid`).
 The required-set walk decides this invariant: an empty `code_string` is an absent RM-mandatory attribute, reported as `required` at `…/code_string` with the rule `mandatory` alone, as [§ REQ-171 *One finding per defect*](#one-finding-per-defect) says.
-A CODE_PHRASE at a mandatory attribute whose terminology is empty too is itself absent (§ REQ-171 *Structural access*), reported as `required` at its own path and not entered.
+A CODE_PHRASE at a mandatory attribute whose terminology is empty too is itself absent ([*Structural access*](#structural-access)), reported as `required` at its own path and not entered.
 The one exception is a DV_SCALE's `symbol`: the RM lets a scale value that has no code carry a `symbol` with its `terminology_id` and a blank `code_string`, so the floor **MUST NOT** report a blank `code_string` on a DV_SCALE `symbol.defining_code`, in either form.
 A DV_ORDINAL's `symbol` has no such allowance.
 
@@ -1263,7 +1262,7 @@ A DV_ORDINAL's `symbol` has no such allowance.
 
 #### DV_DATE_TIME / DV_DATE / DV_TIME / DV_DURATION
 
-`Value_valid`: `value` is a valid ISO 8601 value of its type as the [REQ-123](reference-model.md#req-123--temporal-data-value-helpers) parse reads it, that is the type's BASE predicate (`valid_iso8601_date_time`, `valid_iso8601_date`, `valid_iso8601_time`, `valid_iso8601_duration`) with the deviations REQ-123 names.
+`Value_valid`: `value` is a valid ISO 8601 value of its type as the [REQ-123](reference-model.md#req-123--temporal-data-value-helpers) parse reads it, that is the type's BASE predicate (`valid_iso8601_date_time`, `valid_iso8601_date`, `valid_iso8601_time`, `valid_iso8601_duration`) with the deviations that section names.
 The floor reports a non-empty `value` that parse refuses, a placeholder such as `example` included, as `rm_invariant` on the node.
 An empty `value`, which is also what a JSON `null` decodes to, is an absent RM-mandatory attribute, reported as `required` at `…/value` alone, as [§ REQ-171 *One finding per defect*](#one-finding-per-defect) says.
 
@@ -1300,10 +1299,10 @@ The RM leaves DV_ORDINAL's and DV_SCALE's undefined; the floor reads two of them
 The order is the RM's `less_than` for the type: `magnitude` for the quantified types, `value` for DV_ORDINAL and DV_SCALE, and for a DV_DURATION the magnitude the REQ-123 parse gives.
 Two DV_DATE, two DV_TIME or two DV_DATE_TIME values written with one zone designator, or both with none, are ordered at the precision they share, as [§ REQ-103](#req-103--primitive-constraint-introspection) *Validate contract* defines it, which departs from reading `less_than` by `magnitude()` for a partial value, whose magnitude is the start of the period it names.
 Two DV_TIME or two DV_DATE_TIME values that both carry a zone, with designators that differ, are ordered as instants, each read in UTC, partial values and leap seconds included.
-A zoned DV_TIME or DV_DATE_TIME and one without a zone are ordered as [§ REQ-103](#req-103--primitive-constraint-introspection) *Validate contract* orders a time or a date-time against a bound when one carries a zone and the other does not.
+A zoned DV_TIME or DV_DATE_TIME and one without a zone are ordered as [*Validate contract*](#validate-contract) orders a time or a date-time against a bound when one carries a zone and the other does not.
 Equal `units` is only part of DV_QUANTITY's `is_strictly_comparable_to`, which also needs a matching `units_system` where one is set.
 The floor does not compare `units_system`, so it orders a same-units pair whatever its `units_system`, although the RM makes two different systems not strictly comparable.
-Of the pairs it reads as strictly comparable, it orders none that holds a DV_PROPORTION with a zero denominator or a temporal value the REQ-123 parse refuses, nor a zoned DV_TIME or DV_DATE_TIME within 14 hours of the start or end of one without a zone, and reports none of them here (see *What the floor does not evaluate* below).
+Of the pairs it reads as strictly comparable, it orders none that holds a DV_PROPORTION with a zero denominator or a temporal value that parse refuses, nor a zoned DV_TIME or DV_DATE_TIME within 14 hours of the start or end of one without a zone, and reports none of them here (see *What the floor does not evaluate* below).
 
 #### Interval flags
 
@@ -1347,7 +1346,7 @@ The RM-mandatory `match` and `target` (CODE_PHRASE) fall under the required-set 
 The floor reports such a list that is present and holds no item, presence as [§ REQ-171 *Structural access*](#structural-access) reads it, as `rm_invariant` at the list's own path (`…/context/participations`), with the invariant as its `Rule`, as it reports a present-but-empty `mappings`, and not an absent one.
 `HISTORY.Events_valid` reads `(events /= Void and then not events.is_empty) or summary /= Void`.
 The floor reports a HISTORY whose `events` is absent or holds no item and whose `summary` is absent as `rm_invariant` at the HISTORY's own path, as it reports the other rules of this catalogue over more than one attribute, `Basic_validity` and `Inv_null_flavour_indicated`, at their node, and not one that carries an event or a summary.
-Under a template, an existence lower bound of 1 or more on one of these lists asks for a member ([§ REQ-102](#req-102--composition-validation) *An existence lower bound alone asks for no member*), and which layer reports such a list is in [§ REQ-171 *One finding per defect*](#one-finding-per-defect).
+Under a template, an existence lower bound of 1 or more on one of these lists asks for a member ([§ REQ-102](#req-102--composition-validation) *An existence lower bound alone asks for no member*), and which layer reports such a list is in [*One finding per defect*](#one-finding-per-defect).
 
 #### LOCATABLE links and EVENT_CONTEXT location
 
@@ -1484,7 +1483,7 @@ The floor closes this by reading what the decode found missing, the report of mi
   A nil option, an empty list and a repeated option, of either kind and in any mix, are read as the union of what was given.
 - `ValidateJSON` and `ValidateXML`, and their `Validator` methods, **MUST** decode `data` into `root`, a non-nil pointer to one registered RM value, read the document's missing members, and validate `root` with that report in one call, returning what `Validator.Validate(root, c, WithMissing(…))` returns: with a nil `c` the RM rules alone, with a compiled template the template rules too ([§ REQ-102](#req-102--composition-validation)), under the entry's own limits.
   The decode is the codec's default decode: unmatched content is ignored ([wire.md § REQ-170](wire.md#req-170--unmatched-content-on-decode)), and `root` holds the decoded value afterwards, so a caller that wants the value and the result decodes once.
-- A reported member **MUST** be read as absent at the node its pointer names, whatever the Go value holds there, inside the one walk ([§ REQ-171 *One walk*](#one-walk)): the walk reports it as it reports any absent attribute, the template's `required` where the template requires it and the RM's `required` with the rule `mandatory` otherwise ([§ REQ-171 *Finding identity*](#finding-identity)), does not enter it and runs no other rule at its path, so its path carries that one finding.
+- A reported member **MUST** be read as absent at the node its pointer names, whatever the Go value holds there, inside the one walk ([§ REQ-171 *One walk*](#one-walk)): the walk reports it as it reports any absent attribute, the template's `required` where the template requires it and the RM's `required` with the rule `mandatory` otherwise ([*Finding identity*](#finding-identity)), does not enter it and runs no other rule at its path, so its path carries that one finding.
   An absent `rm_version` is therefore `required` at `…/archetype_details/rm_version`, not `rm_version_valid`, and an absent `archetype_id` is `required` at `…/archetype_details/archetype_id` alone, with nothing at `…/archetype_id/value`.
   Presence is read at every level, a nested ARCHETYPED and a data value deep in a COMPOSITION included; the root is no exception.
   Two readings of the Go value remain.
@@ -1556,7 +1555,7 @@ The classes of the validators' fields:
 |---|---|---|
 | `constraints.Violation` | `Code`, `Detail` | `Value` |
 | `validation.Issue` from the REQ-102 entry points and the REQ-112 floor entries | `Path`, `Code`, `Layer`, `Rule`, `Detail`, `Severity` | `Value` |
-| `validation.Issue` from `aqlvalidation.Validate` and `aqlvalidation.ValidateWithTypeRelation` | `Code`, `Layer`, `Rule`, `Severity`, which carry no source text ([§ REQ-109 § Value-free lint diagnostics](aql.md#value-free-lint-diagnostics)) | `Detail` and `Path`, as § REQ-109 classifies them |
+| `validation.Issue` from `aqlvalidation.Validate` and `aqlvalidation.ValidateWithTypeRelation` | `Code`, `Layer`, `Rule`, `Severity`, which carry no source text ([§ REQ-109 § Value-free lint diagnostics](aql.md#value-free-lint-diagnostics)) | `Detail` and `Path`, as the same section classifies them |
 
 The `lint.Issue` fields are classed in [§ REQ-109 § Value-free lint diagnostics](aql.md#value-free-lint-diagnostics), and the drop record's in [§ REQ-113 § Value-free structured drop records](aql.md#value-free-structured-drop-records).
 
@@ -1617,7 +1616,7 @@ On an `Issue` from the instance validators, `Value` **MUST** hold what this tabl
 - This requirement says which fields may carry a submitted value and what `Value` holds; it defines no code, path, severity or finding.
   `Code`, and on an instance validator's `Issue` also `Path` and `Severity`, are value-free (§ Field classes).
   Their vocabularies, `Result.OK` and the set of findings are the ones [§ REQ-102](#req-102--composition-validation), [§ REQ-103](#req-103--primitive-constraint-introspection) and [§ REQ-112](#req-112--template-less-reference-model-validation-floor) define.
-  A caller dispatches on `Code`, not on `Detail` text ([§ REQ-103 § Violation taxonomy](#violation-taxonomy), [§ REQ-102 § Issue codes](#issue-codes)).
+  A caller dispatches on `Code`, not on `Detail` text ([*Violation taxonomy*](#violation-taxonomy), [*Issue codes*](#issue-codes)).
 - The issues of `aqlvalidation.Validate` follow [§ REQ-109 § Value-free lint diagnostics](aql.md#value-free-lint-diagnostics).
 
 **Acceptance.** For each row of § What `Value` holds, a test plants a marker value that no constraint text contains and checks that `Value.Reveal()` returns what the row names and that no value-free field carries the marker.
@@ -2097,7 +2096,7 @@ The generator tries the lower bound's units, then the upper bound's, then the un
 Of these, it takes the first that both sides admit and in which an ordered pair fits both sides' OPT constraints, as the next paragraph puts a pair in order, and, where no unit both sides admit has such a pair, the first that both sides admit.
 So two bounds that share their units keep them, unless an ordered pair fits both sides only in another unit.
 A side admits the units its OPT constraint accepts: its C_DV_QUANTITY ([§ REQ-103](#req-103--primitive-constraint-introspection)), or the C_STRING on the bound's `units` where the OPT builds the bound attribute by attribute; a side the OPT leaves without a constraint on units admits any.
-A side lists the units of its C_DV_QUANTITY's entries; where its C_DV_QUANTITY constrains a `property` and lists no entry, the units § REQ-103 gives that property (`PropertyUnits`), which are the units such a side admits; and where the OPT builds the bound attribute by attribute, the list of the C_STRING on its `units`.
+A side lists the units of its C_DV_QUANTITY's entries; where its C_DV_QUANTITY constrains a `property` and lists no entry, the units that section gives that property (`PropertyUnits`), which are the units such a side admits; and where the OPT builds the bound attribute by attribute, the list of the C_STRING on its `units`.
 A side whose C_DV_QUANTITY lists units takes, in a new unit, the magnitude `ExampleFill` gives for the first entry in that unit (§ [Primitive-leaf value fill](#primitive-leaf-value-fill)), and any other side keeps its magnitude.
 The type is chosen in the same way, among the lower bound's type, then the upper bound's, then every kind in code order, and a side admits a type where its bound can be settled as that kind inside its OPT constraints, as § [Precedence](#precedence) 4 settles a kind, and is then so settled.
 A side whose bound carries a `normal_range` of its own admits only its bound's own units and type.
@@ -2400,7 +2399,7 @@ The builder adds the composition options and the path-first API to the generator
 
 Two entry points:
 
-1. **`NewSkeleton(ctx, c, opts...) (*rm.Composition, error)`** — produces a structurally-conformant default composition whose leaves hold REQ-107's example values, and, where the template sets a default value that validates, that default ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator) *Trust model*).
+1. **`NewSkeleton(ctx, c, opts...) (*rm.Composition, error)`** — produces a structurally-conformant default composition whose leaves hold the generator's example values, and, where the template sets a default value that validates, that default ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator) *Trust model*).
    Delegates to `instance.Generate` with the policy `WithPolicy` selects, `Medium`, the instance package's default, when none is given, and unwraps the root via `instance.AsComposition`.
 2. **`NewBuilder(ctx, c, opts...) (*Builder, error)`** — seeds a `Builder` from a `Large` skeleton short of its repeats and its optional RM attributes (*Skeleton policy* below), then accepts `Set(path, value)` calls.
    `Build()` returns the populated graph and aggregates per-path errors.
@@ -2411,11 +2410,11 @@ Two entry points:
   The first three translate to fields on `instance.Options` and pin `Composition.language` / `.territory` / `.composer`; `WithCategory` sets `Composition.category` on the generated skeleton, over any category the OPT declares.
   `WithNow` injects the clock used for `EVENT.time` and `EVENT_CONTEXT.start_time` defaults, and under `RandomFill` for the dates drawn for named ELEMENTs, so tests stay deterministic.
 - **Uid source** — `WithUIDSource(src)` **MUST** pass `src` to `instance.Options.UIDSource`, for `NewSkeleton` and `NewBuilder` alike, so every uid the skeleton carries comes from `src` ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator) *Identity*); a nil `src`, or no `WithUIDSource`, leaves the generator's random fallback in force.
-  With `instance.UIDsFrom` on a fixed source, `WithNow` and, under `instance.RandomFill`, `WithValueSource`, a skeleton is reproducible as REQ-107 *Reproducible uids* says.
+  With `instance.UIDsFrom` on a fixed source, `WithNow` and, under `instance.RandomFill`, `WithValueSource`, a skeleton is reproducible as that section's *Reproducible uids* says.
 - **Skeleton policy** — `WithPolicy(p)` selects the [§ REQ-107](#req-107--template-driven-rm-instance-example-generator) `instance.Policy` the entry point passes to `instance.Generate`.
   With no `WithPolicy`, `NewSkeleton` **SHOULD** use `Medium`, the zero value, so a skeleton holds what `instance.Generate` builds from default `Options`, and `NewBuilder` `Large`, the one policy it accepts, for the reason below.
   `Set` routes a value into a node the skeleton already holds and does not build a missing one, so it needs a member of every optional archetype and of every named use of one, which only `Large` builds.
-  `NewBuilder` **MUST** seed a `Builder` with what `Large` builds short of two parts ([§ REQ-107](#req-107--template-driven-rm-instance-example-generator)):
+  `NewBuilder` **MUST** seed a `Builder` with what `Large` builds short of two parts:
   - the second member `Large` gives a node that may occur more than once, so each node gets `max(occurrences.lower, 1)` members (*Members of a list*);
   - the optional RM attributes `Large` writes where the OPT does not name them (*Optional RM attributes under `Large`*).
 
