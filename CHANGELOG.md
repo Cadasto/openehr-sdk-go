@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **The minimum `go-oidc/v3` and OpenTelemetry** move to v3.22.0 and v1.48.0, routine upstream releases; the auth, SMART and transport layers behave as before.
+
 ## [0.58.0] - 2026-12-04
 
 Fifty-eighth `v0.x` minor: FLAT and STRUCTURED decode read the rest of the *Simplified Formats* `ctx/` keys, and tell a value the template refuses from one the format refuses. **Breaking:** decode refuses a malformed `ctx/` key it used to ignore, and an ordinal whose code the template lists only in another terminology.

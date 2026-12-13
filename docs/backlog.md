@@ -1,6 +1,6 @@
 ---
 kind: plan
-harvested_through: 2026-12-04T17:37:40Z
+harvested_through: 2026-12-13T23:17:13Z
 ---
 # Backlog
 
@@ -77,11 +77,10 @@ Code in internal/templatecompile where each compiled template holds its term def
 Code in openehr/client/ehr/contribution where UnmarshalSubmission copies each version and tokenises the body more than once, measured on a body of ten compositions. Lane: maintenance. Size: S.
 - openehr/client/ehr/contribution/submission_decode.go:460 · UnmarshalSubmission copies each version twice (slices.Concat, objectEdit.bytes at :736) and tokenises the body at four levels (:152, :181, :333, :399): 5.6 ms and 2.77 MB for a 0.98 MB body of ten compositions whose own decode takes 2.5 ms and 0.63 MB · from: #534
 
-## Developer tools: the upstream drift reports, the CDR cross-check, the conformance report's reasons and the spec gate's changelog warnings (REQ-041, REQ-082)
-Code in scripts/sync-bmm.sh and scripts/sync-its-xml-schemas.sh, behind `make bmm-drift` and its ITS-XML twin, in cmd/cdrcheck, behind `make cdr-crosscheck`, in testkit/conformance/webtemplate's report, and in the vendored scripts/sdd-check.py behind `make sdd-check`: what a drift report compares a pin with, what a cross-check run asks a CDR for and validates, how the conformance report groups refusals, and which changelog citations the spec gate warns about. Lane: maintenance. Size: S each.
+## Developer tools: the upstream drift reports, the CDR cross-check and the conformance report's reasons (REQ-041, REQ-082)
+Code in scripts/sync-bmm.sh and scripts/sync-its-xml-schemas.sh, behind `make bmm-drift` and its ITS-XML twin, in cmd/cdrcheck, behind `make cdr-crosscheck`, and in testkit/conformance/webtemplate's report: what a drift report compares a pin with, what a cross-check run asks a CDR for and validates, and how the conformance report groups refusals. Lane: maintenance. Size: S each.
 - cmd/cdrcheck/cdr.go:242 · documents are posted with `Prefer: return=minimal`, so a FerroEHR 422 says only "the content fails validation at N path(s)" and the summary groups unrelated causes under one line (vital_signs and sdk_crosscheck_siblings share one); post with `return=representation`, for which FerroEHR lists each path and violation, and group refusals by them · from: CDR cross-check 2026-11-06
 - cmd/cdrcheck/cdr.go:205 · on a fresh EHRbase 2.37.1 the workers' first concurrent EHR creates under one new Basic user race: 5 of 884 answered 500 "User already created concurrently by different request", in both runs, and their documents went unposted; create one EHR per CDR before the workers start, or retry that 500 once · from: CDR cross-check 2026-11-06
 - cmd/cdrcheck/generate.go:270 · a CDR example whose root is PERSON is recorded as "root type PERSON is not one the run validates" (FerroEHR's three TestPerson.v2 examples), though the run validates its own PERSON documents; decode and validate every root type the generator writes · from: CDR cross-check 2026-11-06
 - testkit/conformance/webtemplate/runner.go:649 · reasonOf cuts its detail at "unsupported datatype: ", so every ErrTemplateConstraint refusal ("value refused by template: …") collapses into one bare "unsupported datatype" reason and loses its datatype detail · from: #540
 - scripts/sync-bmm.sh:329 · bmm-drift and its-xml-drift (sync-its-xml-schemas.sh:328) compare the pin with master, not with the ref the manifest records, so a pin on the unmerged integration/am14-opt-validation branch reports its own commits as changed upstream; compare with the recorded ref and report ahead and behind master separately · from: #378
-- scripts/sdd-check.py:2172 · the drift gate warns "unknown identifier cited" for the 25 retired requirements CHANGELOG.md cites (the first at REQ-178), though each is listed in retired-requirements.md; the script is vendored from the sdd plugin, so the fix is upstream or a gate setting that reads the retirement archive · from: #514
