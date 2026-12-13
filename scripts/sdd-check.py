@@ -8,8 +8,10 @@ generated-block markers).
 
 Exit codes: 0 ran with no errors, 1 ran with at least one error, 2 could not configure
 itself or verified nothing: the descriptor is missing, unparseable, wrong-shape, or names a
-path outside the repository; the command line is invalid; ``context`` was given an id with
-no record; a ``check`` run in which no family ran; or Python is older than 3.11.
+path outside the repository; the command line is invalid, ``next-id`` given a series the
+repository does not use included; ``context`` was given an id with no record, an archived one
+included, or a specification, section or part name the repository lacks or two parts share; a
+``check`` run in which no family ran; or Python is older than 3.11.
 """
 
 import sys
@@ -22,12 +24,14 @@ if sys.version_info < (3, 11):
     sys.exit(2)
 
 import collections
+import contextlib
 import dataclasses
 import difflib
 import fnmatch
 import io
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -40,7 +44,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 # Constants
 # ---------------------------------------------------------------------------
 
-__version__ = "0.22.1"
+__version__ = "0.26.0"
 
 #: Every family, in report order.
 FAMILIES = (
@@ -52,7 +56,9 @@ FAMILIES = (
     "doc-kinds",
     "rfc2119",
     "one-home",
+    "citations",
     "links",
+    "archive",
     "changelog",
     "generated",
     "draft-reason",
@@ -72,7 +78,9 @@ DEFAULT_SEVERITY = {
     "doc-kinds": "warn",
     "rfc2119": "warn",
     "one-home": "error",
+    "citations": "warn",
     "links": "error",
+    "archive": "error",
     "changelog": "warn",
     "generated": "error",
     "draft-reason": "off",
@@ -94,6 +102,7 @@ INFORMATIVE_SKIPPED = (
     "tree-to-map",
     "rfc2119",
     "one-home",
+    "citations",
     "draft-reason",
 )
 DEFAULT_CONSTITUTION = "docs/architecture.md"
@@ -853,6 +862,7 @@ DEFAULT_PATHS = {
     "requirements": "docs/requirements",
     "specifications": "docs/specifications",
     "adr": "docs/adr",
+    "archive": "docs/archive.md",
 }
 
 
@@ -1139,6 +1149,11 @@ class Descriptor:
         if self.is_file_form(rel):
             return self.resolve(rel)
         return self.resolve(rel) / "README.md"
+
+    def archive_path(self) -> Path:
+        """The archive page: one line per archived requirement or ADR (methodology §6)."""
+        rel = _as_str(self.paths.get("archive"), DEFAULT_PATHS["archive"]) or DEFAULT_PATHS["archive"]
+        return self.resolve(rel)
 
     def specification_files(self) -> List[Path]:
         rel = self.paths.get("specifications", DEFAULT_PATHS["specifications"])
@@ -1595,6 +1610,8 @@ def check_descriptor(ctx: Context, report: "Report") -> None:
             add("paths.%s: '%s' does not exist" % (key, rel))
     if "plans" in desc.paths:
         note("paths.plans", "paths.plans is no longer read; delete the line")
+    if "archive" in desc.paths and desc.archive_path().is_dir():
+        add("paths.archive: '%s' must name a file, not a directory" % desc.paths["archive"])
     if informative and "constitution" in desc.paths and not desc.resolve(desc.constitution()).is_file():
         add("paths.constitution: '%s' is not a file" % desc.constitution())
     if not desc.traceability:
@@ -2150,6 +2167,12 @@ def check_tree_to_map(ctx: Context, report: "Report") -> None:
     if not desc.code_roots:
         roots = [ctx.root]
     skip = _code_skip_set(desc)
+    archived = {ident for ident, _ in archive_entries(ctx)}
+    # A released section of the changelog is history: it keeps the ids it shipped with.
+    changelog = desc.resolve(desc.changelog_path)
+    released: List[Tuple[int, int]] = []
+    if archived and changelog.is_file():
+        released = changelog_sections(ctx.read(changelog))[1]
     for path in _code_files(ctx, roots, skip):
         try:
             text = path.read_text(encoding="utf-8")
@@ -2159,16 +2182,24 @@ def check_tree_to_map(ctx: Context, report: "Report") -> None:
             continue
         rel = ctx.rel(path)
         is_test = any(fnmatch.fnmatch(path.name, glob) for glob in desc.test_globs)
+        history = released if rel == ctx.rel(changelog) else []
         seen = set()
         for lineno, line in enumerate(text.split("\n"), 1):
+            in_history = any(start < lineno < end for start, end in history)
             for match in pattern.finditer(line):
                 token = match.group(1)
                 if token in seen:
                     continue
+                record = ctx.records_by_id.get(token)
+                if record is None and token in archived and in_history:
+                    continue
                 seen.add(token)
                 anchor = "%s:%d" % (rel, lineno)
-                record = ctx.records_by_id.get(token)
-                if record is None:
+                if record is None and token in archived:
+                    report.add(
+                        "tree-to-map", level, anchor, "cites %s, which is archived; cite what replaced it" % token
+                    )
+                elif record is None:
                     report.add("tree-to-map", level, anchor, "unknown identifier cited: %s" % token)
                 elif is_test and not record.tests:
                     report.add(
@@ -2506,6 +2537,210 @@ def check_one_home(ctx: Context, report: "Report") -> None:
                 )
 
 
+#: A chain of this many citations in one parenthesis is a citation list, not a citation.
+CITATION_CHAIN = 3
+_ADR_TOKEN = r"ADR-\d+"
+#: A section citation: ``§7.2``, or a document's short name and its section, ``SPEC-CONF §7.2``.
+_SECTION_TOKEN = r"(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\s)?§\s?\d+(?:\.\d+)*"
+_PAREN_GROUP_RE = re.compile(r"\(([^()]*)\)")
+_IMPLEMENTS_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*Implements:\*\*")
+
+
+def _citation_re(desc: "Descriptor") -> "re.Pattern":
+    """Every identifier a document cites: a requirement, an ADR, or a section."""
+    return re.compile(
+        r"(?<![0-9A-Za-z_-])(%s|%s|%s)(?![0-9A-Za-z_-])"
+        % (desc.req_pattern().pattern, _ADR_TOKEN, _SECTION_TOKEN)
+    )
+
+
+def _citation_key(token: str) -> str:
+    """One citation spelled one way: ``§ 7`` and ``§7`` are the same section."""
+    return re.sub(r"§\s+", "§", token)
+
+
+def _citation_paragraphs(text: str) -> List[List[Tuple[int, str]]]:
+    """The prose paragraphs a citation count runs over, as lists of ``(line, text)``.
+
+    A blank line, a heading, a list item and a table row each end a paragraph, so one item
+    or one row is one paragraph. Headings and ``**Implements:**`` lines are left out: a
+    heading names its section's subject, and an Implements line lists requirements by
+    design. Link targets are dropped, keeping the text a reader sees, so a link to a file
+    named for an identifier is not a second citation of it.
+    """
+    out: List[List[Tuple[int, str]]] = []
+    current: List[Tuple[int, str]] = []
+    rows = {lineno for lineno, _, _ in table_rows(text)}
+
+    def flush():
+        if current:
+            out.append(list(current))
+            current.clear()
+
+    for lineno, line in strip_noncontent(text):
+        stripped = line.strip()
+        if not stripped or _HEADING_RE.match(stripped):
+            flush()
+            continue
+        if _IMPLEMENTS_RE.match(stripped):
+            flush()
+            continue
+        row = lineno in rows
+        if _LIST_ITEM_RE.match(stripped) or row:
+            flush()
+        visible = _REFERENCE_LINK_RE.sub(r"\1", _INLINE_LINK_RE.sub(r"\1", stripped))
+        current.append((lineno, visible))
+        if row:
+            flush()
+    flush()
+    return out
+
+
+def check_citations(ctx: Context, report: "Report") -> None:
+    """A paragraph cites an identifier once, and never as a chain (artefact-prose.md)."""
+    level = ctx.level("citations")
+    pattern = _citation_re(ctx.desc)
+    documents = 0
+    for path in ctx.docs_files():
+        if effective_kind(ctx, path) not in NORMATIVE_KINDS:
+            continue
+        if _waived(ctx, report, "citations", path):
+            continue
+        documents += 1
+        rel = ctx.rel(path)
+        for paragraph in _citation_paragraphs(ctx.read(path)):
+            counts: Dict[str, int] = collections.Counter()
+            #: Where each repeated identifier is cited the second time: the line to edit.
+            second: Dict[str, int] = {}
+            for lineno, line in paragraph:
+                for match in pattern.finditer(line):
+                    key = _citation_key(match.group(1))
+                    counts[key] += 1
+                    if counts[key] == 2:
+                        second[key] = lineno
+            # A parenthesis may wrap: read the paragraph joined, and anchor on the line it opens on.
+            joined, starts = "", []
+            for lineno, line in paragraph:
+                starts.append((len(joined), lineno))
+                joined += line + " "
+            for group in _PAREN_GROUP_RE.finditer(joined):
+                cited = pattern.findall(group.group(1))
+                if len(cited) >= CITATION_CHAIN:
+                    opened = max(lineno for offset, lineno in starts if offset <= group.start())
+                    report.add(
+                        "citations",
+                        level,
+                        "%s:%d" % (rel, opened),
+                        "%d citations in one parenthesis (%s); keep the one the sentence rests on"
+                        % (len(cited), ", ".join(_citation_key(c) for c in cited)),
+                    )
+            for key, lineno in second.items():
+                report.add(
+                    "citations",
+                    level,
+                    "%s:%d" % (rel, lineno),
+                    "%s is cited %d times in one paragraph; cite it once" % (key, counts[key]),
+                )
+    if not documents:
+        report.skip("citations", "no requirement, specification or ADR document")
+
+
+def _adr_ids(ctx: Context) -> Dict[str, Path]:
+    """Every decision record's id, from its ``id:`` frontmatter or its file name."""
+    found: Dict[str, Path] = {}
+    for path in _listed_adrs(ctx):
+        ident = _as_str(_quiet_frontmatter(ctx.read(path)).get("id"))
+        match = re.match(r"(?:ADR-)?(\d+)", ident or path.name)
+        if match:
+            found["ADR-%s" % match.group(1)] = path
+    return found
+
+
+def archive_rows(ctx: Context) -> List[Tuple[str, int, List[str], List[str]]]:
+    """Every row of the archive page, as ``(id, line, header cells, row cells)``: the
+    requirement or ADR id in the first cell of a table row. No page, no rows."""
+    path = ctx.desc.archive_path()
+    if not path.is_file():
+        return []
+    pattern = re.compile(
+        r"(?<![0-9A-Za-z_-])(%s|%s)(?![0-9A-Za-z_-])" % (ctx.desc.req_pattern().pattern, _ADR_TOKEN)
+    )
+    rows: List[Tuple[str, int, List[str], List[str]]] = []
+    for lineno, header, cells in table_rows(ctx.read(path)):
+        match = pattern.search(_cell_text(cells[0])) if cells else None
+        if match:
+            rows.append((match.group(1), lineno, header, cells))
+    return rows
+
+
+def archive_entries(ctx: Context) -> List[Tuple[str, int]]:
+    """Every identifier the archive page lists, with its line."""
+    return [(ident, lineno) for ident, lineno, _, _ in archive_rows(ctx)]
+
+
+def check_archive(ctx: Context, report: "Report") -> None:
+    """An archived identifier is gone from the live tree: no record, no decision record, and
+    no live requirement, specification or ADR still citing it (methodology §6)."""
+    level = ctx.level("archive")
+    path = ctx.desc.archive_path()
+    if not path.is_file():
+        report.skip("archive", "no archive page")
+        return
+    rel = ctx.rel(path)
+    kind = doc_kind(ctx, path)
+    if kind != "reference":
+        report.add(
+            "archive",
+            level,
+            rel,
+            "the archive page declares kind '%s'; it must be 'reference', which binds nothing"
+            % (kind or "none"),
+        )
+    live_adrs = _adr_ids(ctx)
+    archived: Dict[str, int] = {}
+    for ident, lineno in archive_entries(ctx):
+        anchor = "%s:%d" % (rel, lineno)
+        if ident in archived:
+            report.add("archive", level, anchor, "%s is archived twice (first at line %d)" % (ident, archived[ident]))
+            continue
+        archived[ident] = lineno
+        if ident in ctx.records_by_id:
+            report.add(
+                "archive",
+                level,
+                anchor,
+                "%s is archived, so its id is reserved, yet it still has a record in the map; a new "
+                "requirement takes another id, and an archived one's record is deleted" % ident,
+            )
+        if ident in live_adrs:
+            report.add(
+                "archive",
+                level,
+                anchor,
+                "%s is archived, so its number is reserved, yet its decision record %s still exists; a new "
+                "decision takes the next free number, and an archived one's file is deleted"
+                % (ident, ctx.rel(live_adrs[ident])),
+            )
+    if not archived:
+        return
+    cited = re.compile(
+        r"(?<![0-9A-Za-z_-])(%s)(?![0-9A-Za-z_-])"
+        % "|".join(re.escape(i) for i in sorted(archived, key=len, reverse=True))
+    )
+    for doc in ctx.docs_files():
+        if doc == path or effective_kind(ctx, doc) not in NORMATIVE_KINDS:
+            continue
+        doc_rel = ctx.rel(doc)
+        for lineno, line in strip_noncontent(ctx.read(doc)):
+            for ident in sorted(set(cited.findall(line))):
+                report.add(
+                    "archive",
+                    "WARN",
+                    "%s:%d" % (doc_rel, lineno),
+                    "cites %s, which is archived; cite what replaced it" % ident,
+                )
+
+
 #: A target that opens with one of these leaves the repository, so the gate cannot follow it.
 LINK_SCHEMES = ("http:", "https:", "mailto:", "ftp:", "tel:", "data:")
 
@@ -2685,6 +2920,23 @@ def _changelog_bullets(lines: List[Tuple[int, str]]) -> List[Tuple[int, str]]:
     return found
 
 
+def changelog_sections(text: str) -> Tuple[List[Tuple[int, int]], List[Tuple[int, int]]]:
+    """The line spans ``[start, end)`` of a changelog's version sections: the unreleased ones and
+    the released ones. A section is a heading whose text opens with ``[``; ``[Unreleased]`` is
+    unreleased, and every other one, ``[1.2.0] - 2026-01-01`` say, is released."""
+    found = headings(text)
+    total = len(text.split("\n"))
+    unreleased: List[Tuple[int, int]] = []
+    released: List[Tuple[int, int]] = []
+    for index, entry in enumerate(found):
+        title = entry[2].strip()
+        if not title.startswith("["):
+            continue
+        bucket = unreleased if title.lower().startswith("[unreleased]") else released
+        bucket.append(_heading_span(found, index, total))
+    return unreleased, released
+
+
 def check_changelog(ctx: Context, report: "Report") -> None:
     """Every changelog bullet is one short sentence that states the change and stops."""
     desc = ctx.desc
@@ -2698,21 +2950,13 @@ def check_changelog(ctx: Context, report: "Report") -> None:
         report.skip("changelog", "the changelog is waived")
         return
     text = ctx.read(path)
-    found = headings(text)
-    total = len(text.split("\n"))
     content = _content_lines(text, False)
-    sections = [
-        (index, entry) for index, entry in enumerate(found) if entry[2].strip().startswith("[")
-    ]
-    unreleased = [
-        pair for pair in sections if pair[1][2].strip().lower().startswith("[unreleased]")
-    ]
+    unreleased, released = changelog_sections(text)
     if not unreleased:
         report.add("changelog", "NOTE", rel, "no Unreleased section to lint")
-    chosen = sections if ctx.changelog_all else unreleased
+    chosen = sorted(unreleased + released) if ctx.changelog_all else unreleased
     bullets: List[Tuple[int, str]] = []
-    for index, _entry in chosen:
-        start, end = _heading_span(found, index, total)
+    for start, end in chosen:
         bullets.extend(
             _changelog_bullets([pair for pair in content if start < pair[0] < end])
         )
@@ -2825,7 +3069,9 @@ CHECKS = {
     "doc-kinds": check_doc_kinds,
     "rfc2119": check_rfc2119,
     "one-home": check_one_home,
+    "citations": check_citations,
     "links": check_links,
+    "archive": check_archive,
     "changelog": check_changelog,
     "generated": check_generated,
     "draft-reason": check_draft_reason,
@@ -3026,9 +3272,10 @@ def _load_records_or_report(desc: Descriptor, report: "Report") -> Tuple[List[Re
     return records, True
 
 
-def _baseline(root: Path, ref: str, only: Optional[List[str]], changelog_all: bool) -> Optional[List[Finding]]:
-    """What the gate reported where HEAD left ``ref``, their merge base: the same run on an export of
-    that commit. ``None`` when git cannot find ``ref`` or the merge base here."""
+@contextlib.contextmanager
+def _merge_base_export(root: Path, ref: str):
+    """An export of the merge base of ``ref`` and HEAD in a temporary directory, as the path
+    that matches ``root`` inside it; ``None`` when git cannot find ``ref`` or the merge base."""
 
     def run(*args, where: Path = root) -> Optional[bytes]:
         try:
@@ -3045,7 +3292,8 @@ def _baseline(root: Path, ref: str, only: Optional[List[str]], changelog_all: bo
     # Exported from the top of the repository: from a subdirectory, git archives that subdirectory alone.
     archive = run("archive", "--format=tar", base, where=Path(top)) if base and top else None
     if not archive:
-        return None
+        yield None
+        return
     prefix = text(run("rev-parse", "--show-prefix"))
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -3053,7 +3301,16 @@ def _baseline(root: Path, ref: str, only: Optional[List[str]], changelog_all: bo
                 tar.extractall(tmp, filter="data")
             else:  # Python before 3.12; the archive is git's own export of this repository
                 tar.extractall(tmp)
-        return run_check(Path(tmp) / prefix, only, changelog_all).findings
+        yield Path(tmp) / prefix
+
+
+def _baseline(root: Path, ref: str, only: Optional[List[str]], changelog_all: bool) -> Optional[List[Finding]]:
+    """What the gate reported where HEAD left ``ref``, their merge base: the same run on an export of
+    that commit. ``None`` when git cannot find ``ref`` or the merge base here."""
+    with _merge_base_export(root, ref) as base_root:
+        if base_root is None:
+            return None
+        return run_check(base_root, only, changelog_all).findings
 
 
 def _same_finding(finding: Finding) -> Tuple[str, str, str, str]:
@@ -3174,6 +3431,11 @@ def _heading_for_fragment(text: str, fragment: str) -> Optional[str]:
     return None
 
 
+def _spec_name(text: str, path: Path) -> str:
+    """A specification's short name: its ``spec:`` frontmatter, else its file stem upper-cased."""
+    return _as_str(_quiet_frontmatter(text).get("spec")) or path.stem.upper()
+
+
 def _spec_cell(ctx: Context, index_path: Path, record: Record) -> str:
     """The requirements-index Spec cell for one record: a code-styled link to its section."""
     path_part, _, fragment = record.canonical.partition("#")
@@ -3183,8 +3445,7 @@ def _spec_cell(ctx: Context, index_path: Path, record: Record) -> str:
     if not target.is_file():
         return ""
     text = ctx.read(target)
-    front = _quiet_frontmatter(text)
-    spec_name = _as_str(front.get("spec")) or target.stem.upper()
+    spec_name = _spec_name(text, target)
     heading_text = _heading_for_fragment(text, fragment) if fragment else None
     if heading_text:
         match = re.search(r"§\S+", heading_text)
@@ -3230,8 +3491,7 @@ def _listed_specifications(ctx: Context) -> List[Tuple[Path, str]]:
     for path in ctx.desc.specification_files():
         if effective_kind(ctx, path) != "specification":
             continue
-        front = _quiet_frontmatter(ctx.read(path))
-        listed.append((path, _as_str(front.get("spec")) or path.stem.upper()))
+        listed.append((path, _spec_name(ctx.read(path), path)))
     return listed
 
 
@@ -3920,7 +4180,9 @@ _BASELINE_FILES = {
       doc-kinds: warn
       rfc2119: warn
       one-home: error
+      citations: warn
       links: error
+      archive: error
       changelog: warn
       generated: error
       draft-reason: off
@@ -4116,7 +4378,9 @@ def _record_dump(record: Record) -> str:
     return "\n".join(lines)
 
 
-def _canonical_section(ctx: Context, record: Record) -> Optional[str]:
+def _canonical_section(ctx: Context, record: Record, full: bool = False) -> Optional[str]:
+    """The record's canonical section, after its path; over :data:`CONTEXT_BUDGET`, and
+    without ``full``, its lead text and outline instead."""
     if not record.canonical:
         return None
     path_part, _, fragment = record.canonical.partition("#")
@@ -4135,7 +4399,13 @@ def _canonical_section(ctx: Context, record: Record) -> Optional[str]:
     lines = text.split("\n")
     end = min(end, len(lines) + 1)
     body = "\n".join(lines[start - 1 : end - 1]).strip("\n")
-    return "%s\n\n%s" % (ctx.rel(target), body) if body else ctx.rel(target)
+    if not body:
+        return ctx.rel(target)
+    if not full and len(body) > CONTEXT_BUDGET:
+        outline = _outline(ctx, _spec_name(text, target), text, start, end, len(body))
+        if outline:
+            return "%s\n\n%s" % (ctx.rel(target), outline)
+    return "%s\n\n%s" % (ctx.rel(target), body)
 
 
 def _acceptance_criteria(ctx: Context, req_id: str) -> Optional[str]:
@@ -4186,7 +4456,305 @@ def _open_strands(ctx: Context, req_id: str) -> Optional[str]:
     return "\n".join(found) if found else None
 
 
-def context_bundle(ctx: Context, req_id: str) -> str:
+# ---------------------------------------------------------------------------
+# One section, or one named part of it
+# ---------------------------------------------------------------------------
+
+#: A section prints whole up to this many characters, and past it as its lead text and an
+#: outline. An agent's shell tool returns about 30,000 characters a call; a bundle's other
+#: parts, or the outline, take the rest.
+CONTEXT_BUDGET = 16000
+
+#: A bold lead-in that opens a paragraph or a list item names a part: ``**Refusal order.**``.
+_LEAD_IN_RE = re.compile(r"^(\s*)((?:[-*+]|\d+[.)])\s+)?\*\*([^*]+?)\*\*")
+#: A section as ``context`` takes it: ``§7.2``, ``§ 7.2`` or ``7.2``, then any part name.
+_SECTION_ARG_RE = re.compile(r"^§?\s*(\d+(?:\.\d+)*)\.?(?:\s+(.*))?$", re.DOTALL)
+#: Or a requirement id a heading names, under the requirement-id section rule.
+_REQUIREMENT_ARG_RE = re.compile(r"^(REQ-[A-Z0-9-]*[0-9])(?:\s+(.*))?$", re.DOTALL)
+
+
+@dataclasses.dataclass
+class _Part:
+    """One piece of a section that an outline lists and ``context`` prints on its own."""
+
+    kind: str  # "section" (cited by its key), "heading" or "item" (cited by name)
+    name: str  # a section's key; a heading's or an item's name, markup and a trailing citation dropped
+    label: str  # what the outline shows
+    start: int  # its first line
+    end: int  # the line after its last line of text
+    depth: int = 0
+    full: str = ""  # a heading's or an item's name with its trailing citation, which still matches
+
+
+def _heading_keys(title: str, desc: "Descriptor") -> List[str]:
+    """How prose cites the section a heading opens, when ``check.rfc2119.sections`` says it
+    opens one: the ``§`` number it carries (``7.2``), then the requirement ids it names."""
+    if not _section_heading(desc)(title):
+        return []
+    keys = []
+    number = _SECTION_NUMBER_RE.search(title)
+    if number:
+        keys.append(re.sub(r"[§\s]", "", number.group(0)))
+    keys.extend(match.group(0) for match in _requirement_token(desc).finditer(title))
+    return keys
+
+
+def _cite(key: str) -> str:
+    """A section key as prose writes it: ``§7.2``, or a requirement id as it is."""
+    return "§" + key if key[:1].isdigit() else key
+
+
+def _part_name(raw: str) -> str:
+    """A part's name as an outline shows it: code spans by their text, emphasis and
+    trailing punctuation dropped."""
+    plain = _CODE_SPAN_RE.sub(lambda m: m.group(2), raw).replace("*", "")
+    return re.sub(r"\s+", " ", plain).strip().rstrip(".:;,!?").strip()
+
+
+#: A parenthesis closing a lead-in that holds a citation or a link: ``(ADR-0022)``, ``(§7.4)``,
+#: ``([ADR-0022](…))``. It is where the rule comes from, not part of the name prose cites.
+_TRAILING_CITATION_RE = re.compile(r"\s*\(((?:[^()]|\([^()]*\))*)\)$")
+_CITATION_INSIDE_RE = re.compile(r"\]\(|§\s?\d|\b(?:ADR|REQ)-[A-Z0-9-]*\d")
+
+
+def _short_name(name: str) -> str:
+    """A part's name without a trailing parenthesised citation or link."""
+    match = _TRAILING_CITATION_RE.search(name)
+    if match and _CITATION_INSIDE_RE.search(match.group(1)) and match.start() > 0:
+        return name[: match.start()].rstrip().rstrip(".:;,!?").strip()
+    return name
+
+
+def _part_key(name: str) -> str:
+    """A part's name compared the way a citation writes it, case ignored."""
+    return _part_name(_EDGE_UNDERSCORE_RE.sub("", name)).lower()
+
+
+def _text_end(lines: List[str], start: int, end: int) -> int:
+    """The line after the last line of ``[start, end)`` that is not blank."""
+    while end > start + 1 and not lines[end - 2].strip():
+        end -= 1
+    return end
+
+
+def _item_end(
+    lines: List[str],
+    content: Dict[int, str],
+    leads: Dict[int, Tuple[int, bool, str]],
+    lineno: int,
+    end: int,
+) -> int:
+    """The line the item opened at ``lineno`` ends before: a heading; the next lead-in at
+    its indentation or less (one in a list item ends only a list item); or, for a list
+    item, the next line back at its indentation after a blank line, or as a list item."""
+    indent, listed, _ = leads[lineno]
+    blank_before = False
+    for probe in range(lineno + 1, end):
+        if _HEADING_RE.match(content.get(probe, "")):
+            return probe
+        lead = leads.get(probe)
+        if lead is not None and lead[0] <= indent and (listed or not lead[1]):
+            return probe
+        raw = lines[probe - 1]
+        if listed and raw.strip():
+            at = len(raw) - len(raw.lstrip())
+            if at <= indent and (blank_before or _LIST_ITEM_RE.match(raw.strip())):
+                return probe
+        blank_before = not raw.strip()
+    return end
+
+
+def _section_parts(
+    text: str, desc: "Descriptor", start: int, end: int, descend: bool = False
+) -> List[_Part]:
+    """The parts of the section ``[start, end)``, in document order: each subsection the
+    section rule opens (what it holds is its own), each other heading, and each paragraph or
+    list item that opens with a bold lead-in. ``descend`` reaches into the subsections too,
+    for a name the section's own text lacks."""
+    lines = text.split("\n")
+    content = dict(_content_lines(text, False))
+    found = headings(text)
+    parts: List[_Part] = []
+    held: List[Tuple[int, int]] = []
+    for index, (lineno, _level, title, _slug) in enumerate(found):
+        if not start < lineno < end:
+            continue
+        span_end = min(_heading_span(found, index, len(lines))[1], end)
+        keys = _heading_keys(title, desc)
+        if any(first <= lineno < last for first, last in held) or (keys and descend):
+            continue
+        if keys:
+            held.append((lineno, span_end))
+            parts.append(_Part("section", keys[0], title, lineno, _text_end(lines, lineno, span_end)))
+        else:
+            full = _part_name(title)
+            parts.append(_Part("heading", _short_name(full), title, lineno, _text_end(lines, lineno, span_end), full=full))
+    leads: Dict[int, Tuple[int, bool, str]] = {}
+    previous = content.get(start, "")
+    for lineno in range(start + 1, end):
+        line = content.get(lineno, "")
+        match = _LEAD_IN_RE.match(line)
+        opens = match and (match.group(2) or not previous.strip() or _HEADING_RE.match(previous))
+        if opens and not _IMPLEMENTS_RE.match(line) and not any(a <= lineno < b for a, b in held):
+            leads[lineno] = (len(match.group(1)), bool(match.group(2)), match.group(3))
+        previous = line
+    for lineno, (_, _, raw_name) in leads.items():
+        stop = _text_end(lines, lineno, _item_end(lines, content, leads, lineno, end))
+        full = _part_name(raw_name)
+        name = _short_name(full)
+        parts.append(_Part("item", name, "*%s*" % name, lineno, stop, full=full))
+    parts.sort(key=lambda part: part.start)
+    for part in parts:
+        part.depth = sum(
+            1
+            for other in parts
+            if other is not part and other.kind != "section"
+            and other.start < part.start and part.end <= other.end
+        )
+    return parts
+
+
+def _outline(ctx: Context, spec: str, text: str, start: int, end: int, size: int) -> Optional[str]:
+    """A section over the budget: its lead text, what precedes its first part, then one line
+    per part with its size, its lines and the command that prints it. ``None`` when the
+    section has no part to point to."""
+    parts = _section_parts(text, ctx.desc, start, end)
+    if not parts:
+        return None
+    lines = text.split("\n")
+    keys = [_heading_keys(title, ctx.desc) for lineno, _, title, _ in headings(text) if lineno == start]
+    key = keys[0][0] if keys and keys[0] else None
+    lead = "\n".join(lines[start - 1 : _text_end(lines, start, parts[0].start) - 1])
+    out = [
+        lead,
+        "",
+        "Outline: %s characters, over the %s-character budget; print one part, or add --full:"
+        % ("{:,}".format(size), "{:,}".format(CONTEXT_BUDGET)),
+    ]
+    for part in parts:
+        length = len("\n".join(lines[part.start - 1 : part.end - 1]))
+        entry = "%s- %s · %s chars · lines %d-%d" % (
+            "  " * part.depth, part.label, "{:,}".format(length), part.start, part.end - 1
+        )
+        if part.kind == "section":
+            entry += " · sdd-check context %s %s" % (spec, _cite(part.name))
+        elif key:
+            entry += " · sdd-check context %s %s %s" % (spec, _cite(key), shlex.quote(part.name))
+        out.append(entry)
+    return "\n".join(out)
+
+
+def _nearest_sections(text: str, desc: "Descriptor", key: str) -> List[str]:
+    """The section keys nearest a missing one: its would-be siblings, else its parent's, up to
+    the top level; for a missing requirement id, the ids the headings name."""
+    keys = list(dict.fromkeys(k for _, _, title, _ in headings(text) for k in _heading_keys(title, desc)))
+    numbers = [k for k in keys if k[:1].isdigit()]
+    if not key[:1].isdigit():
+        return [k for k in keys if not k[:1].isdigit()][:8] or numbers[:8]
+    wanted = [int(piece) for piece in key.split(".")]
+
+    def parsed(number: str) -> List[int]:
+        return [int(piece) for piece in number.split(".")]
+
+    for depth in range(len(wanted), 0, -1):
+        siblings = [n for n in numbers if parsed(n)[:-1] == wanted[: depth - 1]]
+        if siblings:
+            siblings.sort(key=lambda n: abs(parsed(n)[-1] - wanted[depth - 1]))
+            return sorted(siblings[:8], key=parsed)
+    return sorted(numbers, key=parsed)[:8]
+
+
+def section_context(
+    ctx: Context, spec: str, key: str, part: Optional[str] = None, full: bool = False
+) -> Tuple[int, str]:
+    """``(exit code, text)`` for ``context <SPEC> §<N> [<part>]``: the section, after its path
+    and lines, or over :data:`CONTEXT_BUDGET` its lead text and outline; or one named part,
+    after its path, its lines and the heading it sits under."""
+    listed = _listed_specifications(ctx)
+    named = [(path, name) for path, name in listed if name.lower() == spec.lower()]
+    if not named:
+        return 2, "sdd-check: FAILED — no specification %s; the specifications are %s" % (
+            spec, ", ".join(sorted(name for _, name in listed)) or "none"
+        )
+    path, name = named[0]
+    text = ctx.read(path)
+    lines = text.split("\n")
+    found = headings(text)
+    span = None
+    for index, (_lineno, _level, title, _slug) in enumerate(found):
+        if key in _heading_keys(title, ctx.desc):
+            span = _heading_span(found, index, len(lines))
+            break
+    if span is None:
+        nearest = ", ".join(_cite(k) for k in _nearest_sections(text, ctx.desc, key))
+        return 2, "sdd-check: FAILED — %s has no %s; nearest: %s" % (
+            name, _cite(key),
+            nearest or "none, as no heading opens a section under check.rfc2119.sections: %s"
+            % ctx.desc.rfc2119_sections,
+        )
+    start, end = span[0], min(span[1], len(lines) + 1)
+    if part is None:
+        last = _text_end(lines, start, end)
+        body = "\n".join(lines[start - 1 : last - 1])
+        where = "%s:%d-%d" % (ctx.rel(path), start, last - 1)
+        if not full and len(body) > CONTEXT_BUDGET:
+            outline = _outline(ctx, name, text, start, end, len(body))
+            if outline:
+                return 0, "%s\n\n%s" % (where, outline)
+        return 0, "%s\n\n%s" % (where, body)
+    wanted = _part_key(part)
+    own = [p for p in _section_parts(text, ctx.desc, start, end) if p.kind != "section"]
+    hits = [p for p in own if wanted in (_part_key(p.name), _part_key(p.full))]
+    if not hits:
+        deeper = _section_parts(text, ctx.desc, start, end, descend=True)
+        hits = [p for p in deeper if wanted in (_part_key(p.name), _part_key(p.full))]
+    cited = "%s %s" % (name, _cite(key))
+    names = ", ".join(dict.fromkeys(p.name for p in own)) or "none"
+    if not hits:
+        return 2, "sdd-check: FAILED — %s has no part named '%s'; its parts: %s" % (cited, part, names)
+    if len(hits) > 1:
+        return 2, "sdd-check: FAILED — %s has %d parts named '%s' (lines %s); its parts: %s" % (
+            cited, len(hits), part, ", ".join(str(p.start) for p in hits), names
+        )
+    hit = hits[0]
+    above = [lineno for lineno, _, _, _ in found if lineno < hit.start]
+    under = lines[above[-1] - 1].strip() if above else name
+    return 0, "%s:%d-%d (in %s)\n\n%s" % (
+        ctx.rel(path), hit.start, hit.end - 1, under, "\n".join(lines[hit.start - 1 : hit.end - 1])
+    )
+
+
+def _section_citation(positional: List[str]) -> Tuple[Optional[Tuple[str, str, Optional[str]]], str]:
+    """``((spec, key, part), "")`` from ``context``'s arguments as prose cites a section —
+    ``SPEC-CONF §7.4`` as one argument or two, the ``§`` optional, then a part name — or
+    ``(None, message)``."""
+    words = positional[0].split(None, 1)
+    rest = words[1:] + positional[1:]
+    if not rest:
+        return None, "sdd-check: context takes a requirement id, or a specification and a section: context <SPEC> §<N> [<part>]"
+    match = _SECTION_ARG_RE.match(rest[0].strip()) or _REQUIREMENT_ARG_RE.match(rest[0].strip())
+    if not match:
+        return None, "sdd-check: '%s' is not a section; write §<N>, <N> or a requirement id" % rest[0]
+    names = ([match.group(2).strip()] if match.group(2) and match.group(2).strip() else []) + rest[1:]
+    if len(names) > 1:
+        return None, "sdd-check: context takes one part name; quote a name that has spaces"
+    return (words[0], match.group(1), names[0] if names else None), ""
+
+
+def run_section(root: Path, spec: str, key: str, part: Optional[str], full: bool) -> int:
+    """CLI wiring for ``context <SPEC> §<N> [<part>]``. It reads the descriptor and the
+    specification, never the map, so a broken map does not stop it."""
+    root = Path(root)
+    desc, message = _load_descriptor(root)
+    if message:
+        print(Report.fatal(message).render(root))
+        return 2
+    code, out = section_context(Context(root, desc, []), spec, key, part, full)
+    print(out)
+    return code
+
+
+def context_bundle(ctx: Context, req_id: str, full: bool = False) -> str:
     """A requirement's context bundle: index row, record, canonical section, acceptance
     criteria, citing tests and open strands — sdd-methodology.md §10.
 
@@ -4197,7 +4765,7 @@ def context_bundle(ctx: Context, req_id: str) -> str:
     content = {
         "Index row": _index_row(ctx, req_id),
         "Traceability record": _record_dump(record) if record else None,
-        "Canonical section": _canonical_section(ctx, record) if record else None,
+        "Canonical section": _canonical_section(ctx, record, full) if record else None,
         "Acceptance criteria": _acceptance_criteria(ctx, req_id),
         "Tests citing it": _tests_citing(ctx, req_id),
         "Open strands": _open_strands(ctx, req_id),
@@ -4210,13 +4778,15 @@ def context_bundle(ctx: Context, req_id: str) -> str:
     return "\n".join(out).rstrip("\n")
 
 
-def run_context(root: Path, requirement: str) -> int:
+def run_context(root: Path, requirement: str, full: bool = False) -> int:
     """CLI wiring for ``context <REQ>``.
 
     A missing or unparseable descriptor fails exactly as ``check`` fails it (exit 2). A
     map that will not load is reported through the same ``map-schema`` finding
     ``generate`` reports (exit 1) — that is a configuration failure, not "no such
-    requirement". Only a real unknown id, with the map loaded, is `no record` (exit 2).
+    requirement". Only a real unknown id, with the map loaded, is `no record` (exit 2); an id
+    the archive page lists prints its archive row first and still exits 2, since it has no
+    record and no bundle.
     """
     root = Path(root)
     desc, message = _load_descriptor(root)
@@ -4233,10 +4803,272 @@ def run_context(root: Path, requirement: str) -> int:
         return report.exit_code()
     ctx = Context(root, desc, records)
     if requirement not in ctx.records_by_id:
-        print("sdd-check: FAILED — no record for %s" % requirement)
+        archived = archived_note(ctx, requirement)
+        if archived:
+            print(archived)
+            print("sdd-check: FAILED — %s is archived; it has no record and no bundle" % requirement)
+        else:
+            print("sdd-check: FAILED — no record for %s" % requirement)
         return 2
-    print(context_bundle(ctx, requirement))
+    print(context_bundle(ctx, requirement, full))
     return 0
+
+
+def archived_note(ctx: Context, ident: str) -> Optional[str]:
+    """Where an archived identifier went: its archive row, field by field, and the command
+    that prints each successor's bundle. None when the archive page does not list it."""
+    for listed, lineno, header, cells in archive_rows(ctx):
+        if listed != ident:
+            continue
+        out = ["%s is archived (%s:%d)" % (ident, ctx.rel(ctx.desc.archive_path()), lineno)]
+        for name, cell in zip(header[1:], cells[1:]):
+            value = _cell_text(_INLINE_LINK_RE.sub(r"\1", cell))
+            out.append("%s: %s" % (_cell_text(name), value or "none"))
+        pattern = re.compile(r"(?<![0-9A-Za-z_-])(%s)(?![0-9A-Za-z_-])" % ctx.desc.req_pattern().pattern)
+        successors = [m for cell in cells[1:] for m in pattern.findall(cell) if m in ctx.records_by_id]
+        for successor in dict.fromkeys(successors):
+            out.append("Successor: sdd-check context %s" % successor)
+        return "\n".join(out)
+    return None
+
+
+def next_identifier(ctx: Context, series: str) -> Optional[str]:
+    """The next free identifier of a series: ``ADR``, ``REQ`` on the flat-numeric style, or an
+    area with its sub-areas (``AUTH``, ``NFR-SCAL``) on the area-prefixed one. Every id the map,
+    the index, the decision records and the archive page hold is taken, so the next one is past
+    all of them; a flat-numeric one keeps the ``req_gap`` spacing. None when the series is not
+    one this repository uses."""
+    desc = ctx.desc
+    step = 1
+    if series == "ADR":
+        prefix, width, index = "ADR-", 4, desc.adr_index_path()
+        taken = list(_adr_ids(ctx))
+    else:
+        if desc.req_style == "flat-numeric":
+            if series != "REQ":
+                return None
+            prefix = "REQ-"
+            step = desc.req_gap if isinstance(desc.req_gap, int) and desc.req_gap > 0 else 1
+        elif re.fullmatch(r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*){0,2}", series) and (
+            series.split("-")[0] in desc.req_areas
+        ):
+            prefix = "REQ-%s-" % series
+        else:
+            return None
+        width, index = 3, desc.requirements_index_path()
+        taken = list(ctx.records_by_id)
+    taken += [ident for ident, _ in archive_entries(ctx)]
+    if index.is_file():
+        taken.append(ctx.read(index))
+    number = re.compile(r"(?<![0-9A-Za-z_-])%s(\d+)(?![0-9A-Za-z_-])" % re.escape(prefix))
+    found = [digits for text in taken for digits in number.findall(text)]
+    width = max([width] + [len(digits) for digits in found])
+    highest = max([0] + [int(digits) for digits in found])
+    return "%s%0*d" % (prefix, width, (highest // step + 1) * step)
+
+
+def run_next_id(root: Path, series: str) -> int:
+    """CLI wiring for ``next-id <AREA|REQ|ADR>``: loads like ``context``, prints one id."""
+    root = Path(root)
+    desc, message = _load_descriptor(root)
+    if message:
+        print(Report.fatal(message).render(root))
+        return 2
+    report = Report()
+    report.profile = desc.profile
+    records, map_ok = _load_records_or_report(desc, report)
+    if not map_ok:
+        report.record_count = len(records)
+        report.mark_run("map-schema")
+        print(report.render(root))
+        return report.exit_code()
+    found = next_identifier(Context(root, desc, records), series)
+    if found is None:
+        expected = "REQ or ADR" if desc.req_style == "flat-numeric" else "ADR or an area in req_areas"
+        print("sdd-check: next-id takes %s, not '%s'" % (expected, series))
+        return 2
+    print(found)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# rules-diff — what a rewrite did to the binding content, section by section
+# ---------------------------------------------------------------------------
+
+#: The kinds a tidy pass rewrites, whose content it must keep: what a reader builds and tests against,
+#: and the decisions and the constitution that bind it.
+RULES_DIFF_KINDS = ("specification", "requirement", "adr", "constitution")
+#: A number in prose: a status, a limit, a version. Not part of an identifier, a date or a word.
+_NUMBER_RE = re.compile(r"(?<![\w.,§-])\d+(?:[.,]\d+)*(?![\w-]|[.,]\d)")
+_SECTION_NUMBER_RE = re.compile(r"§\s?\d+(?:\.\d+)*")
+#: A keyword with any whitespace inside it, so a ``MUST NOT`` a line break splits is one keyword.
+_KEYWORD_SPAN_RE = re.compile(
+    r"\b(MUST\s+NOT|MUST|SHALL\s+NOT|SHALL|SHOULD\s+NOT|SHOULD|REQUIRED|RECOMMENDED|MAY|OPTIONAL)\b"
+)
+_THEMATIC_BREAK_RE = re.compile(r"^(?:[-*_]\s*){3,}$")
+_RULE_AXES = ("keywords", "items", "code", "numbers")
+
+
+def rule_content(text: str, desc: "Descriptor") -> Dict[str, Dict[str, "collections.Counter"]]:
+    """Per section, what a rewrite must keep: the RFC-2119 keywords, the list items (a rule
+    under a keyword sentence, an acceptance criterion), the code spans and the numbers, each
+    counted.
+
+    A section is keyed by the section number its heading opens with (``§7.2``), so a reworded
+    title keeps its key; a heading without one is keyed under the last numbered one. Text above
+    the first heading is ``(top)``. Keywords, code spans and numbers are read over each
+    paragraph joined, so a ``MUST NOT`` or a code span a line break splits still counts once.
+    Citations and link targets are not numbers here: a tidy pass drops redundant citations on
+    purpose. Generated blocks are left out.
+    """
+    citation = _citation_re(desc)
+    generated = [(start, end) for _, start, end in generated_blocks(text)]
+    sections: Dict[str, Dict[str, collections.Counter]] = {}
+    state = {"key": "(top)", "numbered": "", "lines": []}
+
+    def bucket(name: str) -> Dict[str, collections.Counter]:
+        return sections.setdefault(name, {axis: collections.Counter() for axis in _RULE_AXES})
+
+    def flush():
+        if not state["lines"]:
+            return
+        joined = " ".join(state["lines"])
+        state["lines"] = []
+        found = bucket(state["key"])
+        found["code"].update(m.group(2).strip() for m in _CODE_SPAN_RE.finditer(joined))
+        prose = _CODE_SPAN_RE.sub(" ", joined)
+        found["keywords"].update(re.sub(r"\s+", " ", k) for k in _KEYWORD_SPAN_RE.findall(prose))
+        prose = _REFERENCE_LINK_RE.sub(r"\1", _INLINE_LINK_RE.sub(r"\1", prose))
+        found["numbers"].update(_NUMBER_RE.findall(citation.sub(" ", prose)))
+
+    for lineno, line in _content_lines(text, False):
+        if any(start <= lineno <= end for start, end in generated):
+            continue
+        stripped = line.strip()
+        heading = _HEADING_RE.match(stripped)
+        if heading or not stripped or _THEMATIC_BREAK_RE.match(stripped):
+            flush()
+        if heading:
+            title = heading.group(2).strip().rstrip("#").strip()
+            number = _SECTION_NUMBER_RE.match(title)
+            if number:
+                state["numbered"] = state["key"] = re.sub(r"\s", "", number.group(0))
+            else:
+                # A citation in the title is not part of its name: dropping one keeps the key.
+                name = re.sub(r"\(\s*[,;\s]*\)", "", citation.sub("", title))
+                name = re.sub(r"\s+", " ", name).strip(" -—–:")
+                numbered = state["numbered"]
+                state["key"] = "%s › %s" % (numbered, name) if numbered else name
+            bucket(state["key"])
+            continue
+        if not stripped or _THEMATIC_BREAK_RE.match(stripped):
+            continue
+        if _LIST_ITEM_RE.match(stripped):
+            flush()
+            bucket(state["key"])["items"]["list items"] += 1
+            stripped = _LIST_ITEM_RE.sub("", stripped, 1)
+        state["lines"].append(stripped)
+    flush()
+    return sections
+
+
+def _rule_documents(root: Path) -> Tuple[Optional[Dict[str, Dict[str, Dict[str, "collections.Counter"]]]], Optional[str]]:
+    """``(content per document, None)`` for every document of a :data:`RULES_DIFF_KINDS` kind under ``root``,
+    or ``(None, message)`` when its descriptor does not load."""
+    desc, message = _load_descriptor(root)
+    if message:
+        return None, message
+    ctx = Context(root, desc, [])
+    return {
+        ctx.rel(path): rule_content(ctx.read(path), desc)
+        for path in ctx.docs_files()
+        if effective_kind(ctx, path) in RULES_DIFF_KINDS
+    }, None
+
+
+def _axis_delta(axis: str, before: "collections.Counter", after: "collections.Counter") -> List[str]:
+    """One phrase per change on one axis: ``MUST 3 → 2``, ``list items 4 → 3``,
+    ``code − `x```, ``number + 400``."""
+    if axis in ("keywords", "items"):
+        return [
+            "%s %d → %d" % (word, before[word], after[word])
+            for word in sorted(set(before) | set(after))
+            if before[word] != after[word]
+        ]
+    label = "code" if axis == "code" else "number"
+    show = (lambda v: "`%s`" % v) if axis == "code" else str
+    out = []
+    for sign, items in (("−", before - after), ("+", after - before)):
+        if items:
+            out.append("%s %s %s" % (label, sign, ", ".join(show(v) for v in sorted(items.elements()))))
+    return out
+
+
+def rules_diff(before: Dict[str, dict], after: Dict[str, dict]) -> List[str]:
+    """The report lines: per document, each section whose keywords, code spans or numbers
+    changed. A document whose totals did not change says so: its content moved between
+    sections, which a reviewer still reads but is not a lost rule."""
+    lines: List[str] = []
+    for rel in sorted(set(before) | set(after)):
+        old, new = before.get(rel, {}), after.get(rel, {})
+        changed = []
+        for key in list(old) + [k for k in new if k not in old]:
+            empty = {axis: collections.Counter() for axis in _RULE_AXES}
+            was, now = old.get(key, empty), new.get(key, empty)
+            phrases = [p for axis in _RULE_AXES for p in _axis_delta(axis, was[axis], now[axis])]
+            if not phrases:
+                continue
+            state = " (section gone)" if key not in new else " (section new)" if key not in old else ""
+            changed.append("  %s%s: %s" % (key, state, "; ".join(phrases)))
+        if not changed and rel in before and rel in after:
+            continue
+        if not changed:
+            changed.append("  (no keyword, list item, code span or number)")
+
+        def totals(doc):
+            return {axis: sum((s[axis] for s in doc.values()), collections.Counter()) for axis in _RULE_AXES}
+
+        if rel not in after:
+            head = "%s (file gone)" % rel
+        elif rel not in before:
+            head = "%s (file new)" % rel
+        elif totals(old) == totals(new):
+            head = "%s (totals unchanged: content moved between sections)" % rel
+        else:
+            head = rel
+        lines.append(head)
+        lines.extend(changed)
+    return lines
+
+
+def run_rules_diff(root: Path, ref: str) -> int:
+    """CLI wiring for ``rules-diff``: exit 0 when nothing changed, 1 when something did, 2
+    when the comparison cannot be made."""
+    after, message = _rule_documents(root)
+    if message:
+        print(Report.fatal(message).render(root))
+        return 2
+    with _merge_base_export(root, ref) as base_root:
+        if base_root is None:
+            print("sdd-check: FAILED — rules-diff: '%s' and HEAD have no merge base git can find here" % ref)
+            return 2
+        before, message = _rule_documents(base_root)
+    if message:
+        print("sdd-check: FAILED — rules-diff: the merge base's %s" % message)
+        return 2
+    lines = rules_diff(before, after)
+    for line in lines:
+        print(line)
+    sections = sum(1 for line in lines if line.startswith("  "))
+    if not sections:
+        print("sdd-check rules-diff: OK — no keyword, list item, code span or number changed since %s" % ref)
+        return 0
+    files = len(lines) - sections
+    print(
+        "sdd-check rules-diff: %d section%s in %d file%s changed since %s"
+        % (sections, "" if sections == 1 else "s", files, "" if files == 1 else "s", ref)
+    )
+    return 1
 
 
 # ---------------------------------------------------------------------------
@@ -4367,6 +5199,26 @@ _REQUIREMENT_SECTION_WITHOUT_KEYWORD = _mutate_all(
 
 
 SELFTEST_CASES: Tuple[SelftestCase, ...] = (
+    SelftestCase(
+        "citation-repeated",
+        _mutate_edit(
+            "docs/specifications/env.md",
+            "The service MUST refuse to start when a declared variable is absent.",
+            "The service MUST refuse to start when a declared variable is absent (REQ-FOUND-001), "
+            "as REQ-FOUND-001 asks.",
+        ),
+        _finding_check("citations", "cited 2 times in one paragraph"),
+    ),
+    SelftestCase(
+        "archive-id-still-live",
+        _mutate_write(
+            "docs/archive.md",
+            "---\nkind: reference\n---\n\n# Archive\n\n"
+            "| ID | Title | Why | Replaced by |\n|---|---|---|---|\n"
+            "| REQ-FOUND-001 | Environment boundary | withdrawn | nothing |\n",
+        ),
+        _finding_check("archive", "still has a record in the map"),
+    ),
     SelftestCase(
         "descriptor-version-pin",
         _mutate_edit(
@@ -4660,13 +5512,16 @@ def run_selftest(root: Path) -> int:
 # Command line
 # ---------------------------------------------------------------------------
 
-COMMANDS = ("check", "generate", "context", "selftest")
+COMMANDS = ("check", "generate", "context", "next-id", "rules-diff", "selftest")
 
-USAGE = """usage: sdd-check [check|generate|context|selftest] [options]
+USAGE = """usage: sdd-check [check|generate|context|next-id|rules-diff|selftest] [options]
 
   check [--root DIR] [--only fam[,fam]] [--changelog-all] [--changed-since REF [--new-only]]
   generate [--root DIR] [--verify]
-  context <REQ> [--root DIR]
+  context <REQ> [--full] [--root DIR]
+  context <SPEC> §<N> [<part>] [--full] [--root DIR]
+  next-id <AREA|REQ|ADR> [--root DIR]
+  rules-diff <REF> [--root DIR]
   selftest [--root DIR]
   --version
 
@@ -4674,7 +5529,7 @@ sdd-check is the shared drift gate. It is one Python file, vendored into a repos
 /sdd-scaffold and run by the spec-check build target, so CI needs no plugin. It checks
 the traceability chain in both directions, lints the prose rules that can be checked
 mechanically, regenerates the derived indexes, prints a requirement's context bundle,
-and tests itself.
+a cited section and the next free identifier, and tests itself.
 """
 
 
@@ -4704,6 +5559,7 @@ def main(argv=None) -> int:
     verify = False
     since: Optional[str] = None
     new_only = False
+    full = False
     positional: List[str] = []
     index = 0
     while index < len(rest):
@@ -4738,6 +5594,8 @@ def main(argv=None) -> int:
             new_only = True
         elif arg == "--verify":
             verify = True
+        elif arg == "--full":
+            full = True
         elif arg.startswith("-"):
             print("sdd-check: unknown option '%s'" % arg)
             return 2
@@ -4750,6 +5608,9 @@ def main(argv=None) -> int:
         return 2
     if verify and command != "generate":
         print("sdd-check: --verify applies to 'generate' only, not '%s'" % command)
+        return 2
+    if full and command != "context":
+        print("sdd-check: --full applies to 'context' only, not '%s'" % command)
         return 2
     if changelog_all and command != "check":
         print("sdd-check: --changelog-all applies to 'check' only, not '%s'" % command)
@@ -4772,10 +5633,26 @@ def main(argv=None) -> int:
     if command == "generate":
         return run_generate(root, verify)
     if command == "context":
-        if len(positional) != 1:
-            print("sdd-check: context takes exactly one requirement id")
+        if not positional:
+            print("sdd-check: context takes a requirement id, or a specification and a section")
             return 2
-        return run_context(root, positional[0])
+        if len(positional) == 1 and positional[0].startswith("REQ-") and len(positional[0].split()) == 1:
+            return run_context(root, positional[0], full)
+        cited, problem = _section_citation(positional)
+        if cited is None:
+            print(problem)
+            return 2
+        return run_section(root, cited[0], cited[1], cited[2], full)
+    if command == "next-id":
+        if len(positional) != 1:
+            print("sdd-check: next-id takes exactly one area, REQ or ADR")
+            return 2
+        return run_next_id(root, positional[0])
+    if command == "rules-diff":
+        if len(positional) != 1:
+            print("sdd-check: rules-diff takes exactly one ref")
+            return 2
+        return run_rules_diff(root, positional[0])
     if command == "selftest":
         return run_selftest(root)
     if positional:

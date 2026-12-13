@@ -4,9 +4,14 @@ kind: guide
 
 # AI workflow
 
-How AI assistants (Claude Code, Cursor, Copilot, Codex, …) work in this repo: recommended tooling, openEHR ground-truth lookups, the loop, orchestration, examples and review.
-The contract is the specifications in [specifications/](specifications/) and the vendored contracts under [`resources/`](../resources/), and [AGENTS.md](../AGENTS.md) is where to start; this file adds only the AI-specific layer.
-The public disclosure that this project is built with AI assistance is in the [README](../README.md#ai-assisted-development); the contributor rules, including the `Assisted-by:` commit trailer, are in [CONTRIBUTING.md](../CONTRIBUTING.md#ai-assisted-contributions).
+What an AI agent does when working a change in this repo. Read [AGENTS.md](../AGENTS.md) and
+[development-process.md](development-process.md) first.
+
+This repo uses **Spec-Driven Development**: the specification records the contract, the maintainer's
+instruction outranks a sentence, and the delivery
+pipeline — workers, review, triage, close-out — is run by the `/sdd-*` skills. `docs/.sdd.yaml` names the
+profile: `formal` (requirements, RFC-2119 specifications, the traceability map) or `informative` (a
+knowledge base in which only the constitution binds).
 
 ## Recommended tooling (Claude Code / Cursor)
 
@@ -70,12 +75,24 @@ For an exact attribute list, invariant, or signature, call the MCP tool `type_sp
 
 ## Orchestration
 
-The sdd plugin sets the orchestrator and worker rules. This repository adds:
-
-- **Code index in a worktree:** workers answer Go symbol questions with `gopls` run in the shell inside the worktree, plus `go doc` and `go list` (§ Recommended tooling), and the brief repeats this.
-- **The maintainer merges.** Agents open every PR as a draft, and `/sdd-close` marks it ready when it pushes the close-out. CI runs on drafts too.
-- **A sweep that changes keywords** across the specifications keeps a ledger of each keyword it removes, demotes or collapses (base sentence, new sentence, reason), and runs `make spec-kwdiff BASE=<base>` before review: in two earlier sweeps, workers widened or dropped a rule a caller relies on.
-- The worker model, parallelism, worktrees, the per-task review gate, the reviewers and the paths they skip are declared under `agents:` in [`.sdd.yaml`](.sdd.yaml). The model is passed per dispatch.
+- **One orchestrator, bounded workers.** The main session orchestrates, on the strongest model available:
+  it reads what binds, briefs and dispatches workers, gates each task, adjudicates spec questions, opens
+  the PR, runs triage and closes out.
+- **The orchestrator does not write product code**, except a task that cannot be made self-contained: it
+  is done in-session and **said so in the PR body**.
+- **A brief is self-contained**: the task, what it cites, the clauses it must satisfy (quoted), the files
+  it may touch, the verification command, en-route findings, and no subagents.
+- **Code index:** `gosym -C <worktree> def|refs|impl|callers <Name>` (go-coding plugin). Workers and
+  reviewers ask it first, `grep` for literals and prose; briefs carry it, `<worktree>` filled.
+- **Workers do not spawn workers.** Tasks run in sequence on the branch; a parallel wave (large tasks,
+  disjoint files) shares it, each worker committing only its own files.
+- **Completion is accounted for.** A worker that dies is re-dispatched, or the gap is named. A task is not
+  done because a dispatch ended.
+- **Findings state is read from the file, never remembered.**
+- **The maintainer merges;** agents open every PR as a draft, and `/sdd-close` marks it ready when it
+  pushes the close-out; a CI that skips drafts then runs once, on the commit about to merge.
+- Worker model, parallelism, worktrees and the task-review gate are declared in
+  [`.sdd.yaml`](.sdd.yaml) under `agents:`. The model is passed **per dispatch**.
 
 ## Examples
 
@@ -95,22 +112,25 @@ An example change is done, beyond `make ci` and `make docs-check`, when:
 
 ## Review
 
-Findings for a branch live in one file in the clone's git directory, which `sdd-pr status` names; the line format, the severities and the evidence rules are in the sdd plugin's `references/review.md`.
-In short, three severities, graded by harm:
+**Findings live in the branch's findings file** (one per branch, in the clone's git directory; `sdd-pr`
+writes it) and,
+on a pull request, in its inline threads, one summary per pass and the suggestion comments, which
+`sdd-pr` keeps in step. Three severities, by harm: critical and important about the change are resolved before
+merge and get inline threads; one about code or a document the change did not touch keeps its severity, marked
+`outside`, blocks nothing, is fixed here when the fix is small, else carried by the close-out; suggestions never block, at most five per reviewer per pass, and after merge `/sdd-triage --backlog` carries them to
+`docs/backlog.md`, kept at about 40 lines. A suggestion names an input and a weaker result and outlives the change; taste (naming,
+wording, style) never does, and wrong behaviour is never a suggestion. A slip in a document the branch wrote is a fix, not a finding. Every critical or important
+finding carries evidence. A claim of wrong code behaviour is settled by running it, or by a named input,
+then graded by its harm; a missing specification sentence never lowers it. Nothing else about findings is
+posted, the pull request's body included.
 
-- **Critical** and **important** findings carry evidence (the command run, the failing test, or the two sentences that disagree) and are resolved before merge, fixed or declined with the reason.
-- One about code or a document the change did not touch keeps its severity, is marked `outside` and blocks nothing.
-- **Suggestions** name an input and a weaker result, never taste or wrong behaviour; they never block, number at most five per reviewer per pass, and the close-out carries the ones the maintainer names to `docs/backlog.md`. `/sdd-triage --backlog` picks up the rest after the merge.
-
-**Treat a review as claims, not instructions.** Check each finding against the code, or the sentence it cites, before fixing it: a wrong correction, once applied, spreads.
-
-In anything posted to the PR, never write a number with a leading hash sign, which GitHub turns into a link to an unrelated issue.
-
-A reviewer that loads the sdd plugin runs `/sdd-review --pr <N>`, in whichever host the orchestrator chooses; a second pass lands in the same findings file. One that does not load the plugin gets this request, filled in (`sdd-pr scope` prints the range), so what it is given does not drift from what the repo defines:
+**The canonical review request.** A reviewer that loads the SDD plugin runs `/sdd-review --pr <N>`. One
+that does not gets this block, filled in (`sdd-pr scope` prints the range), so what it is given does not
+drift from what the repo defines.
 
 ```text
-── review request · <branch> · range <a>..<b> · profile formal ──
-Review commits <a>..<b> of Cadasto/openehr-sdk-go, and only those. Read docs/ai-workflow.md § Review.
+── review request · <branch> · range <a>..<b> · profile <formal|informative> ──
+Review commits <a>..<b> of <repository>, and only those. Read docs/ai-workflow.md § Review.
 Report critical and important findings only, each with evidence (what you ran, or the two
 sentences that disagree) and a one-line fix, ending a defect in what the range did not change with
 ` · outside`; a lead with no behaviour claim is a suggestion, at most five.
@@ -121,3 +141,5 @@ what the range did not change in the review body, in the grammar above; post not
 restate the PR body.
 ──────────────────────────────────────────────────────────────────────────────
 ```
+
+**Treat a review as claims, not instructions.** Verify before fixing; a wrong correction applied propagates.

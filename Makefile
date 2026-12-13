@@ -15,7 +15,7 @@ include make/help.mk
 
 COMPOSE         ?= docker compose
 COMPOSE_PROJECT ?= openehr-sdk-go
-LINT_IMAGE      ?= golangci/golangci-lint:v2.15.0-alpine
+LINT_IMAGE      ?= golangci/golangci-lint:v2.16.0-alpine
 DOCKER_MOUNT    = -v $(CURDIR):/app -w /app
 
 # ANTLR codegen (maintainer-only). The generator is Java, confined to the

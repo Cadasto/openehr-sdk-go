@@ -20,6 +20,7 @@ sdd:
     requirements: docs/specifications/REQ.md   # file form: the registry itself is the requirements index
     specifications: docs/specifications
     adr: docs/adr
+    archive: docs/archive.md             # retired REQs and withdrawn ADRs, one row each (methodology §6)
     constitution: docs/architecture.md   # informative profile only; not read on this formal repository
 
   # Its tests: lists and the REQ.md registry are generated (`make spec-generate`): docs/development-process.md § The ladder.
@@ -46,7 +47,7 @@ sdd:
 
   check:
     script: scripts/sdd-check.py   # where the vendored gate lives
-    version: "0.22.1"              # must equal the vendored tool's own version
+    version: "0.26.0"              # must equal the vendored tool's own version
     links:
       exclude: []                  # globs; printed in every report when non-empty
     changelog:
@@ -67,7 +68,9 @@ sdd:
       doc-kinds: warn
       rfc2119: warn                # the per-kind table in sdd-check.md still errors for requirement/adr/reference
       one-home: error
+      citations: warn
       links: error
+      archive: error
       changelog: warn
       generated: error
       draft-reason: off
