@@ -9,7 +9,7 @@ date: 2026-08-30
 # ADR 0019 — Definition metadata timestamps: a closed tolerant layout set on decode, RFC 3339 on encode
 
 - **Status:** Accepted, 2026-08-30.
-- **Introduces:** [REQ-144](../specifications/wire.md#req-144--definition-metadata-decoding) (Definition metadata decoding). **Amends:** [REQ-050](../specifications/wire.md#the-openapi-files-are-authoritative) (the OpenAPI files are authoritative) — one keyed compatibility exception, carried by REQ-050's section rather than asserted from here.
+- **Introduces:** [REQ-144](../specifications/wire.md#req-144--definition-metadata-decoding) (Definition metadata decoding). **Amends:** [REQ-050](../specifications/wire.md#the-openapi-files-are-authoritative) (the OpenAPI files are authoritative) — one keyed compatibility exception, carried by that section rather than asserted from here.
 - **Related:** [ADR 0022](0022-canonical-json-encoding-json-v2.md) (strict encode, tolerant decode for BMM numerics — the asymmetry precedent and its evidence bar); [ADR 0015](0015-flat-metadata-spelling.md) (accept both spellings on input, emit exactly one).
 
 ## Context
@@ -52,10 +52,10 @@ It is a **one-way door**: removing a layout later breaks every consumer whose se
 ### The three departures
 
 **(a) For `saved`, the tolerance exceeds the pin — a keyed exception to REQ-050.**
-`saved` is pinned `required` with `format: date-time`, and REQ-050 says the OpenAPI wins when it and in-repo prose disagree.
+`saved` is pinned `required` with `format: date-time`, and the authoritative-source rule says the OpenAPI wins when it and in-repo prose disagree.
 Accepting a zone-less or space-separated `saved` is therefore not a reading of the pin; it is a departure from it, granted here as a **named compatibility exception**.
 The evidence bar is ADR 0022's, a real observed failure, but the observation is `created_timestamp`'s; `saved` was never seen failing on its own and is carried into the exception by the shared decode path both descriptors use, for the reason the last alternative below records.
-The exception is written into [§ REQ-050](../specifications/wire.md#the-openapi-files-are-authoritative) itself, so the authoritative-source rule carries its own exceptions and no ADR overrides a requirement from outside it.
+The exception is written into [that rule's section](../specifications/wire.md#the-openapi-files-are-authoritative) itself, so the authoritative-source rule carries its own exceptions and no ADR overrides a requirement from outside it.
 For `created_timestamp` no exception is needed: the pin declares an unformatted string, so tolerance there *closes* an over-constraint rather than opening one.
 
 **(b) An absent, `null`, or empty timestamp yields the zero `time.Time`, with no error.**
