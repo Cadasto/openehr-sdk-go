@@ -96,7 +96,7 @@ Go rules live in [`idiom.md`](docs/specifications/idiom.md) (normative) and the 
 ## Git and pull requests
 
 - **Branches:** start each change on a branch from an up-to-date `origin/main`, named after its Conventional Commit type (`feat/…`, `fix/…`, `docs/…`). When `main` moves, rebase onto it; never merge it in.
-- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/), scoped to the touched area (`auth`, `rm`, `transport`, `client/ehr`, `docs`, `build`, …), staging files by path. AI-assisted commits end with an `Assisted-by:` trailer ([CONTRIBUTING § AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions)).
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/), scoped to the touched area (`auth`, `rm`, `transport`, `client/ehr`, `docs`, `build`, …), staging files by path. AI-assisted commits end with an `Assisted-by: <tool> (<model>)` trailer ([CONTRIBUTING § AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions)); when a harness asks for a `Co-Authored-By:` line for itself, write `Assisted-by:` in its place.
 - **Pull requests:** open every PR as a draft; `/sdd-close` marks it ready when it pushes the close-out. The body follows [`.github/pull_request_template.md`](.github/pull_request_template.md): about 450 words, its Summary ending with the `Lane:` line ([development-process.md § The PR body](docs/development-process.md#the-pr-body)).
 - **The maintainer merges.** An agent never merges or closes a pull request and never deletes a remote branch.
 - **In anything posted to GitHub,** write a pull request or issue as a link, never a bare `#N`, which GitHub links to whatever has that number.
@@ -124,7 +124,8 @@ Host Go `1.27.x` is the fast path; the Makefile auto-routes through a Docker dev
 - A test file (`*_test.go`, or any `.go` file under `testkit/probes/`) whose set of cited `REQ-NNN` ids changes, by a comment edit too, makes `make spec-check` fail with "tests list is stale" until `make spec-generate` rewrites the map's `tests:` list; commit what it writes. A citation counts only as `REQ-NNN`, with its hyphen.
 - A non-test file that imports `reflect` fails `TestREQ024ReflectOnlyForReviewedUses` until it is added to the reviewed list in [`internal/reflect_guard_test.go`](internal/reflect_guard_test.go), for a use [idiom.md § API conventions](docs/specifications/idiom.md#api-conventions) allows, such as a typed-nil check.
 - **`make ci` cannot complete without Docker:** `test` → `aqlgen-check` → `build-antlr` always needs it; everything else falls back to Docker only when a host tool is missing or unsuitable (routing in [ci.md](docs/ci.md)).
-  Without Docker, run `fmt-check`, `vet`, `spec-check`, `flat-check`, `build` and `go test ./... -count=1`, and let PR CI be the gate.
+  Without Docker, run the host-only checks and the tests, and let PR CI be the gate:
+  `make fmt-check mod-tidy-check vet codegen-check termgen-check spec-check bmm-check its-xml-check flat-check corpus-pins-check terminology-check build && go test ./... -count=1`.
 - **Portability.** The Makefile and scripts run on macOS (GNU Make 3.81 as `/usr/bin/make`, bash 3.2, BSD `sed` and `xargs`) and on Linux, where make recipes run under `dash`.
   - POSIX sh in recipes and no Make 4 features (`$(file …)`, `!=`, `.ONESHELL`); a literal `#` inside `$(shell …)` breaks 3.81, so use `$(HASH)`.
   - A bash 4 feature (`declare -A`, `mapfile`) sits behind a `BASH_VERSINFO` check that names the fix, as in `scripts/spec-check.sh`; `sed`, `xargs` and `grep` use only options BSD and GNU share.
@@ -135,7 +136,7 @@ Host Go `1.27.x` is the fast path; the Makefile auto-routes through a Docker dev
 
 **Agent tooling:**
 
-- **Code intelligence:** for Go symbol questions run `gopls` in the shell from the checkout or worktree being changed. ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
+- **Code intelligence:** for Go symbol questions run `gopls` in the shell from the checkout or worktree being changed, or the go-coding plugin's shorter `gosym -C <dir> def|refs|impl|callers <Name>`, which subagent briefs carry ([ai-workflow.md § Orchestration](docs/ai-workflow.md#orchestration)).
 - **Claude Code hook:** [`.claude/settings.json`](.claude/settings.json) runs [`.claude/hooks/goformat-on-save.sh`](.claude/hooks/goformat-on-save.sh) (gofumpt and goimports, skipping `*_gen.go`) on each `*.go` file a **Write** or **Edit** touches; `make fmt` is the full-tree pass.
 - **Plugins:** the repository enables none; each is a per-user install. The workflow here assumes go-coding, sdd, superpowers, gopls-lsp, pr-review-toolkit, feature-dev and claude-md-management, and draws on openehr-assistant where installed ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
 - **Local config:** personal permission grants go in the gitignored `.claude/settings.local.json`; never add a `permissions` block to the checked-in `.claude/settings.json`.
