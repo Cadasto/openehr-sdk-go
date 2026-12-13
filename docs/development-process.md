@@ -4,9 +4,11 @@ kind: guide
 
 # Development process
 
-How a change moves through this repository: the two lanes and the ladder, in short for a contributor without the sdd plugin, which defines both, and with this repository's own rules.
-The conventions they use (document kinds, RFC-2119 force, status headers, identifiers, the traceability chain) live once, in [specifications/README.md](specifications/README.md).
-The agent loop is [ai-workflow.md § The loop](ai-workflow.md#the-loop), the machine-readable side is [`.sdd.yaml`](.sdd.yaml), which the `sdd-*` skills read first, and the conformance probe harness is [probe-harness.md](probe-harness.md).
+How work flows in this repository. The **specification records the contract the code is measured
+against, and the maintainer's instruction outranks it**: a request that contradicts a sentence names it
+once, does the work and amends it in the same change. Without the maintainer, the spec wins when code and
+spec disagree — except a section marked *implementation-aligned*, or on the informative profile, where
+code leads and only the constitution binds.
 
 ## Two lanes
 
@@ -55,9 +57,32 @@ All in the implementing PR:
 
 ## The PR body
 
-A pull request's body follows [`.github/pull_request_template.md`](../.github/pull_request_template.md), which GitHub puts in every new pull request: a Summary ending with the `Lane:` line, then Changes, Verification and Notes for review.
-The template's comments hold the rules for each part, the length (about 450 words) among them, so they are not repeated here.
-The [Two lanes](#two-lanes) table says what each lane names in the body.
+The pull request body is read by the maintainer and by the next agent. Copy this block; the scaffold also
+writes it to `.github/pull_request_template.md`:
+
+```markdown
+## Summary
+<What changed and why, with the decisions taken. Link the
+REQ / SPEC § anchors (formal) or the architecture sections (informative) the change implements or amends.>
+Lane: <full | maintenance — no normative change>     <!-- formal profile only -->
+
+## Changes
+- <REQ-…> — <planned → shipped>; <SPEC-… §N> — <amended | corrected | promoted to stable>   <!-- formal -->
+- <the docs/ pages, README or comments reconciled>
+- <a sentence changed on the maintainer's instruction, named once>
+
+## Verification
+- `make ci` — <what the output said>
+- red before green: <the tests that failed before the change>; can-fail proof: <the guards removed for each new MUST and the tests that then failed>
+
+## Notes for review                  <!-- omit when there is nothing to say -->
+- <at most three bullets: where to look hardest, what is out of scope, a known gap left on purpose>
+```
+
+About 450 words. The body describes the branch, never its review: no session claim, no commit list, no
+task ticks, no checklist (the gate and `sdd-pr status` enforce what one would tick), no finding ids,
+counts or passes; those are in the findings file and the review threads (`ai-workflow.md` § Review).
+Update it when a later commit changes what the branch does.
 
 ## superpowers + SDD
 
