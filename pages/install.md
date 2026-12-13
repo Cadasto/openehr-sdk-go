@@ -33,8 +33,8 @@ git clone https://github.com/cadasto/openehr-sdk-go.git
 cd openehr-sdk-go
 ```
 
-[Contributing](contributing.md) covers the local checks and the toolchain the
-Makefile picks.
+[Contributing](contributing.md) points to the contributor guide, which covers
+the local checks and the toolchain the Makefile picks.
 
 ## Two integration paths
 

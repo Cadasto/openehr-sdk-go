@@ -91,6 +91,17 @@ make fmt     # gofumpt + goimports
 
 The scripts behind several targets need bash 4 or later, and `make spec-check` needs GNU sed and Python 3.11 or later. macOS ships bash 3.2, BSD sed and Python 3.9, so on a Mac run `brew install bash gnu-sed python` once; Homebrew's bash and `python3` come first on `PATH`, and the scripts find GNU sed as `gsed`. `make doctor` shows the make, bash, sed and `python3` it will use.
 
+### The documentation site
+
+The site at [cadasto.github.io/openehr-sdk-go](https://cadasto.github.io/openehr-sdk-go/) is built from `pages/` with MkDocs. Both targets need Docker:
+
+```bash
+make docs-serve   # preview on http://127.0.0.1:8000
+make docs-check   # the strict build plus the output assertions
+```
+
+CI runs `make docs-check` on every pull request that changes the site or a file the check reads, such as `mkdocs.yml`, `CHANGELOG.md` or the Makefile, and `docs-site.yml` deploys the site from `main` to GitHub Pages. Brand files come from [Cadasto/docs-theme](https://github.com/Cadasto/docs-theme) at the commit named in `sources.json`; do not edit the fetched CSS or `overrides/home.html`.
+
 ### Hooks and IDE integration
 
 Nothing runs on commit, so run `make lint` yourself before opening a PR. If you use Claude Code, its format-on-save hook is described in [AGENTS.md § Tooling & workflow](AGENTS.md#tooling--workflow).

@@ -50,7 +50,7 @@ Runnable programs live under `cmd/examples/` and work offline.
   redirects to the generated API on
   [pkg.go.dev](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go).
 - [Contributing](https://cadasto.github.io/openehr-sdk-go/contributing/):
-  `make ci`, the specification-driven loop, and the docs-site targets.
+  where to propose a change, and a link to the contributor guide.
 - [Contact](https://cadasto.github.io/openehr-sdk-go/contact/): the Cadasto
   B.V. email address, the reseller sales route, and registered details.
 
