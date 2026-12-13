@@ -27,7 +27,7 @@ How `openehr-sdk-go` is checked on GitHub and how to reproduce those checks loca
 | **Verify** | `fmt-check`, `mod-tidy-check`, `codegen-check`, `aqlgen-check`, `termgen-check`, `vet`, `spec-check`, `bmm-check`, `its-xml-check`, `flat-check`, `corpus-pins-check`, `terminology-check`, `build` | Static checks and compile-all without running tests |
 | **Test** | `test` | Unit tests; `test` already depends on `codegen-check`, `aqlgen-check` and `termgen-check` |
 | **Test (fused multiply-add)** | `test-fused` | The unit tests again with `GOAMD64=v3`, so the compiler fuses a multiply and an add into one rounding as it always does on arm64 (Apple Silicon). A result whose last bits differ there, such as a seeded random draw, fails here instead of only on a contributor's Mac |
-| **Lint** | (via `golangci-lint-action@v9` running golangci-lint v2.15.0, config [`.golangci.yml`](../.golangci.yml)) | Same rules as `make lint` |
+| **Lint** | (via `golangci-lint-action@v9` running golangci-lint v2.16.0, config [`.golangci.yml`](../.golangci.yml)) | Same rules as `make lint` |
 | **Race** | `test-race` | Runs on a push to `main` that changes code, and on `workflow_dispatch`. Catches data races in `typereg` and codecs. The runner has a C compiler, so the race run uses the host `go` |
 
 Pull requests do not run the **Race** job. A merge that changes code runs it on the push to `main`.
@@ -106,7 +106,7 @@ Run `make help` for the full grouped list. Common targets:
 ### Lint configuration
 
 - Config: [`.golangci.yml`](../.golangci.yml)
-- Pin: `golangci/golangci-lint:v2.15.0-alpine` (Makefile `LINT_IMAGE` and the Dockerfile's `GOLANGCI_IMAGE`), and `v2.15.0` as the GitHub Action `version`. It is also the oldest release this config works with: `.golangci.yml` sets the `exhaustive` options `ignore-types` and `ignore-constants`, which v2.14.0 does not read, so it reports every `reflect.Kind` switch. Releases before v2.14.0 also fail every package with `could not load export data` against Go 1.27.2. `make lint` / `make fmt-check` use a host `golangci-lint` only when it is the pinned version and was built with Go 1.27 (a binary built with an older Go cannot load this module); otherwise they fall back to the pinned image.
+- Pin: `golangci/golangci-lint:v2.16.0-alpine` (Makefile `LINT_IMAGE` and the Dockerfile's `GOLANGCI_IMAGE`), and `v2.16.0` as the GitHub Action `version`. The oldest release this config works with is v2.15.0: `.golangci.yml` sets the `exhaustive` options `ignore-types` and `ignore-constants`, which v2.14.0 does not read, so it reports every `reflect.Kind` switch. Releases before v2.14.0 also fail every package with `could not load export data` against Go 1.27.2. `make lint` / `make fmt-check` use a host `golangci-lint` only when it is the pinned version and was built with Go 1.27 (a binary built with an older Go cannot load this module); otherwise they fall back to the pinned image.
 - Generated files (the `// Code generated … DO NOT EDIT.` set) are skipped via `exclusions: generated: lax` in `.golangci.yml`
 
 ## Dependency updates
