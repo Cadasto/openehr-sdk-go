@@ -53,8 +53,9 @@ query come from the
 This SDK is a Go client for that platform's REST binding,
 [ITS-REST](https://specifications.openehr.org/releases/ITS-REST/Release-1.1.0/).
 Its typed clients are written against the Release-1.1.0 OpenAPI files vendored
-in the repository, so it can talk to any clinical data repository (CDR) that
-implements them.
+in the repository, so they are meant to work with any clinical data repository
+(CDR) that implements them. Tests replay exchanges recorded from EHRbase and
+FerroEHR; wider interoperability work is still under way.
 
 [Which CDR →](workflow.md#which-cdr)
 
@@ -170,8 +171,8 @@ AQL, all without going near the network.
 :material-api:
 
 ### REST client
-The REST client packages cover EHR, composition, query, definition, and
-demographic. Point them at the in-process mock the examples use, or at a live
+The REST client packages cover the openEHR REST resources, including EHR,
+composition, query, definition and demographic. Point them at the in-process mock the examples use, or at a live
 openEHR REST deployment.
 
 [Run an example](examples.md){ .md-button }

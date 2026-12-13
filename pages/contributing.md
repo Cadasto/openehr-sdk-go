@@ -25,8 +25,9 @@ make ci
 `make doctor` reports which toolchain the Makefile will use: Go 1.27.x on the
 host when you have it, the Docker dev image otherwise. `make ci` is the
 pull-request gate. It runs formatting, `go mod tidy`, vet, unit tests, lint,
-spec traceability, fixture integrity for the FLAT corpus and the terminology
-tables, and a compile-all. It needs Docker for the AQL parser codegen check.
+spec traceability, the integrity checks of the vendored schemas and fixtures,
+and a compile-all; [docs/ci.md](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/ci.md)
+lists every check. It needs Docker for the AQL parser codegen check.
 `make help` lists the grouped targets.
 
 ## Specification-driven changes
@@ -52,7 +53,7 @@ ADR settles them.
 
 ## This documentation site
 
-`make docs-serve` previews the site on `http://127.0.0.1:8000`.
+`make docs-serve` previews the site on `http://127.0.0.1:8000` (it needs Docker).
 `make docs-check` runs the strict build plus the output assertions. CI runs it
 on every pull request that changes the site or a file the check reads, such as
 `mkdocs.yml`, `CHANGELOG.md` or the Makefile. `docs-site.yml` deploys the site from

@@ -53,8 +53,8 @@ The shortest program on each path is on [Examples](examples.md). For a longer
 walkthrough, including how to wire authentication for a live CDR, see
 [docs/quick-start.md](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/quick-start.md)
 in the repository.
-[Workflow](workflow.md#which-cdr) lists the CDRs this client has been run
-against.
+[Workflow](workflow.md#which-cdr) lists deployment targets and how to point the
+client at each.
 
 The full import map is on [Packages](packages.md), including the `cadasto/`
 packages. Those ship in the same module but are not part of the openEHR REST

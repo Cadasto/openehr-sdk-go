@@ -14,8 +14,9 @@ plus archetypes that constrain it. Platform operations are in the
 This SDK is a Go client for that platform's REST binding,
 [ITS-REST](https://specifications.openehr.org/releases/ITS-REST/Release-1.1.0/).
 Its typed clients are written against the Release-1.1.0 OpenAPI files vendored
-in the repository, so it can talk to any clinical data repository (CDR) that
-implements them. Live probes are opt-in and can point at EHRbase
+in the repository, so they are meant to work with any clinical data repository
+(CDR) that implements them; tests replay exchanges recorded from EHRbase and
+FerroEHR. Live probes are opt-in and can point at EHRbase
 (`OPENEHR_LIVE_EHRBASE`) or FerroEHR (`OPENEHR_LIVE_FERROEHR`); the
 per-deployment notes are on Workflow.
 
@@ -38,8 +39,8 @@ Runnable programs live under `cmd/examples/` and work offline.
   Go 1.27 requirement, and the choice between the building-block packages and
   the REST client.
 - [Workflow](https://cadasto.github.io/openehr-sdk-go/workflow/): where the
-  SDK sits between a modelling tool and a CDR, and which deployments it has
-  been run against.
+  SDK sits between a modelling tool and a CDR, and how to point it at each
+  deployment target.
 - [Examples](https://cadasto.github.io/openehr-sdk-go/examples/): four
   programs in detail, plus the full `cmd/examples/` catalogue.
 - [Packages](https://cadasto.github.io/openehr-sdk-go/packages/): import map

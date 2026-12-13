@@ -32,7 +32,7 @@ package.
 | [`openehr/aom/aom14`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/aom/aom14) | Archetype Object Model 1.4 and the ADL 1.4 operational template model: `ReadOperationalTemplate` reads an OPT, and both canonical codecs write it back | [`opt-parse`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#opt-parse) |
 | [`openehr/template`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/template) | ADL 1.4 operational template path grammar and the small types a compiled template shares | [`opt-parse`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#opt-parse) |
 | [`openehr/templatecompile`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/templatecompile) | Compile an OPT for the builder, validator, and AQL lint | [`compile-build-validate`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#compile-build-validate) |
-| [`openehr/template/webtemplate`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/template/webtemplate) | Web Template JSON export from a compiled OPT, EHRbase v2.3 ids | [`webtemplate-export`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#webtemplate-export) |
+| [`openehr/template/webtemplate`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/template/webtemplate) | Web Template JSON export (format 2.3) from a compiled OPT, with EHRbase-style ids | [`webtemplate-export`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#webtemplate-export) |
 | [`openehr/validation`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/validation) | Reference Model rules with no template (`ValidateRM`), a Composition or other RM root against a compiled OPT, and a canonical JSON or XML document decoded and validated in one call (`ValidateJSON`, `ValidateXML`) | [`validate-from-json`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#validate-from-json) |
 | [`openehr/validation/aqlvalidation`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/validation/aqlvalidation) | AQL lint reported as validation issues, kept apart so instance validation links no AQL parser | [`lint-aql`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#lint-aql) |
 | [`openehr/instance`](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/openehr/instance) | Synthesise an RM instance from a compiled template | [`generate-example`](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/examples.md#generate-example) |
@@ -46,8 +46,8 @@ package.
 ## REST client
 
 Typed packages over the ITS-REST Release-1.1.0 OpenAPI files kept in this
-repository. [Workflow](workflow.md#which-cdr) lists the CDRs this client has
-been run against.
+repository. [Workflow](workflow.md#which-cdr) lists deployment targets and how
+to point the client at each.
 
 | Import | Role | Example |
 |---|---|---|

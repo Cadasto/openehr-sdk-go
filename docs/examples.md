@@ -6,7 +6,7 @@ kind: guide
 
 If you are new to the SDK, run `go run ./cmd/examples/canonical_json` and then follow the [suggested learning order](#suggested-learning-order). Every example works offline. The REST ones run against a fake backend in the same process, so none needs a clinical data repository (CDR). [REST client](#rest-client) says which use an `httptest` server on a loopback address and which use a `sandbox` backend that opens no listener at all.
 
-The 22 runnable programs under [`cmd/examples/`](../cmd/examples/) cover the major offline clinical-modeling and AQL workflows. They also cover REST calls for EHRs, compositions, demographic parties, AQL queries, templates and contributions, and two ways to authenticate: a SMART launch for an app with a signed-in user, and client credentials for a service with no user. They are **reference shapes**. Production tools (benchmark harnesses, MCP servers, federators) live in their own repositories but follow the same patterns. Each entry below ends with a **What to copy into your app** note. If you are here to build something, read that part.
+The 22 runnable programs under [`cmd/examples/`](../cmd/examples/) cover the major offline clinical-modeling and AQL workflows. They also cover REST calls for EHRs, compositions, demographic parties, AQL queries, templates and contributions, and two ways to authenticate: a SMART launch for an app with a signed-in user, and client credentials for a service with no user. They are **reference shapes**, not production tools. Each entry below ends with a **What to copy into your app** note. If you are here to build something, read that part.
 
 Each entry says what the program shows, which packages it uses, how to run it, and what the output means. A program finds its bundled fixtures from anywhere in a clone, and a file path you pass it resolves from the working directory. Build them all with `make build` (or `go build ./cmd/examples/...`).
 
@@ -559,7 +559,7 @@ In the structure view, `[1]` marks a single-valued attribute and `[*]` a multi-v
 
 ### webtemplate-export
 
-**Purpose:** Export a compiled OPT as a Web Template, the JSON form that EHRbase-style form renderers and FLAT-format mappers consume (the SDK follows the EHRbase `openEHR_SDK` v2.3 shape). The program prints a short summary (template id, version, default language, size of the JSON document) and the form-oriented tree (FLAT-path `id`, RM type, occurrences, input widgets); `-json` prints the full indented Web Template document instead.
+**Purpose:** Export a compiled OPT as a Web Template, the JSON form that EHRbase-style form renderers and FLAT-format mappers consume (Web Template format 2.3, with the ids EHRbase's `openEHR_SDK` generates). The program prints a short summary (template id, version, default language, size of the JSON document) and the form-oriented tree (FLAT-path `id`, RM type, occurrences, input widgets); `-json` prints the full indented Web Template document instead.
 
 ```bash
 go run ./cmd/examples/webtemplate-export
@@ -897,7 +897,7 @@ The program stops once it holds the tokens. In your app, the `Source` now holds 
 
 The source refreshes the access token before it expires only when the server issued a refresh token, which this program asks for with the `offline_access` scope. Without one, a call after the token expires fails with `auth.ErrReauthRequired`, and the user has to launch again.
 
-See [specifications/auth.md § PKCE flow](specifications/auth.md#req-061--pkce-flow) for the normative rules.
+The [`auth/smart` package documentation](https://pkg.go.dev/github.com/cadasto/openehr-sdk-go/auth/smart) describes the PKCE flow in full.
 
 ---
 
@@ -971,5 +971,4 @@ When you add or change an example, [ai-workflow.md § Examples](ai-workflow.md#e
 
 - [quick-start.md](quick-start.md): install, idioms, REST wiring
 - [architecture.md](architecture.md): package map and dependency rules
-- [specifications/scope.md](specifications/scope.md): benchmark, seeder, MCP, federator consumers
 - [roadmap.md](roadmap.md): what is landed vs planned
