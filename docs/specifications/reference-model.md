@@ -6,7 +6,7 @@ kind: specification
 
 **Status:** Draft
 
-Rules for representing the openEHR Reference Model (RM) and the other BMM-derived models in Go: the shape of the generated types, the openEHR terminology vocabulary (REQ-034) and the type registry (REQ-040); the pinned BMM sources, the loader and the generator's mapping (REQ-041, REQ-045, REQ-048); and the RM's behavioural functions (REQ-120, REQ-121, REQ-123).
+Rules for representing the openEHR Reference Model (RM) and the other BMM-derived models in Go: the shape of the generated types, the openEHR terminology vocabulary (REQ-034) and the type registry (REQ-040); the pinned BMM sources and the generator's mapping (REQ-041), the loader (REQ-045) and the meta-model introspection surface (REQ-048); and the RM's behavioural functions: identifier parsing (REQ-120), path read access (REQ-121) and the temporal helpers (REQ-123).
 
 The RM types in `openehr/rm/` are **generated** from the SDK-authored RM root over the pinned BMM schemas in [`../resources/bmm/`](../../resources/bmm); the rules below state the *shape* the generator emits.
 Generator semantics (mapping rules per P_BMM construct, primitive types, file conventions) are [§ BMM sources and the generator](#bmm-sources-and-the-generator).
@@ -254,7 +254,7 @@ A pinned file is never edited.
   - makes `ROLE.performer` optional, as the openEHR change request SPECRM-134 does for RM 1.2.0, so a ROLE with no performer is a generic role, which the Actors playing it list in `ACTOR.roles`.
     The REST 1.1.0 pin still requires `performer` until the matching ITS-REST change is pinned, so a server that enforces the pin can refuse a ROLE written without one ([wire.md § Keyed exceptions](wire.md#keyed-exceptions)).
 - **Observable.** A generated type **MUST** carry the names and optionality its root declares, in Go, canonical JSON and canonical XML alike, `rm.TranslationDetails.Accreditation`, the optional `rm.Role.Performer` and `aom14.CCodePhrase` among them.
-  A document that writes a property in the pinned schema's spelling instead is unmatched content ([wire.md § REQ-170](wire.md#req-170--unmatched-content-on-decode)); one that names a class by the pinned schema's name in `_type` or `xsi:type` names an unknown type and fails in every mode, as REQ-170 says.
+  A document that writes a property in the pinned schema's spelling instead is unmatched content ([wire.md § REQ-170](wire.md#req-170--unmatched-content-on-decode)); one that names a class by the pinned schema's name in `_type` or `xsi:type` names an unknown type and fails in every mode, as that section says.
 - **Gate.** The build gate runs the root check on every root with its includes, and the check fails unless:
   - every type name resolves after the merge;
   - every class, property and extension entry a root declares carries its reason and upstream reference;

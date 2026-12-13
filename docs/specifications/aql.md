@@ -312,7 +312,7 @@ This is the buildable-grammar equivalent of [PROBE-020](conformance.md#probe-020
 ### Emission ignores the structured model
 
 `Emit` **MUST NOT** read the structured predicate model of [§ REQ-113 § Structured node predicates](#structured-node-predicates), at a class or an alias root included: it renders `Raw`, so a consumer mutating the model cannot change what is emitted.
-It renders the path of a comparison, `EXISTS`, `LIKE` and `MATCHES` from its `Path`, and a class bracket from the verbatim `ClassExpr.Predicate`, or from `ClassExpr.Archetype` when `Predicate` is empty, never from the structured fields of [§ REQ-113 § Structured path access](#structured-path-access), so those fields leave § Round-trip property unaffected.
+It renders the path of a comparison, `EXISTS`, `LIKE` and `MATCHES` from its `Path`, and a class bracket from the verbatim `ClassExpr.Predicate`, or from `ClassExpr.Archetype` when `Predicate` is empty, never from the structured fields of [*Structured path access*](#structured-path-access), so those fields leave § Round-trip property unaffected.
 
 ### The emission closure property
 
@@ -325,7 +325,7 @@ The validating write paths are `aql.Builder.Build`, `aql.FormatWhere` and `(*par
   The SDK **MUST** expose `aql.ValidateValue`, which refuses every value the closure refuses, a value with no wire form included, so a caller, or a write path outside `openehr/aql`, can hold the same line before calling `FormatValue`.
 - **No silent substitution.** Where a caller-supplied operand is emitted verbatim because its grammar token is unquoted, the write side refuses operand text that would change the query's structure, even when the resulting text is valid AQL.
   The accept sets that bind it are the `MATCHES {uri}` operand's ([§ Canonical value spellings](#canonical-value-spellings)) and those of [§ Single-token identifier positions](#single-token-identifier-positions).
-  The path positions REQ-055 rule 3 emits verbatim by contract are outside this rule: caller data belongs in `aql.Param` ([§ REQ-055](#req-055--aql-builder), the injection guard).
+  The path positions [§ REQ-055](#req-055--aql-builder) rule 3 emits verbatim by contract are outside this rule: caller data belongs in `aql.Param` (the injection guard).
 - **Refuse, never re-spell.** A value the grammar cannot carry **MUST** fail with an error wrapping `aql.ErrInvalidQuery`, not be normalised into a spelling that parses, which would change what the query asks.
 - **Verbatim text round-trips as identity.** Text the read side captures and the write side re-emits verbatim (the class and path predicates, `aql.IdentifiedPath.Raw`, `aql.Comparison.Path`) **MUST** come back unchanged, the caller's own spacing, line breaks and comments included.
   A projected literal's or function call's source text is also read verbatim, but it is never re-emitted ([§ REQ-113 § Projection source text](#projection-source-text)).
@@ -378,7 +378,7 @@ Each is derived from the vendored grammar profile (`resources/aql/grammar/active
 - **A parameter placeholder** **MUST** spell the grammar's `PARAMETER : '$' IDENTIFIER_CHAR` (a leading letter, then letters, digits and underscores) in every position that carries one, the in-text `LIMIT` / `OFFSET` operand included.
   This is [§ REQ-055](#req-055--aql-builder) rule 4's channel for caller data, so an unchecked name would let the injection guard's own recommendation emit a structure-changing query: `$p AND c/secret = 1` re-parses as two predicates where the caller wrote one.
   A parameter is not a projection: `columnExpr` has no `PARAMETER` alternative while a function argument (`terminal`) has, so a bare parameter as a `SELECT` item **MUST** be refused, while one inside a projected call's arguments stays legal.
-  `aql.PathValue` is exempt from the closure: it is one of the identifier positions REQ-055 rule 3 emits verbatim by contract, developer-authored, and not the channel for caller data.
+  `aql.PathValue` is exempt from the closure: it is one of the identifier positions the builder's rule 3 emits verbatim by contract, developer-authored, and not the channel for caller data.
 - **A `MATCHES {uri}` operand** **MUST** be refused unless, lexed alone between the braces, it is the grammar's `URI` token and no token declared before `URI` claims it; `TERM_CODE` (`<term>::<code>`) is the case in force.
   The check follows the token's own decomposition (`URI : URI_SCHEME ':' URI_HIER_PART ( '?' URI_QUERY )? ( '#' URI_FRAGMENT )?`), not a flat union of the delimiter sets, which is broader than any single position admits: `%` leads `URI_PCT_ENCODED` and needs two hex digits, `[` / `]` occur only in an `URI_IP_LITERAL` host, and `#` separates the fragment once and appears nowhere inside it.
   It is not an RFC 3986 parser: a spellable but structurally odd URI (an empty host, a dotted quad out of range) reaches the wire, where the backend stays the authority (PROBE-021).
@@ -484,7 +484,7 @@ No per-position validator decides that, and refusing `{/a\/}` outright would ref
 Emitted text nested past [§ Nesting limit](#nesting-limit) is text that does not re-parse, and its refusal wraps `aql.ErrLimitExceeded` as well: the canonical form writes two parentheses for each level of a `CONTAINS … AND … CONTAINS` chain, so such a chain more than 64 levels deep is refused however its source was written.
 `aql.Builder.Build` verifies the projection list it renders against the same definition ([§ REQ-055 § `Build()` verifies the projection it emitted](#build-verifies-the-projection-it-emitted)).
 A different query is one that adds or removes a class expression, a projection, a predicate leaf or a whole clause, or that changes a containment connective, a negation, or the grouping of containment operands across operators.
-A substitution confined to the text of one path position is outside the check, since REQ-055 rule 3 emits a path verbatim by contract.
+A substitution confined to the text of one path position is outside the check, since the builder's rule 3 emits a path verbatim by contract.
 
 `Emit` **MUST NOT** refuse text that re-parses as the same query by that definition, except a shape the skeleton below cannot model.
 `Emit`'s comparison runs over an encoding-independent skeleton of what it renders, not over field-by-field equality.
@@ -571,7 +571,7 @@ The builder **MUST** also construct the vocabularies the read side models at the
 Each is already parsed, structured and re-emitted by [§ REQ-113](#req-113--execution-oriented-parsed-aql-ast)'s AST, so the builder adds carriers, their guards and the canonical spellings that make the mirror byte-exact, not a new model.
 
 Without these carriers a caller who needs one of the constructs abandons the typed builder for a hand-assembled string, the one construction route the injection guard (*Canonicalisation* rule 4) cannot cover.
-Two shapes the SDK itself recommends depend on them: the explicit version predicate `aql_version_no_predicate` asks for ([§ REQ-161 § `aql_version_no_predicate`](#aql_version_no_predicate), [SPECPR-481](https://openehr.atlassian.net/browse/SPECPR-481)), and REQ-161's suppression shape `… CONTAINS VERSIONED_COMPOSITION vo[uid/value=$vo] CONTAINS VERSION v[ALL_VERSIONS]`.
+Two shapes the SDK itself recommends depend on them: the explicit version predicate `aql_version_no_predicate` asks for ([§ REQ-161 § `aql_version_no_predicate`](#aql_version_no_predicate), [SPECPR-481](https://openehr.atlassian.net/browse/SPECPR-481)), and the semantic lint's suppression shape `… CONTAINS VERSIONED_COMPOSITION vo[uid/value=$vo] CONTAINS VERSION v[ALL_VERSIONS]`.
 
 Every rule below is derived from the vendored grammar profile (`resources/aql/grammar/active/`, [ADR 0007](../adr/0007-aql-antlr-grammar-profile.md)), which stays the authority.
 
@@ -681,7 +681,7 @@ The typed constructors above are the recommended route and their godoc says so; 
 
 #### `Build()` verifies the projection it emitted
 
-`Build()` **MUST** read the `SELECT` clause it emitted back before returning it, and refuse, with an error wrapping `aql.ErrInvalidQuery` and a diagnostic that follows [§ REQ-119 § The emission closure property](#the-emission-closure-property), a clause that does not re-parse or that re-parses as a different query ([§ REQ-119 § Emission verified after emission](#emission-verified-after-emission)).
+`Build()` **MUST** read the `SELECT` clause it emitted back before returning it, and refuse, with an error wrapping `aql.ErrInvalidQuery` and a diagnostic that follows [§ REQ-119 § The emission closure property](#the-emission-closure-property), a clause that does not re-parse or that re-parses as a different query ([*Emission verified after emission*](#emission-verified-after-emission)).
 It verifies its projection list only, because the rest of the builder's vocabulary takes no free text: `aql.Containment` holds an RM type, an alias and an archetype id, its brackets render from typed comparisons, and `WHERE` arrives structured.
 For the projection, a different query is a `Col` whose text splits into two or more items, spills out of `SELECT` into another clause, or adds a clause-level flag: the silent mode, valid AQL asking a different question.
 The compared structure **MUST** include the item count, each item's `AS` alias and the clause-level flags (`DISTINCT`, and the deprecated `TOP` with its `FORWARD` / `BACKWARD` direction, which `top : TOP INTEGER direction?` consumes into the clause as `selectClause` consumes `DISTINCT`), compared after factoring out the encodings the emitted text erases:
@@ -840,7 +840,7 @@ A path through a non-mandatory RM attribute the OPT did not constrain can still 
 - `openehr/aql/lint` owns its own `lint.Issue` / `lint.Result` / `lint.Severity`.
   `lint.Result.OK()` is true when no **Error**-severity issue is present (Warnings do not make a result not-OK).
 - `lint.LintString(q, *Options)` is the raw-AQL entry; `lint.Lint(doc, *Options)` lints an already-parsed `*parse.Document`.
-  `Options{Compiled, Query, Relation}` is nilable, but the three fields do not gate alike: nil `Compiled` drops Layer 3 and nil `Query` drops the parameter-binding checks, whereas a nil `Relation` switches nothing off, so the REQ-161 semantic group always runs ([§ REQ-161 § Relation supply](#relation-supply)).
+  `Options{Compiled, Query, Relation}` is nilable, but the three fields do not gate alike: nil `Compiled` drops Layer 3 and nil `Query` drops the parameter-binding checks, whereas a nil `Relation` switches nothing off, so the semantic group always runs ([§ REQ-161 § Relation supply](#relation-supply)).
 - `aqlvalidation.Validate(q aql.Query, c *templatecompile.Compiled) validation.Result` is the seam: it parses `q.Q`, runs the layers, and maps `lint.Issue` → `validation.Issue` (code and severity carried verbatim) so callers already using `ValidateComposition` get one uniform `Result`.
   It lives in `openehr/validation/aqlvalidation`, apart from the instance validators, so that importing `openehr/validation` links no AQL parser ([module-layout.md § REQ-013](module-layout.md#req-013--building-block-independence)).
 - `aqlvalidation.ValidateWithTypeRelation(q, c, rel *contain.TypeRelation) validation.Result` is the same seam with the containment relation supplied by the caller, and `Validate(q, c)` is its nil call.
@@ -877,7 +877,7 @@ It **MUST** be the same type as the drop record's span (`lint.Span` re-exports `
 
 ## REQ-160 — AQL containment admissibility relation
 
-The SDK **MUST** ship a building-block relation that answers, for two AQL class expressions, whether a containment route under the pinned openEHR Reference Model connects them (§ Verdicts: route existence, not a claim of RM truth), so that the lint (REQ-161), the builder's verification ([§ REQ-161 § Builder adapter](#builder-adapter)) and future consumers judge `FROM … CONTAINS …` shapes from one shared RM-derived relation instead of each guessing.
+The SDK **MUST** ship a building-block relation that answers, for two AQL class expressions, whether a containment route under the pinned openEHR Reference Model connects them (§ Verdicts: route existence, not a claim of RM truth), so that the lint ([§ REQ-161](#req-161--aql-semantic-and-portability-lint)), the builder's verification ([*Builder adapter*](#builder-adapter)) and future consumers judge `FROM … CONTAINS …` shapes from one shared RM-derived relation instead of each guessing.
 Architecture and motivation: [ADR 0017](../adr/0017-aql-semantic-layer.md).
 
 ### Nil and zero relations
@@ -1037,7 +1037,7 @@ REQ-109's Layer 2 carries three additive check groups, each specified below:
 The layer contract is preserved: AST walk, collect-all, no CDR, no OPT ([§ REQ-109 § Layer 2](#layer-2--shape-ast-walk-no-cdr)).
 The relation and the RM facts the path-shape checks read are derived in-process from the pinned BMM, the latter through `openehr/rm/rminfo` ([REQ-048](reference-model.md#req-048--rm-meta-model-introspection-surface)), so the checks need no input beyond what Layer 2 already takes.
 Each path-shape rule is stated as a rule by the openEHR authoring guidance and is decidable from the query text plus the pin; path shape is otherwise covered only by the OPT-gated Layer 3.
-The codes reuse the REQ-109 issue model verbatim ([§ REQ-109 § Value-free lint diagnostics](#value-free-lint-diagnostics)), with `Span` on the offending class expression, path segment, projection item or path, as each code's entry states.
+The codes reuse the static lint's issue model verbatim ([*Value-free lint diagnostics*](#value-free-lint-diagnostics)), with `Span` on the offending class expression, path segment, projection item or path, as each code's entry states.
 The SDK adjudicates **no row semantics**: it does not deduplicate, reason about expected row counts, or refuse a row shape.
 The two fan-out advisories, [`aql_fanout_row_grain`](#aql_fanout_row_grain) and [`aql_fanout_path_grain`](#aql_fanout_path_grain), are the entire footprint.
 
@@ -1069,7 +1069,7 @@ The semantic and portability catalogue, one entry per code:
 #### `aql_unknown_rm_class`
 
 - **Check:** Unknown RM class; **severity:** Warning.
-- **Fires:** A class token whose REQ-160 verdict is **UnknownClass**, **or** a literal archetype predicate whose HRID type segment is not a class the relation knows (`ArchetypeMatches` → **UnknownClass**, REQ-160 § Archetype/class conformance), **MUST** raise this code, once per class-expression occurrence.
+- **Fires:** A class token whose REQ-160 verdict is **UnknownClass**, **or** a literal archetype predicate whose HRID type segment is not a class the relation knows (`ArchetypeMatches` → **UnknownClass**, [*Archetype/class conformance*](#archetypeclass-conformance)), **MUST** raise this code, once per class-expression occurrence.
 - **Why:** Warning, because unknown is not wrong (future RM, demographic deployments, dialects).
   This is the code that fires when `aql_archetype_class_mismatch` is suppressed for an unknown type segment, so an unknown name is never silent.
 
@@ -1141,7 +1141,7 @@ The path-shape catalogue, one entry per code:
 - **Check:** Unaliased projection; **severity:** Warning.
 - **Fires:** A `SELECT` item **MUST** raise this code exactly when it is not a `*` item and carries no `AS` alias, once per item, with:
   - `Span` on the item where the item has a position of its own (a bare path);
-  - the **zero `Span`** otherwise (a function-call or literal item, which `Detail`'s item ordinal locates instead), REQ-109's answer for an issue not attributable to a position ([§ REQ-109 § Value-free lint diagnostics](#value-free-lint-diagnostics)).
+  - the **zero `Span`** otherwise (a function-call or literal item, which `Detail`'s item ordinal locates instead), the static lint's answer for an issue not attributable to a position ([§ REQ-109 § Value-free lint diagnostics](#value-free-lint-diagnostics)).
 - **Silent:** A `*` item is exempt ([§ No double-reporting](#no-double-reporting)); a **bare alias** item (`SELECT o`) is **not** exempt, because it names no column either.
 - **Why:** A stored-query contract and every column-addressed result reader depend on stable column names, and an unaliased column's name is engine-defined.
 

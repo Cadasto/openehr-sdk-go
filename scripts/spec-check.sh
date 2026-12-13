@@ -109,7 +109,7 @@ flush_req() {
   # would leave the row's implementation empty and skip every artefact check
   # below. A retired requirement has no row at all.
   if [[ -n "$current_impl" && ! "$current_impl" =~ ^(landed|partial|planned)$ ]]; then
-    die "$current_id: invalid implementation '$current_impl' (expected landed|partial|planned; a retired requirement has no row, its entry is in retired-requirements.md)"
+    die "$current_id: invalid implementation '$current_impl' (expected landed|partial|planned; a retired requirement has no row, its entry is in docs/archive.md)"
   fi
   if [[ "$current_impl" == "landed" || "$current_impl" == "partial" ]]; then
     if [[ ${#pkg_paths[@]} -eq 0 && ${#test_paths[@]} -eq 0 ]]; then
@@ -303,15 +303,16 @@ stray="$(awk '
 ' "$REQ_REG")"
 [[ -z "$stray" ]] || die "REQ.md: registry row(s) outside the generated block at line(s) $(echo $stray) — edit traceability.yaml and run make spec-generate"
 
-# A retired number is never reused: no map row may carry one that
-# retired-requirements.md lists, as an entry or among the numbers never used.
-RETIRED="${ROOT}/docs/specifications/retired-requirements.md"
-if [[ -f "$RETIRED" ]]; then
+# A retired number is never reused: no map row may carry one that the
+# archive (docs/archive.md) lists in the first cell of a table row, retired
+# or released unused. A number named elsewhere in a row is a successor.
+ARCHIVE="${ROOT}/docs/archive.md"
+if [[ -f "$ARCHIVE" ]]; then
   while IFS= read -r rid; do
     [[ -n "${trace_canonical[$rid]+x}" ]] \
-      && die "$rid: listed in retired-requirements.md, so the number is never reused — take the next one (REQ.md § Numbering policy)"
-  done < <(awk '/^## Numbers never used/ { n = 1; next } /^## / { n = 0 } /^## REQ-[0-9]+ / || n' "$RETIRED" \
-    | grep -oE 'REQ-[0-9]+' | sort -u)
+      && die "$rid: listed in docs/archive.md, so the number is never reused — take the next one (REQ.md § Numbering policy)"
+  done < <(awk -F'|' '/^\|[[:space:]]*REQ-[0-9]+[[:space:]]*\|/ { gsub(/[[:space:]]/, "", $2); print $2 }' "$ARCHIVE" \
+    | sort -u)
 fi
 
 if [[ -f "${ROOT}/scripts/spec-gen.sh" ]]; then

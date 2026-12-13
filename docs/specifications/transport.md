@@ -300,7 +300,7 @@ A body that could not be read is never decoded, so the first row takes precedenc
 These outcomes are their own, and the table **MUST NOT** override them:
 
 - The `Prefer: return=identifier` arm (`(*client.VersionMetadata).ResolveIdentifierBody`, [§ REQ-094](#req-094--prefer-response-shape-negotiation)) reports a body it cannot read as an identifier with an error wrapping `transport.ErrInvalidShape`, not a `*transport.DecodeError`.
-- On the Definition list operations, and on `GetStoredQuery`, `PutStoredQuery`, `PutStoredQueryVersion` and `UploadTemplate`, an empty body is a success: the list operations return an empty catalog ([wire.md § REQ-144](wire.md#req-144--definition-metadata-decoding) *Empty list bodies*), and the other four return metadata they build themselves with a nil error ([wire.md § REQ-057](wire.md#req-057), [§ REQ-144](wire.md#req-144--definition-metadata-decoding)).
+- On the Definition list operations, and on `GetStoredQuery`, `PutStoredQuery`, `PutStoredQueryVersion` and `UploadTemplate`, an empty body is a success: the list operations return an empty catalog ([wire.md § REQ-144](wire.md#req-144--definition-metadata-decoding) *Empty list bodies*), and the other four return metadata they build themselves with a nil error ([wire.md § REQ-057](wire.md#req-057), and the definition-metadata section).
   A non-empty body there that does not decode is still a `*transport.DecodeError`.
 - A read that answers `204 No Content` with an outcome of its own before the empty-body refusal keeps it: `composition.ErrDeletedAtTime`, and `demographic.Get`'s nil PARTY for a party deleted at the requested time.
 
@@ -357,7 +357,7 @@ A read failure the SDK does not recognise **MUST** count as incomplete, so an un
 
 A `*transport.DecodeError` **MUST** carry the request's method and route template, and the raw response bytes in `Body` whatever the client's options ([ADR 0018](../adr/0018-raw-bytes-on-decode-error.md)), bounded only by the client's `WithMaxResponseBody` ceiling: the 64 MiB default, an explicit positive limit, or none where the caller disabled the cap with a negative value (*Bounded response reads*, [§ REQ-093](#req-093--openehr-error-envelope-mapping)).
 `Body` holds patient data for a clinical resource, so reading it is a deliberate act: `Error()` never includes it, and the type's documentation says so, as it does for `client.NoRepresentationError.Cause`.
-ADR 0018 settles why these bytes are attached unconditionally while REQ-093 gates the bodies of non-2xx responses.
+ADR 0018 settles why these bytes are attached unconditionally while the error-envelope mapping gates the bodies of non-2xx responses.
 
 ### Scope
 

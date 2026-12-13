@@ -333,7 +333,7 @@ Its client scenarios map to SDK coverage as follows:
 - **Preconditions:** A compiled OPT (`vital_signs.opt`) and fixture query strings under `testkit/corpus/aql/lint/` (`valid.aql`, `missing_archetype.aql`, `bad_syntax.aql`).
 - **Wire assertion:** In-repo property: `lint.LintString(q, &lint.Options{Compiled: c})` over each fixture produces exactly the expected `lint.Issue.Code` multiset: `valid.aql` → `aql_select_no_alias`; `missing_archetype.aql` → `aql_archetype_not_in_template` and `aql_select_no_alias`; `bad_syntax.aql` → `aql_syntax`.
   The two `aql_select_no_alias` entries come from the REQ-161 path-shape checks that [PROBE-099](#probe-099--aql-path-shape-lint-corpus) holds (both queries project a column with no `AS` alias); one baseline table serves this probe, PROBE-099 and [PROBE-097](#probe-097--aql-semantic-and-portability-lint-corpus) arm (b), so the corpus is re-baselined once.
-  The cross-implementation claim covers REQ-109's own codes: another implementation of REQ-109 over the same grammar profile and template reports the same `aql_archetype_not_in_template` and `aql_syntax`.
+  The cross-implementation claim covers REQ-109's own codes: another implementation of it over the same grammar profile and template reports the same `aql_archetype_not_in_template` and `aql_syntax`.
   A code a later additive Layer-2 group contributes is held by that group's probe, so this multiset grows when such a group rightly flags a fixture, and that growth is a re-baseline recorded there, not a stability breach.
   Detail text and path strings are not checked.
 - **Modes:** In-repo (issue-code multiset over a fixture corpus; no backend).
@@ -388,7 +388,7 @@ Its client scenarios map to SDK coverage as follows:
 
 - **Title:** Every value a supported write path emits — string, real, and integer literals, a `MATCHES {uri}` operand, a value-position function call, and a containment tree — re-parses into an equal value, and the write-side guards that refuse an unspellable value agree with the vendored grammar rather than with a hand-written expectation.
 - **Preconditions:** The escape, numeric, URI and function-name corpora; the write-side unit corpus; the predicate, identifier and archetype-id corpora; and the vendored lexer at `resources/aql/grammar/active/AqlLexer.g4`, which the grammar-confrontation tests read directly.
-- **Wire assertion:** In-repo property: the checks [§ REQ-119](aql.md#req-119--re-parseable-canonical-aql-emission) *Acceptance* names, over the corpora above; the rules are REQ-119's and this entry does not restate them.
+- **Wire assertion:** In-repo property: the checks [§ REQ-119](aql.md#req-119--re-parseable-canonical-aql-emission) *Acceptance* names, over the corpora above; the rules are that section's and this entry does not restate them.
   Every value kind survives emit, parse and compare under `aql.EqualValues` in every value position and on both carriers, or the guards refuse it; a literal read from source text survives twice (parse, emit, parse).
   The single-token positions are held to "the parser reads the string back unchanged" at every position of their class.
   Round-trip identity is the oracle at the bracket positions: a generated corpus is spliced at both positions into bases, at least one carrying material after the bracket and a later line break, and every base shows itself able to fail by some splice re-parsing as a different query.
@@ -435,16 +435,16 @@ Its client scenarios map to SDK coverage as follows:
 
 #### PROBE-097 — AQL semantic and portability lint corpus
 
-- **Title:** Every REQ-161 issue code fires on a corpus query built to carry exactly that defect, with the REQ-161 severity and a span on the offending construct.
-  Queries with no REQ-161 defect yield no REQ-161 code.
-  The builder's verification agrees with the linter on the containment codes ([§ REQ-161 § Builder adapter](aql.md#builder-adapter); the five containment codes, not the lint-only portability codes).
+- **Title:** Every REQ-161 issue code fires on a corpus query built to carry exactly that defect, with its specified severity and a span on the offending construct.
+  Queries with no such defect yield no such code.
+  The builder's verification agrees with the linter on the containment codes ([*Builder adapter*](aql.md#builder-adapter); the five containment codes, not the lint-only portability codes).
 - **Preconditions:** The vendored grammar profile (parse) and the pinned BMM via `rminfo` — no CDR, no OPT.
   The [REQ-160 acceptance table](aql.md#req-160--aql-containment-admissibility-relation) is the relation oracle; the EHRbase admissibility matrix is a neutral observed-behaviour cross-check, including the EHRbase-compatibility guard (an RM-valid pair a conformant engine admits never verdicts Never).
 - **Wire assertion:** In-repo property, three arms.
   **(a) Per-code corpus:** for each REQ-161 code, at least one corpus query yields it with the specified severity at the span of the offending construct, and at least one near-miss query stays silent.
   The unknown-class suppression rule (an unknown operand suppresses the pair checks), the archetype-mismatch suppression (a literal archetype predicate whose declared class or HRID type segment is unknown yields `aql_unknown_rm_class` only, never `aql_archetype_class_mismatch`) and the `aql_fanout_row_grain` conservative firing rule are each pinned by their own negative case.
-  **(b) Additivity guard:** every query of the PROBE-028 lint corpus that carries no REQ-161 defect yields an unchanged issue-code multiset; a corpus query that carries a newly checked defect is re-baselined deliberately and recorded here.
-  **(c) Read/write parity** ([§ REQ-161 § Builder adapter](aql.md#builder-adapter)): for corpus queries the builder can express, the verification's code multiset equals the containment-code subset of `lint.LintString` over the emitted text.
+  **(b) Additivity guard:** every query of the PROBE-028 lint corpus that carries none of those defects yields an unchanged issue-code multiset; a corpus query that carries a newly checked defect is re-baselined deliberately and recorded here.
+  **(c) Read/write parity** ([*Builder adapter*](aql.md#builder-adapter)): for corpus queries the builder can express, the verification's code multiset equals the containment-code subset of `lint.LintString` over the emitted text.
   The class-position `VERSION` predicate, the class-position standing comparison and the typed projection are builder constructs, so the corpus carries them through the same comparison; what stays unspellable is the FROM root's own bracket in every spelling (archetype, standing or version), since the write-side FROM clause carries an RM type and an alias and nothing else.
 - **Modes:** In-repo (unit-level; no backend).
 - **Status:** Implemented (inline) — PROBE-028's three fixtures gain none of the REQ-161 codes this probe pins.
@@ -988,7 +988,7 @@ The REST-binding probes check the openEHR REST 1.1.0 wire contract above `transp
 - **Wire assertion:** The captured request body, built through the builder and committed through `contribution.Commit` so the assertion covers the real marshal path, satisfies per version the rules of [§ REQ-130](wire.md#req-130--contribution-builder) *Change types*, *Preceding version*, *Lifecycle state*, *Deletion* and *Server-assigned fields*, and its `data` keeps the `_type` its operation asked for.
   The batch `audit` carries the caller's `change_type` verbatim, set to a code that matches no version's so that a value derived from the versions fails, and no `time_committed` appears anywhere in the body (*Audit*).
   The byte-level pin is a golden of the builder's own output, checked in beside the probe.
-  The vendored corpus ([`testkit/corpus/submissions/`](../../testkit/corpus/README.md)) is a shape witness, compared structurally, not byte for byte, since its records carry a `CONTRIBUTION` envelope and payloads this SDK does not author: every version field a corpus record carries is one the builder also emits, and a field the builder omits is omitted for the reason REQ-130 names.
+  The vendored corpus ([`testkit/corpus/submissions/`](../../testkit/corpus/README.md)) is a shape witness, compared structurally, not byte for byte, since its records carry a `CONTRIBUTION` envelope and payloads this SDK does not author: every version field a corpus record carries is one the builder also emits, and a field the builder omits is omitted for the reason that section names.
 - **Effect:** mutating — the Sandbox arm issues `POST /ehr/{ehr_id}/contribution` against the fake.
 - **Modes:** Sandbox.
 - **Status:** Implemented (Sandbox) — one batch covers every operation of the change-type table.
@@ -1137,7 +1137,7 @@ The REST-binding probes check the openEHR REST 1.1.0 wire contract above `transp
   The probe reads the container flag from the raw BMM, and the behaviour suite beside it compares the full triple with the site.
   The shipped attribute-name set per class equals the BMM's effective property set minus the named exemption pins of [§ The attribute tables are complete against the BMM](reference-model.md#the-attribute-tables-are-complete-against-the-bmm), held two-sidedly: an unpinned drop fails, and so does a stale pin whose drop has since been fixed.
   (e) **Negative space** — [§ Three answers, never conflated](reference-model.md#three-answers-never-conflated) over the pinned RM.
-  The shapes the pinned RM cannot supply (a dead-end abstract class with a *named* identity, a class whose parent is absent from the data set) are exercised through REQ-048's synthetic-model seam in the behaviour suite beside this probe.
+  The shapes the pinned RM cannot supply (a dead-end abstract class with a *named* identity, a class whose parent is absent from the data set) are exercised through the introspection surface's synthetic-model seam in the behaviour suite beside this probe.
   (f) **Bound attribute type** — for every class and every attribute it carries, the bound type equals the BMM's own spelling of the type the most-derived declaration gives: its generic parameters bound, or the bare class where one is a formal parameter of the declaring class.
   Its root is the class the attribute lookup answers, and every parameter it spells is a name the pinned schemas declare.
 - **Modes:** In-repo (unit-level property; no backend).

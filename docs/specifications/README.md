@@ -35,7 +35,7 @@ The kinds this repository uses:
 |------|---------|------------|----------------|
 | `specification` (this tree) | How must the system behave / be structured? | Yes (`MUST` / `SHALL` / `SHOULD` / `MAY`) | [`docs/specifications/`](.) — topic specs + REQ.md registry + traceability.yaml + conformance.md (PROBE-NNN) + research-strands.md (STRAND-NN) |
 | `adr` | Which irreversible architectural fork did we take? | Decision record | [`docs/adr/`](../adr/) |
-| `reference` | A lookup that binds nothing | No | [retired-requirements.md](retired-requirements.md), [`docs/licensing.md`](../licensing.md) |
+| `reference` | A lookup that binds nothing | No | [`docs/archive.md`](../archive.md), [`docs/licensing.md`](../licensing.md) |
 | `guide` | How do I work in this repo, and what is still open? | No | [`docs/architecture.md`](../architecture.md), [`docs/development-process.md`](../development-process.md), [`docs/ai-workflow.md`](../ai-workflow.md), [`docs/roadmap.md`](../roadmap.md), [`docs/ci.md`](../ci.md) and the other pages under `docs/` |
 | `analysis` | What did a measurement or a study find? | No (evidence, dated) | [`docs/analysis/`](../analysis/) |
 | `plan` | What exact work implements a slice? | No (working note) | [`docs/plans/`](../plans/) |
@@ -130,7 +130,6 @@ Identifiers are stable once published ([REQ.md § Numbering policy](REQ.md#numbe
 | [aql.md](aql.md) | AQL above the wire boundary — the parsed query tree, canonical emission, the builder's write-side parity, the static lint, the containment relation and the semantic lint |
 | [conformance.md](conformance.md) | openEHR wire-conformance probe catalog |
 | [research-strands.md](research-strands.md) | Open strands awaiting resolution (each becomes an ADR) |
-| [retired-requirements.md](retired-requirements.md) | Lookup of retired `REQ-NNN`: where each rule went (binds nothing, so the gate's keyword rules skip it) |
 
 ## Editing rules
 
@@ -141,7 +140,7 @@ Identifiers are stable once published ([REQ.md § Numbering policy](REQ.md#numbe
 - A status transition (`Draft` → `Stable`) is recorded where that status lives: a requirement's in its [`traceability.yaml`](traceability.yaml) `status:`, a spec file's in its [Status header](#status-header).
   The PR that makes it names it in its body, and the CHANGELOG follows the rule in [AGENTS.md § Code style and conventions](../../AGENTS.md#code-style-and-conventions).
 - Removing a normative statement from a `Stable` spec goes through a documented cycle: mark it `Status: Deprecated` first, then remove it in the next major version.
-  A `Draft` spec has no such cycle ([§ Status header](#status-header)): a retired requirement moves its entry to [retired-requirements.md](retired-requirements.md), which points to where its rule went, and its row leaves [`traceability.yaml`](traceability.yaml); its identifier is never reused.
+  A `Draft` spec has no such cycle ([§ Status header](#status-header)): a retired requirement moves its entry to a row of the [archive](../archive.md#requirements), which points to where its rule went, and its row leaves [`traceability.yaml`](traceability.yaml); its identifier is never reused.
 - **Where a keyword goes.** An RFC 2119 keyword binds only behaviour a caller can observe and would break on: the public API, wire and file formats, the error contract, the refusals a caller sees, and security invariants.
   A default or a recommended path is a `SHOULD`, with its reason in the same sentence.
   How the code does it — algorithms, visit and precedence orders, internal structure, dependency choices, examples — is prose with no keyword, so the code can change it without an amendment.

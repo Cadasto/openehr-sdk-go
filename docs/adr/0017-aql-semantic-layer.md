@@ -9,7 +9,7 @@ date: 2026-08-22
 # ADR 0017 — AQL semantic layer: derived containment relation, overlays, opt-in enforcement
 
 - **Status:** Accepted, 2026-08-22.
-- **Introduces:** [REQ-160](../specifications/aql.md#req-160--aql-containment-admissibility-relation) / [REQ-161](../specifications/aql.md#req-161--aql-semantic-and-portability-lint). **Amends:** [REQ-109](../specifications/aql.md#req-109--aql-static-lint) (Layer 2 gains the REQ-161 check groups; the out-of-scope list narrows to version-predicate *value* semantics — predicate presence is REQ-161's).
+- **Introduces:** [REQ-160](../specifications/aql.md#req-160--aql-containment-admissibility-relation) / [REQ-161](../specifications/aql.md#req-161--aql-semantic-and-portability-lint). **Amends:** [REQ-109](../specifications/aql.md#req-109--aql-static-lint) (Layer 2 gains the semantic lint's check groups; the out-of-scope list narrows to version-predicate *value* semantics — predicate presence is the semantic lint's).
 - **Related:** [ADR 0007](0007-aql-antlr-grammar-profile.md) (the permissive grammar profile this layer sits above); [REQ-048](../specifications/reference-model.md#req-048--rm-meta-model-introspection-surface) (the `rminfo` class graph it consumes); [REQ-120](../specifications/reference-model.md#req-120--rm-identifier-parsing-and-derivation) (the canonical HRID parser it delegates to).
 
 ## Context
@@ -39,8 +39,8 @@ pinned BMM, extended by overlay data, consumed opt-in — and keep every existin
 contract unchanged.**
 
 - **Derived, not hand-written.** The relation (REQ-160, `openehr/aql/contain`) is computed from
-  `rminfo` at first use (memoized) — the reachability rules themselves are REQ-160
-  § Reachability semantics, not restated here. The decision this bullet records is *derivation
+  `rminfo` at first use (memoized) — the reachability rules themselves are its
+  *Reachability semantics*, not restated here. The decision this bullet records is *derivation
   over generation*: no new code generation; a `bmmgen`-emitted table is the rejected
   alternative, revisited only if initialization cost measurably matters.
 - **BMM core + overlay edges.** Facts the BMM cannot express — for example the `EHR` root's
@@ -56,14 +56,14 @@ contract unchanged.**
   source where one exists → **Warning**; engine-capability difference → out of scope for the default checks, deferred to
   per-engine profiles. Error-on-impossible is a documented SDK position on that open
   specification gap, not enforcement of spec text; the flagging policy is conservative and owned by
-  REQ-161 § Flagging policy — an unknown name raises the `aql_unknown_rm_class` Warning, never
+  that requirement's *Flagging policy* — an unknown name raises the `aql_unknown_rm_class` Warning, never
   silence and never an Error.
 - **Row semantics stay out of scope.** The result-shape question for sibling multiplicity is
   unresolved at specification level; the layer may carry one conservative advisory Warning and
   must never adjudicate, deduplicate, or refuse a row shape.
 - **Enforcement is opt-in; nothing existing tightens.** The parser keeps accepting everything
   the grammar profile admits (a linter must read foreign, broken queries); `Builder.Build`
-  keeps its exact validation set; the semantic checks run as additional lint findings (REQ-161)
+  keeps its exact validation set; the semantic checks run as additional lint findings
   and an explicit builder verification entry point (REQ-161). EHRbase remains a first-class
   target: an RM-valid query that runs on EHRbase must never draw an Error from the default
   relation.

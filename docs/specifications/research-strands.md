@@ -153,7 +153,7 @@ Resolved by [ADR 0020](../adr/0020-cassette-recording-har.md); codified in [conf
 **Question:** is the RM meta-model introspection surface ([REQ-048](reference-model.md#req-048--rm-meta-model-introspection-surface)) right to report a `P_BMM_INTERFACE` class as abstract, even though the pinned BMM sets no `is_abstract` flag on it?
 And is the missing flag an upstream BMM defect for this SDK to raise under [REQ-041](reference-model.md#req-041--pinned-bmm-sources)?
 
-**Why it's open:** six classes in REQ-048's universe carry no `is_abstract` flag: `MEASUREMENT_SERVICE`, `TERMINOLOGY_SERVICE`, `OPENEHR_CODE_SET_IDENTIFIERS`, `OPENEHR_TERMINOLOGY_GROUP_IDENTIFIERS`, and — the sharp cases — `CODE_SET_ACCESS` and `TERMINOLOGY_ACCESS`, which are `P_BMM_INTERFACE` declarations the generator renders as Go **interfaces**.
+**Why it's open:** six classes in the introspection surface's class universe carry no `is_abstract` flag: `MEASUREMENT_SERVICE`, `TERMINOLOGY_SERVICE`, `OPENEHR_CODE_SET_IDENTIFIERS`, `OPENEHR_TERMINOLOGY_GROUP_IDENTIFIERS`, and — the sharp cases — `CODE_SET_ACCESS` and `TERMINOLOGY_ACCESS`, which are `P_BMM_INTERFACE` declarations the generator renders as Go **interfaces**.
 Nothing can instantiate a Go interface, so the surface reports "not abstract" for a class that is unquestionably not instantiable, and a concrete-descendant expansion hands it back.
 REQ-041 settles the immediate behaviour — the BMM wins, the SDK reports the flag verbatim, and REQ-048 says so normatively — but it does not settle whether the *question* is the right one.
 

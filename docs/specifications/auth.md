@@ -367,7 +367,7 @@ The code exchange and the refresh verify the ID token they receive with it (§ R
 - **Verify before claims:** the SDK **MUST** verify the signature before it trusts any claim; the claim checks read only the verified payload.
 - **Claims:** `iss` **MUST** equal the configured issuer exactly, with no URL normalisation (OIDC Core §3.1.3.7), and `aud` **MUST** contain the client ID.
   When the token carries `azp`, it **MUST** equal the client ID.
-  When `aud` lists any other audience, the token **MUST** be rejected unless each of them is in the caller's trusted set, empty by default (OIDC Core 1.0 §3.1.3.7 step 3), or the trusted-project rule below accepts it.
+  When `aud` lists any other audience, the token **MUST** be rejected unless each of them is in the caller's trusted set, empty by default (step 3 of the same OIDC Core 1.0 section), or the trusted-project rule below accepts it.
   A token without `exp`, or without a non-empty string `sub`, **MUST** be rejected, since OIDC Core 1.0 §2 requires both claims.
   A token **MUST** be rejected when its `exp` lies the clock-skew allowance or more before the validation time, or when its `nbf` or `iat`, if present, lies more than the allowance after it.
   The allowance **SHOULD** be 30 seconds, so a small clock difference between the SDK and the authorization server does not refuse a valid token.
@@ -416,7 +416,7 @@ On refresh failure:
   The calls that share it get the same outcome, the held token included when a transient failure leaves it to be served.
 - In `auth/smart` the refresh request **MUST NOT** be ended by the context of the call that started it, so a refresh token the server has already rotated is installed and reported to the `WithTokenChange` hook even when that call gives up.
   The request runs for at most 30 seconds.
-  A call whose context ends before the refresh answers returns at once, with the error [idiom.md § Concurrency (REQ-026)](idiom.md#concurrency-req-026) gives it, and the other calls get the refresh's own result; REQ-026 also covers a panic in the refresh.
+  A call whose context ends before the refresh answers returns at once, with the error [idiom.md § Concurrency (REQ-026)](idiom.md#concurrency-req-026) gives it, and the other calls get the refresh's own result; that section also covers a panic in the refresh.
   A refresh whose goroutine exits without an answer (`runtime.Goexit`) ends as a transient failure.
 
 If no `refresh_token` is available (the deployment did not grant one), the `TokenSource` **MUST** return an error matching `auth.ErrReauthRequired`, so the consumer restarts the launch flow.
@@ -539,11 +539,11 @@ A source without a JWKS **MUST** fail such an exchange with `auth.ErrInvalidConf
 Any ID-token failure at the exchange **MUST** surface as an `*auth.ExchangeError` whose sentinel is `auth.ErrTokenExchangeFailed`, wrapping the cause so its § REQ-062 class (`auth.ErrJWKSValidationFailed`, `auth.ErrInvalidConfig` or the key-set fetch error) stays reachable with `errors.Is`.
 A code exchange whose response carries no `refresh_token` **MUST NOT** keep a refresh token from an earlier session.
 The verified claims **MUST** be returned on `TokenResponse.IDTokenClaims`, and `LaunchContextFromTokenResponse` **MUST** use them without validating again.
-Given an `id_token` without verified claims, it **MUST** validate that token itself as § REQ-062 describes, with the nonce, signing algorithms, trusted audiences and trusted project its caller passes.
+Given an `id_token` without verified claims, it **MUST** validate that token itself as [*ID-token verification*](#id-token-verification) describes, with the nonce, signing algorithms, trusted audiences and trusted project its caller passes.
 
 A refresh response that carries an `id_token` **MUST** be validated the same way except for the nonce.
-When the source has verified an earlier ID token and has not been signed out with `Revoke` since (§ REQ-063 *Revocation*), the new one **MUST** carry that token's `iss` and `sub` (OpenID Connect Core 1.0 §12.2).
-Unless the source names a trusted project (§ REQ-062), the new one **MUST** also list the same audiences in `aud`, in any order (OpenID Connect Core 1.0 §12.2; RFC 7519 gives `aud` no order).
+When the source has verified an earlier ID token and has not been signed out with `Revoke` since ([*Revocation*](#revocation)), the new one **MUST** carry that token's `iss` and `sub` (OpenID Connect Core 1.0 §12.2).
+Unless the source names a trusted project ([*ID-token verification*](#id-token-verification)), the new one **MUST** also list the same audiences in `aud`, in any order (the same OpenID Connect Core 1.0 section; RFC 7519 gives `aud` no order).
 With a trusted project the set is not compared, since a client that registers between the sign-in and the refresh joins it; the new token meets the trusted-project rule as any other does.
 A failure to verify that ID token **MUST** fail the refresh with an error that matches `auth.ErrRefreshFailed` and the failure's own § REQ-062 class: `auth.ErrJWKSValidationFailed` for a token refused on its own content, otherwise `auth.ErrInvalidConfig` or the key-set fetch error.
 The source **MUST** then keep its previous access and refresh tokens, including when the refresh was forced by `Reauth`.
@@ -839,7 +839,7 @@ The discovery cache **MUST**:
   When the response declares none, a default TTL applies, which **SHOULD** be 15 minutes, so a change a Platform makes to its document reaches its clients within that time.
 - Honour `ETag` / `If-None-Match` for conditional refresh: a `304 Not Modified` to a conditional request renews the cached entry's TTL from the TTL the `304` declares, or the default when it declares none, without replacing the body, and a `304 Not Modified` to a request without `If-None-Match` is a failed fetch ([§ Refresh API](#refresh-api)).
 - Coalesce concurrent resolution attempts as [idiom.md § Concurrency (REQ-026)](idiom.md#concurrency-req-026) says, which also gives the error of a caller whose own context ends: one caller fetches and the others wait.
-  A failure that only the starting caller's context caused, or a panic in the fetch or in the `Cache` call that records its result, each part of the attempt REQ-026 names, **MUST NOT** make the resolver write or drop the cached entry, since it says nothing about the Platform.
+  A failure that only the starting caller's context caused, or a panic in the fetch or in the `Cache` call that records its result, each part of the attempt that section names, **MUST NOT** make the resolver write or drop the cached entry, since it says nothing about the Platform.
 - Key every entry by the Platform base URL the caller resolved, never by the document's `issuer` ([ADR 0023](../adr/0023-smart-platform-base-url-and-oidc-issuer.md)).
   A cached catalog whose `BaseURL` is not the base URL it is found under **MUST** be treated as absent: the resolver fetches with a plain request, as on a miss, and the result replaces the entry.
 - Return a fresh cached catalog only once it passes the calling resolver's REQ-072 checks and those *Trust posture* checks that send no request (the issuer, the Platform base URL and the auth endpoints' `https` scheme), because one `Cache` may serve resolvers built with different options.
