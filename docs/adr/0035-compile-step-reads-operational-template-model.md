@@ -43,7 +43,7 @@ Which reader feeds the compile step decides the public surface of `openehr/templ
    `rminfo` is generated, imports only the standard library and reads no BMM at run time ([REQ-048](../specifications/reference-model.md#req-048--rm-meta-model-introspection-surface)).
 3. **Lookup runs on the compiled template.**
    `Compiled.NodeAt` looks up the exact AQL path the compile wrote, and `Compiled.Resolve` and `Compiled.ValidatePath` walk the tree along a path `template.ParsePath` reads ([REQ-111 § Path lookup](../specifications/clinical-modeling.md#path-lookup)).
-   Two nodes under different attributes that share an AQL path fail the compile ([REQ-111 § Reading the model](../specifications/clinical-modeling.md#reading-the-model)).
+   Two nodes under different attributes that share an AQL path fail the compile ([*Reading the model*](../specifications/clinical-modeling.md#reading-the-model)).
 4. **Placement.**
    The engine lives in `internal/templatecompile`.
    `openehr/templatecompile` re-exports its types by type alias (`Compiled`, `CompiledNode`, `CompiledAttribute`, `ResolveOption`) and its sentinels `ErrInvalidInput` and `ErrPathNotFound` as the same values, beside a `Compile` whose functional options keep the engine's option struct off the public surface.
