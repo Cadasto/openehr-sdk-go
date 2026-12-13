@@ -373,22 +373,24 @@ check tests-gained "$r" ok
 
 # 36 - a retired requirement has no map row: `retired` and the old word
 #      `deprecated` are out of the implementation vocabulary, and a row whose
-#      number retired-requirements.md lists is refused, so no number is reused.
+#      number docs/archive.md lists in a row's first cell is refused, so no
+#      number is reused; a number the row names as a successor is not.
 r="$(new_case impl-retired)"
 sed -i 's/^    implementation: landed$/    implementation: retired/' "$r/docs/specifications/traceability.yaml"
 check impl-retired "$r" fail "invalid implementation 'retired'"
 r="$(new_case impl-deprecated)"
 sed -i 's/^    implementation: landed$/    implementation: deprecated/' "$r/docs/specifications/traceability.yaml"
 check impl-deprecated "$r" fail "invalid implementation 'deprecated'"
+_archive_head='# Archive\n\n## Requirements\n\n| ID | Title | Archived | Why | Replaced by |\n|---|---|---|---|---|\n'
 r="$(new_case retired-number-reused)"
-printf '# Retired requirements\n\n## REQ-001 — Alpha\n\nWithdrawn.\n' > "$r/docs/specifications/retired-requirements.md"
-check retired-number-reused "$r" fail "REQ-001: listed in retired-requirements.md"
+printf "${_archive_head}"'| REQ-001 | Alpha | 2026-01-01 | withdrawn | — |\n' > "$r/docs/archive.md"
+check retired-number-reused "$r" fail "REQ-001: listed in docs/archive.md"
 r="$(new_case never-used-number-reused)"
-printf '# Retired requirements\n\n## REQ-999 — Other\n\nWithdrawn.\n\n## Numbers never used\n\nREQ-001 was released unused.\n' \
-  > "$r/docs/specifications/retired-requirements.md"
-check never-used-number-reused "$r" fail "REQ-001: listed in retired-requirements.md"
+printf "${_archive_head}"'| REQ-999 | Other | 2026-01-01 | withdrawn | — |\n|REQ-001| — | 2026-01-01 | number released unused | — |\n' \
+  > "$r/docs/archive.md"
+check never-used-number-reused "$r" fail "REQ-001: listed in docs/archive.md"
 r="$(new_case retired-other-number)"
-printf '# Retired requirements\n\n## REQ-999 — Other\n\nWithdrawn; REQ-001 holds its rule.\n' > "$r/docs/specifications/retired-requirements.md"
+printf "${_archive_head}"'| REQ-999 | Other | 2026-01-01 | folded into REQ-001 | REQ-001 |\n' > "$r/docs/archive.md"
 check retired-other-number "$r" ok
 
 # 37 - a CRLF traceability.yaml is otherwise current: spec-check accepts it,

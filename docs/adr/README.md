@@ -13,8 +13,8 @@ Open decisions (those that would be ADRs once resolved) live in this repo as **r
 An ADR's status runs `proposed`, then `accepted`.
 An accepted ADR is amended in place: its stale part is rewritten to the current state, and one `**Amended:** <date>: <what changed>` bullet sits beside its **Status:** line, updated by each later amendment.
 An ADR is superseded when another ADR or a specification section takes over its whole decision, and withdrawn when the decision goes with nothing in its place.
-Either way its file is deleted, and an entry in [superseded.md](superseded.md) says where the decision lives now, or that it was withdrawn.
-ADR numbers are never reused: a new ADR takes the next number above the highest in the index or in [superseded.md](superseded.md).
+Either way its file is deleted, and a row in the [archive](../archive.md#decisions) says where the decision lives now, or that it was withdrawn.
+ADR numbers are never reused: a new ADR takes the next number above the highest in the index or in the [archive](../archive.md#decisions).
 A new ADR records only a decision no ADR or specification section covers; the **Amends:** lines of earlier ADRs that name another ADR, such as [ADR 0034](0034-sdk-authored-root-schemas.md)'s, predate this rule.
 
 ## Index

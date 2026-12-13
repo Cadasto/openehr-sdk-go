@@ -96,14 +96,14 @@ To change a title, a canonical link, the spec stability or the implementation st
 | REQ-177 | Template representations | [wire.md](wire.md#req-177--template-representations) | draft | landed |
 <!-- END GENERATED: registry -->
 
-**Impl.** column: `landed` (code + tests), `partial` (subset), `planned` (spec only). A retired requirement has no row; [retired-requirements.md](retired-requirements.md) lists it.
+**Impl.** column: `landed` (code + tests), `partial` (subset), `planned` (spec only). A retired requirement has no row; the [archive](../archive.md#requirements) lists it.
 
 ---
 
 ## Numbering policy
 
-A new requirement takes the **next number above the highest in the registry or in [retired-requirements.md](retired-requirements.md)**, whatever its topic.
+A new requirement takes the **next number above the highest in the registry or in the [archive](../archive.md#requirements)**, whatever its topic.
 The number carries no topic meaning; the canonical link says where the requirement belongs.
 
 Identifiers are stable once published: never renumbered and never reused.
-A retired requirement, or a number released without becoming one, is listed in [retired-requirements.md](retired-requirements.md) and nowhere else.
+A retired requirement, or a number released without becoming one, is listed in the [archive](../archive.md#requirements) and nowhere else.
