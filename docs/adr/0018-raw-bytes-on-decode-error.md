@@ -10,7 +10,7 @@ date: 2026-08-30
 
 - **Status:** Accepted, 2026-08-30.
 - **Introduces:** [REQ-151](../specifications/transport.md#req-151--typed-2xx-decode-failure) (the typed 2xx decode failure and its `Body` field). **Amends:** —
-- **Related:** [ADR 0022](0022-canonical-json-encoding-json-v2.md) (its "no strict-number knob" posture, which this decision follows); [REQ-093](../specifications/transport.md#req-093--openehr-error-envelope-mapping) (the PHI-safe error-surface discipline, the `WithRawErrorBodies` opt-in this decision deliberately does *not* extend, and the `WithMaxResponseBody` cap it relies on); [REQ-052](../specifications/wire.md#req-052) (the encode-only refusal sentinel, decided in § REQ-052, not here); [REQ-094](../specifications/transport.md#req-094--prefer-response-shape-negotiation) (cross-reference only: REQ-094 owns `ehr.Create`'s empty/null-body arm, a typed `NoRepresentationError`, while this ADR's primitive types only the decode-failure arm).
+- **Related:** [ADR 0022](0022-canonical-json-encoding-json-v2.md) (its "no strict-number knob" posture, which this decision follows); [REQ-093](../specifications/transport.md#req-093--openehr-error-envelope-mapping) (the PHI-safe error-surface discipline, the `WithRawErrorBodies` opt-in this decision deliberately does *not* extend, and the `WithMaxResponseBody` cap it relies on); [REQ-052](../specifications/wire.md#req-052) (the encode-only refusal sentinel, decided there, not here); [REQ-094](../specifications/transport.md#req-094--prefer-response-shape-negotiation) (cross-reference only: it owns `ehr.Create`'s empty/null-body arm, a typed `NoRepresentationError`, while this ADR's primitive types only the decode-failure arm).
 
 ## Context
 
@@ -22,8 +22,8 @@ against the response-size cap — become unrecoverable at the exact moment a cal
 them: a body that did not parse is a body someone has to look at.
 
 The write-result contract (REQ-094) recorded
-this as a blocker rather than solving it. It typed the write side (`NoRepresentationError`,
-REQ-094) but deferred `ehr.Create`'s committed-but-unusable arm *because* EHR creation decodes
+this as a blocker rather than solving it. It typed the write side (`NoRepresentationError`)
+but deferred `ehr.Create`'s committed-but-unusable arm *because* EHR creation decodes
 through this same shared path: typing one arm of a shared decode while the shared decode itself
 stays untyped would have put the taxonomy in the wrong layer.
 
@@ -36,7 +36,7 @@ The question is a one-way door in both directions. Attaching by default and gati
 every consumer that came to rely on the field. Gating first and un-gating later is safe but ships
 a default that still loses the payload — which is the defect this work exists to close.
 
-It is also not obviously the same question REQ-093 already answered. REQ-093 deliberately gates
+It is also not obviously the same question REQ-093 already answered. It deliberately gates
 non-2xx response bodies behind `transport.WithRawErrorBodies(true)`, on the grounds that openEHR
 error envelopes routinely carry patient identifiers and clinical narrative. A rule that says
 "raw bodies are opt-in" would, read mechanically, cover this case too.
@@ -61,7 +61,7 @@ is no opt-in knob, and `WithRawErrorBodies` does not gate it.**
   many bytes `Client.Do` reads, and the error can never carry more than the transport was already
   willing to read. On the default, or on any explicit positive limit, `Body` therefore introduces
   no ceiling the caller has not already chosen, and a consumer who wants a smaller one tightens
-  that existing option rather than reaching for a new knob. REQ-093 also documents a **negative**
+  that existing option rather than reaching for a new knob. The same requirement also documents a **negative**
   value as an escape hatch that disables the cap outright for trusted backends; for such a client
   there is no ceiling to inherit, and the retention consequence of that combination is stated in
   Consequences rather than glossed over here.
@@ -103,8 +103,8 @@ is no opt-in knob, and `WithRawErrorBodies` does not gate it.**
   direction the evidence supports.
 - **`transport.DecodeError` becomes the taxonomy's shared primitive.** With it in place,
   REQ-094's deferred `ehr.Create` decode-failure arm is typed by REQ-151 without routing EHR
-  creation through the write-result contract. `ehr.Create`'s empty/null-body arm stays REQ-094's
-  own, a typed `NoRepresentationError`.
+  creation through the write-result contract. `ehr.Create`'s empty/null-body arm stays the
+  write-result contract's own, a typed `NoRepresentationError`.
 
 ## Alternatives considered
 
