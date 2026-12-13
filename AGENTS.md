@@ -135,9 +135,9 @@ Host Go `1.27.x` is the fast path; the Makefile auto-routes through a Docker dev
 
 **Agent tooling:**
 
-- **Code intelligence:** for Go symbol questions run `gopls` in the shell from the checkout or worktree being changed. codebase-memory-mcp, when installed, answers questions about `main` only ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
+- **Code intelligence:** for Go symbol questions run `gopls` in the shell from the checkout or worktree being changed. ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
 - **Claude Code hook:** [`.claude/settings.json`](.claude/settings.json) runs [`.claude/hooks/goformat-on-save.sh`](.claude/hooks/goformat-on-save.sh) (gofumpt and goimports, skipping `*_gen.go`) on each `*.go` file a **Write** or **Edit** touches; `make fmt` is the full-tree pass.
-- **Plugins:** the repository enables none; each is a per-user install. The workflow here assumes go-coding, sdd, superpowers, gopls-lsp, pr-review-toolkit, feature-dev and claude-md-management, and draws on openehr-assistant and codebase-memory-mcp where installed ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
+- **Plugins:** the repository enables none; each is a per-user install. The workflow here assumes go-coding, sdd, superpowers, gopls-lsp, pr-review-toolkit, feature-dev and claude-md-management, and draws on openehr-assistant where installed ([ai-workflow.md § Recommended tooling](docs/ai-workflow.md#recommended-tooling-claude-code--cursor)).
 - **Local config:** personal permission grants go in the gitignored `.claude/settings.local.json`; never add a `permissions` block to the checked-in `.claude/settings.json`.
 
 ## openEHR knowledge
