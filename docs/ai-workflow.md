@@ -40,7 +40,7 @@ Pair with the gopls-lsp plugin for code intelligence (defs/refs/rename/vulncheck
 
 ## openEHR ground truth (MCP / skills)
 
-This repo is an openEHR workspace. Before guessing an RM path, terminology code, or ITS-JSON shape, look it up with the openehr-assistant plugin. Load its skills with the Skill tool (`openehr-assistant:<name>`) and type its commands as `/<name>`:
+This repo is an openEHR workspace. Before guessing an RM path, terminology code, or ITS-JSON shape, look it up with the openehr-assistant plugin, a per-user install the repository does not enable. Without it, read the pinned contracts listed in [AGENTS.md § openEHR knowledge](../AGENTS.md#openehr-knowledge), which outrank the plugin's general answer anyway. Load its skills with the Skill tool (`openehr-assistant:<name>`) and type its commands as `/<name>`:
 
 | Skill / command | Use when |
 |---|---|
@@ -111,15 +111,20 @@ An example change is done, beyond `make ci` and `make docs-check`, when:
 ## Review
 
 **Findings live in the branch's findings file** (one per branch, in the clone's git directory; `sdd-pr`
-writes it) and,
-on a pull request, in its inline threads, one summary per pass and the suggestion comments, which
-`sdd-pr` keeps in step. Three severities, by harm: critical and important about the change are resolved before
-merge and get inline threads; one about code or a document the change did not touch keeps its severity, marked
-`outside`, blocks nothing, is fixed here when the fix is small, else carried by the close-out; suggestions never block, at most five per reviewer per pass, and after merge `/sdd-triage --backlog` carries them to
-`docs/backlog.md`, kept at about 40 lines. A suggestion names an input and a weaker result and outlives the change; taste (naming,
-wording, style) never does, and wrong behaviour is never a suggestion. A slip in a document the branch wrote is a fix, not a finding. Every critical or important
-finding carries evidence. A claim of wrong code behaviour is settled by running it, or by a named input,
-then graded by its harm; a missing specification sentence never lowers it. Nothing else about findings is
+writes it) and, on a pull request, in its inline threads, one summary per pass and the suggestion
+comments, which `sdd-pr` keeps in step. Three severities, by harm:
+
+- **Critical and important** about the change are resolved before merge and get inline threads.
+- **One about code or a document the change did not touch** keeps its severity, marked `outside`, and
+  blocks nothing. It is fixed here when the fix is small, else carried by the close-out.
+- **Suggestions** never block, at most five per reviewer per pass. After merge `/sdd-triage --backlog`
+  carries them to `docs/backlog.md`, kept at about 80 entries ([AGENTS.md § Spec-driven workflow](../AGENTS.md#spec-driven-workflow-agents)).
+  A suggestion names an input and a weaker result and outlives the change; taste (naming, wording, style)
+  never does, and wrong behaviour is never a suggestion.
+
+A slip in a document the branch wrote is a fix, not a finding. Every critical or important finding
+carries evidence. A claim of wrong code behaviour is settled by running it, or by a named input, then
+graded by its harm; a missing specification sentence never lowers it. Nothing else about findings is
 posted, the pull request's body included.
 
 **The canonical review request.** A reviewer that loads the SDD plugin runs `/sdd-review --pr <N>`. One

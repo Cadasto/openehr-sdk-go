@@ -105,7 +105,7 @@ go run ./cmd/examples/ehr_create
 
 Packages: `smart/discovery`, `transport`, `openehr/client/ehr`. For the same
 call made through `sandbox.Backend` as the transport, see
-[quick-start Path B](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/quick-start.md).
+[quick-start Path B](https://github.com/cadasto/openehr-sdk-go/blob/main/docs/quick-start.md#path-b--rest-client-live-or-mocked-backend).
 
 ## The rest of the catalogue
 

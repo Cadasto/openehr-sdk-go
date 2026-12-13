@@ -24,7 +24,7 @@ Cadasto or the reseller for your region. This site carries no form of its own.
 
 Bugs, questions about the SDK, and pull requests belong in
 [cadasto/openehr-sdk-go](https://github.com/cadasto/openehr-sdk-go).
-[Contributing](contributing.md) is the short path to building and testing it.
+[Contributing](contributing.md) points to the guide for building and testing it.
 
 ## Company
 

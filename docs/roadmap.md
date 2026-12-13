@@ -87,7 +87,7 @@ Everything below is `Partial`, `Planned`, `In delivery` or `Deferred`. Gaps that
 ### Open probe modes (REQ-082)
 
 REQ-082 aims for every backend-facing probe to run in Sandbox, Cassette and Live mode, with the runner serving Cassette recordings the probes capture themselves ([conformance.md § REQ-082](specifications/conformance.md#req-082--runnability)).
-Today the runner, the recorder and replayer, `cmd/probe-record` and five recordings have landed, but the recordings are keyed by scenario and replay in their own tests.
+Today the runner, the recorder and replayer, `cmd/probe-record` and ten recordings (eight from EHRbase, two from FerroEHR) have landed, but the recordings are keyed by scenario and replay in their own tests.
 A mode missing from a backend-facing entry is open work, not a defect in the probe.
 Tracked by name:
 
@@ -104,7 +104,7 @@ Tracked by name:
 | Target | Status | Notes |
 |---|---|---|
 | EHRbase CDR | **Partial** | The WebTemplate export and the FLAT codec are checked against EHRbase's own references (PROBE-075, PROBE-086), and its admin helpers (`PurgeTemplates`) are deployment extensions (REQ-099), but ratification against a running deployment is open (stage 5) |
-| FerroEHR | **Partial** | A Live probe target named by `OPENEHR_LIVE_FERROEHR`, with its credential in `OPENEHR_LIVE_FERROEHR_BASIC`, opt-in and not run in CI; no Live snapshot is recorded yet |
+| FerroEHR | **Partial** | A Live probe target named by `OPENEHR_LIVE_FERROEHR`, with its credential in `OPENEHR_LIVE_FERROEHR_BASIC`, opt-in and not run in CI; two recordings from FerroEHR 5.0.0 replay in `make test` ([`testkit/recordings/ferroehr/`](../testkit/recordings/ferroehr/)) |
 | Better Platform | **Deferred** | No Live probe target, and the Web Template export emits EHRbase ids (`blood_pressure`), not the Better camelCase variant ([ADR 0014](adr/0014-webtemplate-reference-implementation-lock.md)) |
 | Any ITS-REST 1.1.0 CDR | **Partial** | The clients target the vendored [`resources/its-rest/`](../resources/its-rest/README.md) pin, with conformance asserted in Sandbox, not yet against a live third-party CDR |
 | Static / non-discovering backend | **Landed** | Build a `discovery.ServiceCatalog` by hand, since there is no base-URL parameter (REQ-070); see [quick-start.md](quick-start.md) |

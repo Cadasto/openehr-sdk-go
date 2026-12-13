@@ -4,7 +4,7 @@
 
 ## Before you start
 
-1. **Read [`AGENTS.md`](AGENTS.md)**, the 1-page entry point for every contributor and AI agent. It covers the spec-driven workflow, the building-block independence rule, and where the normative contract lives.
+1. **Read [`AGENTS.md`](AGENTS.md)**, the entry point for every contributor and AI agent. It covers the spec-driven workflow, the building-block independence rule, and where the normative contract lives.
 2. **Check [`docs/specifications/`](docs/specifications/)**, the source of truth for what the SDK must do. Expect RFC-2119 keywords, REQ/PROBE/STRAND identifiers, and traceability.
 3. **Read [`docs/roadmap.md`](docs/roadmap.md)** to see what has landed and what is planned. If your contribution overlaps with a plan in [`docs/plans/`](docs/plans/), coordinate via the issue tracker first.
 
@@ -91,13 +91,24 @@ make fmt     # gofumpt + goimports
 
 The scripts behind several targets need bash 4 or later, and `make spec-check` needs GNU sed and Python 3.11 or later. macOS ships bash 3.2, BSD sed and Python 3.9, so on a Mac run `brew install bash gnu-sed python` once; Homebrew's bash and `python3` come first on `PATH`, and the scripts find GNU sed as `gsed`. `make doctor` shows the make, bash, sed and `python3` it will use.
 
+### The documentation site
+
+The site at [cadasto.github.io/openehr-sdk-go](https://cadasto.github.io/openehr-sdk-go/) is built from `pages/` with MkDocs. Both targets need Docker:
+
+```bash
+make docs-serve   # preview on http://127.0.0.1:8000
+make docs-check   # the strict build plus the output assertions
+```
+
+CI runs `make docs-check` on every pull request that changes the site or a file the check reads, such as `mkdocs.yml`, `CHANGELOG.md` or the Makefile, and `docs-site.yml` deploys the site from `main` to GitHub Pages. Brand files come from [Cadasto/docs-theme](https://github.com/Cadasto/docs-theme) at the commit named in `sources.json`; do not edit the fetched CSS or `overrides/home.html`.
+
 ### Hooks and IDE integration
 
 Nothing runs on commit, so run `make lint` yourself before opening a PR. If you use Claude Code, its format-on-save hook is described in [AGENTS.md § Tooling & workflow](AGENTS.md#tooling--workflow).
 
 ## Code style
 
-The detailed, normative idiom spec is [`docs/specifications/idiom.md`](docs/specifications/idiom.md). It covers context propagation, `*http.Client` injection, functional options, generics-no-reflection, error wrapping / typed errors, concurrency, and imports & naming; public-API stability is [`module-layout.md` § REQ-004](docs/specifications/module-layout.md#req-004--semantic-versioning). Commit conventions are in [AGENTS.md § Code style and conventions](AGENTS.md#code-style-and-conventions), and the format and lint commands in [§ Tooling & workflow](AGENTS.md#tooling--workflow). Read those first. The points below trip up most PRs:
+The detailed, normative idiom spec is [`docs/specifications/idiom.md`](docs/specifications/idiom.md). It covers context propagation, `*http.Client` injection, functional options, generics-no-reflection, error wrapping / typed errors, concurrency, and imports & naming; public-API stability is [`module-layout.md` § REQ-004](docs/specifications/module-layout.md#req-004--semantic-versioning). Commit conventions are in [AGENTS.md § Git and pull requests](AGENTS.md#git-and-pull-requests), and the format and lint commands in [§ Tooling & workflow](AGENTS.md#tooling--workflow). Read those first. The points below trip up most PRs:
 
 - **Building-block independence (REQ-013)**: the openEHR building-block packages and the AQL blocks are usable standalone, with no `transport/` or `auth/` import. The exact package set and each package's import rule are in the table in [`docs/specifications/module-layout.md` § REQ-013](docs/specifications/module-layout.md#req-013--building-block-independence).
 - **No reflection** beyond the exceptions in [idiom.md § API conventions](docs/specifications/idiom.md#api-conventions): `_type` dispatch goes through the type registry, and generics are fine.

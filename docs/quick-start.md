@@ -12,7 +12,7 @@ Get from zero to a working import in a few minutes. This guide is for applicatio
 
 | Requirement | Notes |
 |---|---|
-| **Go 1.27.x** | Matches `go.mod` (minimum `1.27.0`). Host Go is the fast path for `go run` and IDE tooling. |
+| **Go 1.27.0 or newer** | The minimum `go.mod` states. Contributors use the current 1.27.x patch; host Go is the fast path for `go run` and IDE tooling. |
 | **Make** (optional) | Recommended for contributors and CI-parity checks (`make ci`). |
 | **An openEHR backend** (optional) | Only needed for live REST calls. Every bundled example runs offline: the REST ones use a fake backend in the same process. |
 
@@ -191,7 +191,7 @@ created, meta, err := ehr.Create(ctx, c)
 
 ## Idioms to remember
 
-Every public API follows these rules, and code that breaks them usually ends up working against the SDK.
+Every network-facing API follows these rules, and code that breaks them usually ends up working against the SDK.
 
 | Rule | Why |
 |---|---|
