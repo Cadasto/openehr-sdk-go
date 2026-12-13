@@ -216,7 +216,7 @@ There `encoding/xml` refuses invalid UTF-8 and a character reference past U+10FF
 Decode preserves the distinction: `"mappings": []` decodes to a non-nil, empty `[]TermMapping`, while `"mappings": null` and an absent `mappings` key both decode to a nil slice — REQ-112's `Mappings_valid` floor check (`ValidateRM` and its typed sugars) depends on exactly this nilness to flag a present-but-empty list.
 Re-encode is where the distinction is lost: `omitempty` treats a nil and a non-nil-but-empty slice alike, so all three inputs re-encode to the same absent-key wire form.
 A caller needing the *wire-level* distinction (the post-decode nilness is already available) reads JSON-key presence at the decode boundary itself: the codecs' report of missing members ([§ REQ-175](#req-175--missing-members-on-decode)) lists mandatory members only, and `mappings` is optional.
-Canonical XML, which cannot carry an empty list, reports the members a document sends without a value (§ REQ-175 *Sent without a value*), and canonical JSON has no such report.
+Canonical XML, which cannot carry an empty list, reports the members a document sends without a value ([*Sent without a value*](#sent-without-a-value)), and canonical JSON has no such report.
 `omitempty` is intentionally unchanged: emitting `[]` would be RM-invalid (`Mappings_valid`), and emitting `null` is a spelling nothing needs.
 
 #### Typed-nil in an optional polymorphic slot
@@ -453,7 +453,7 @@ Unlike canonical JSON, whose member order is not a contract ([§ REQ-052](#req-0
   That acceptance covers optionals and containers only, and not a member typed by a generic parameter bound to an interface, which needs its `xsi:type` even when empty (above).
   A mandatory primitive whose empty value is illegal — `TERM_MAPPING.match`, whose `Character` type rejects `""` through `encoding.TextUnmarshaler` — refuses an empty or self-closing element on decode and an empty or multi-character value on encode, the rule § REQ-052 states for JSON.
   *Informative:* canonical XML cannot carry a present empty list, because a list is its repeated child elements and an empty one has none.
-  The item-structure lists canonical JSON writes as `[]` when present and empty (`ITEM_LIST.items`, `ITEM_TREE.items`, `ITEM_TABLE.rows`, [§ REQ-052](#req-052) *An absent mandatory member*) are therefore written as no element, and decode as absent.
+  The item-structure lists canonical JSON writes as `[]` when present and empty (`ITEM_LIST.items`, `ITEM_TREE.items`, `ITEM_TABLE.rows`, [*An absent mandatory member*](#an-absent-mandatory-member)) are therefore written as no element, and decode as absent.
   So a document read from canonical XML whose template requires such a list by its existence and gives it no member draws `required` there ([clinical-modeling.md § REQ-102](clinical-modeling.md#req-102--composition-validation) *An existence lower bound alone asks for no member*).
 - A single-valued member is sent without a value when its element carries `xsi:nil` set (`true` or `1`), whatever it holds, or, for a member of a primitive type, has no text, or XML whitespace only for a string.
   Decode **MUST** give such a member no value in every mode, unless `canxml.WithStringText` keeps the text of a member of a string type as the next bullet says:
@@ -689,12 +689,12 @@ The canonical-XML codec reads a `Hash` (`map[K]V`) member one entry per element,
 An entry whose key an earlier entry of the member holds is unmatched content: decode keeps the earlier entry, so by default it reads the member as if the repeat were absent, the report option reports the repeat's element as one item, and strict refuses it like unmatched content.
 In every mode, decode refuses an entry with no key, no key attribute or no language code with `canxml.ErrInvalidShape`, naming the entry's path and not its key.
 It does not model a `Hash` whose values are `Hash`es (RESOURCE_ANNOTATIONS `documentation`): by default it skips such an element, the report option reports the element as one item, and strict refuses it like unmatched content.
-It reads the content of a BMM `Any` member, the AOM 1.4 `EXPR_LEAF.item`, in the shape [clinical-modeling.md § REQ-176](clinical-modeling.md#req-176--adl-14-operational-template-model) gives it, so the item is not unmatched content, though what its own type does not read is; the AOM 1.4 `assumed_value`, `Any` in the BMM, has the type the schema gives it on each class that has one.
+It reads the content of a BMM `Any` member, the AOM 1.4 `EXPR_LEAF.item`, in the shape that clinical-modeling.md section gives it, so the item is not unmatched content, though what its own type does not read is; the AOM 1.4 `assumed_value`, `Any` in the BMM, has the type the schema gives it on each class that has one.
 
 A child element that repeats an earlier child of the same name under an attribute the Reference Model makes single-valued is unmatched content in the same way.
 Decode keeps the earlier child's value, so by default it reads the member as if the repeat were absent, the report option reports the repeat's element as one item, by its path, such as `/composition[1]/language[2]`, and nothing inside it, and strict refuses it with `canxml.ErrUnknownElement`.
 The child elements of a multi-valued attribute are its items ([§ REQ-056](#req-056)) and never a repeat, except an Octet list, such as `DV_MULTIMEDIA.data`, which canonical XML writes as one base64 element and which counts as single-valued here.
-An element that repeats an attribute is not well-formed and is refused in every mode ([§ REQ-056](#req-056)).
+An element that repeats an attribute is not well-formed and is refused in every mode ([*Duplicate attributes*](#duplicate-attributes)).
 Canonical JSON refuses a repeated member name in every mode instead ([§ REQ-052](#req-052)).
 
 #### Scope
@@ -743,9 +743,9 @@ A member is missing when the Reference Model the SDK pins makes the attribute ma
 | Format | A missing member |
 |---|---|
 | canonical JSON | the object has no member of that name, or holds `null` there |
-| canonical XML | the element has no child element of that name, and no XML attribute of that name where the ITS-XML schema carries the attribute as one (`archetype_node_id`, or the `code` of an AOM 1.4 `ARCHETYPE_TERM`), a child that § REQ-170 reads as unmatched content, one in a foreign namespace or a repeat, counting for none; or the child it has carries `xsi:nil` set (`true` or `1`); or the child is a primitive element with no text, or a string element with whitespace only, which carries no value, as [§ REQ-169](#req-169--interval-boundary-flag-defaults) reads an empty flag element. Under `canxml.WithStringText` a string element, empty or whitespace only, carries its text ([§ REQ-056](#req-056)). A number or boolean element written as whitespace fails as a primitive failure ([§ REQ-056](#req-056)) in every mode, and a `Character` of one space is a value. Canonical XML writes no element for an empty list ([§ REQ-056](#req-056)), so a mandatory list with no item is missing there, where canonical JSON's `[]` is present and empty |
+| canonical XML | the element has no child element of that name, and no XML attribute of that name where the ITS-XML schema carries the attribute as one (`archetype_node_id`, or the `code` of an AOM 1.4 `ARCHETYPE_TERM`), a child that § REQ-170 reads as unmatched content, one in a foreign namespace or a repeat, counting for none; or the child it has carries `xsi:nil` set (`true` or `1`); or the child is a primitive element with no text, or a string element with whitespace only, which carries no value, as [§ REQ-169](#req-169--interval-boundary-flag-defaults) reads an empty flag element. Under `canxml.WithStringText` a string element, empty or whitespace only, carries its text ([§ REQ-056](#req-056)). A number or boolean element written as whitespace fails as a primitive failure ([*Primitive failures and type discriminators*](#primitive-failures-and-type-discriminators)) in every mode, and a `Character` of one space is a value. Canonical XML writes no element for an empty list ([*Absent, empty and nil elements*](#absent-empty-and-nil-elements)), so a mandatory list with no item is missing there, where canonical JSON's `[]` is present and empty |
 
-Three kinds of attribute are never missing: one no serialization carries, the set [clinical-modeling.md § REQ-112 *Driver*](clinical-modeling.md#driver) leaves out (every function the model computes, and RESOURCE_DESCRIPTION `parent_resource`); the four interval boundary flags, which § REQ-169 gives a value when absent; and `_type` and `xsi:type`, which name no attribute.
+Three kinds of attribute are never missing: one no serialization carries, the set [clinical-modeling.md *Driver*](clinical-modeling.md#driver) leaves out (every function the model computes, and RESOURCE_DESCRIPTION `parent_resource`); the four interval boundary flags, which § REQ-169 gives a value when absent; and `_type` and `xsi:type`, which name no attribute.
 A member that carries a value is never missing, whatever the value, and the RM rules judge it ([clinical-modeling.md § REQ-112](clinical-modeling.md#req-112--template-less-reference-model-validation-floor)): an empty string in canonical JSON, a zero, an empty list or object, a bare `{"_type":"PARTY_SELF"}` and a `Hash` of `Hash`es, which canonical XML does not model, are present.
 Canonical XML has no spelling that tells an empty string from no value, so an empty string element is missing there, as the table says, unless `canxml.WithStringText` keeps it.
 
@@ -769,7 +769,7 @@ For canonical JSON that is the pointer the member would have in the input.
 For canonical XML it is the pointer the member has in the canonical-JSON form of the same instance, the n-th child element of a multi-valued attribute's name being its item at position n-1, so a consumer of either format hands the validators one list ([clinical-modeling.md § REQ-112 *Value-typed mandatory presence*](clinical-modeling.md#value-typed-mandatory-presence)).
 A pointer **MUST NOT** carry a value from the document: its segments are attribute names, positions and `Hash` keys.
 The pointer value **MUST** also give, without writing its text, the pointer of the value that holds the member and its own last reference token, unescaped, so a consumer can read the report as one tree and meet each shared parent once.
-The report option of § REQ-170 keeps its own path grammar; the two options are independent and may be combined.
+The unmatched-content report option keeps its own path grammar; the two options are independent and may be combined.
 
 #### Sent without a value
 
@@ -779,14 +779,14 @@ By default, an optional member so sent decodes as absent, and a mandatory one to
 The canonical-XML codec **MUST** offer a second decode option that passes every member the document sends without a value to a function the caller supplies, mandatory and optional alike, once each, while the decode carries on as by default and returns the same value as without the option.
 The function **MUST** receive the member's JSON Pointer, as under *Identification*, and which form the member took, nil or empty.
 Each member is reported as its own element closes, in document order, since what the element carries is known then, where a missing member waits for the element that lacks it to close; nothing inside a nilled element is reported, and a decode that fails makes no promise about which members it reported before the failure.
-A member that carries a value is not reported, as it is not missing, with one exception, a string member `canxml.WithStringText` keeps ([§ REQ-056](#req-056)).
+A member that carries a value is not reported, as it is not missing, with one exception, a string member `canxml.WithStringText` keeps.
 An empty struct element, a bare `PARTY_SELF`, a `magnitude` of 0, a TERM_MAPPING `match` of one space and a `Hash` entry, whatever its text unless it is nilled, are values.
 An element that is no member is not reported: the root, unmatched content (§ REQ-170), a repeat among it, and an element the schema accepts that no member holds, which the decode drops, such as the AOM 1.4 `match_negated`.
-An empty element a primitive type refuses, `TERM_MAPPING.match`, fails the decode as [§ REQ-056](#req-056) says, as a number or boolean element of whitespace only does, and a decode that fails makes no promise about what it reported.
+An empty element a primitive type refuses, `TERM_MAPPING.match`, fails the decode as [*Primitive failures and type discriminators*](#primitive-failures-and-type-discriminators) says, as a number or boolean element of whitespace only does, and a decode that fails makes no promise about what it reported.
 A mandatory member sent without a value is reported by both options, by one pointer; an absent member by the missing-member option alone, since nothing was sent; the missing-member option is unchanged either way, and stays what the validators read ([clinical-modeling.md § REQ-112](clinical-modeling.md#value-typed-mandatory-presence)).
 Strict refuses nothing for a member sent without a value.
 Canonical JSON offers no counterpart: a `null` member there is a missing member when mandatory, as the table says, and absent otherwise, and an empty string is a value, so a caller that needs to know which optional members a canonical-JSON document sent reads the document itself ([§ REQ-052](#req-052) *`DV_TEXT.mappings` re-encode collapse*).
-The three report options, this one, the missing-member one and § REQ-170's, are independent and may be combined.
+The three report options, this one, the missing-member one and the unmatched-content one, are independent and may be combined.
 
 #### Scope
 
@@ -1100,7 +1100,7 @@ Decode given a compiled template takes these from it:
   The name's code is the phrase's first listed code, else the placeholder `at0000` in the terminology the phrase, or the reference set's `terminology:` URI, names, else in `local` ([clinical-modeling.md § REQ-107 *Placeholders*](clinical-modeling.md#placeholders)).
   A `defining_code` left unconstrained, with no attribute, no child, or one child that constrains nothing, gives the placeholder `at0000` in `local`, as the generator writes it.
   The name's text is the code's term text where the `C_STRING` on the name's value admits it, read as the generator reads it: the first alternative the template allows there; the placeholder names no term.
-  Where that `C_STRING` rejects the term text of a code outside `openehr`, the first listed code whose term text it admits takes the code's place, with that text, as [clinical-modeling.md § REQ-107 *The text of a coded value*](clinical-modeling.md#the-text-of-a-coded-value) has it for a coded `name`.
+  Where that `C_STRING` rejects the term text of a code outside `openehr`, the first listed code whose term text it admits takes the code's place, with that text, as [clinical-modeling.md *The text of a coded value*](clinical-modeling.md#the-text-of-a-coded-value) has it for a coded `name`.
   Otherwise the text is the one the generator writes under that `C_STRING`, or `example` where none constrains the value.
   A name whose alternatives disagree, or whose `defining_code` has alternatives or constrains the code other than through a code phrase, comes back as `DV_TEXT`.
 - The fourth is an ordinal's terminology.
@@ -1153,8 +1153,8 @@ Each applies at a **Web Template leaf** — reachable with no `_`-segment in the
 
 | Leaf datatype | Suffix set |
 |---|---|
-| DV_PARSABLE | bare value + `\|formalism`, both RM-mandatory, so a DV_PARSABLE at a leaf is always fully captured and never rides `\|raw`. Decode also reads the value spelled `\|value`, as the *Simplified Formats* spec lists it and *Input shorthands* below reads it at every datatype with a bare value. Encode writes the bare value, except at INSTRUCTION `_wf_definition`, where it writes `\|value` (§ REQ-140). Its `_charset` / `_language` members are § REQ-140 rows |
-| DV_MULTIMEDIA | the bare key is the **`uri`** (a plain DV_URI); `\|mediatype` and `\|size` are RM-mandatory; `\|data` and `\|integrity_check` carry the base64 of the RM's `Byte[]`; `\|alternatetext`, `\|integrity_check_algorithm`, `\|compression_algorithm` optional. Note the reference's spellings: `\|mediatype` and `\|alternatetext` carry no underscore where the RM attribute does. Its `_charset` / `_language` / `_thumbnail` members are § REQ-140 rows, and the bare-code rule for its three CODE_PHRASE-valued attributes is § REQ-140's *DV_MULTIMEDIA coded attributes* behavioural rule |
+| DV_PARSABLE | bare value + `\|formalism`, both RM-mandatory, so a DV_PARSABLE at a leaf is always fully captured and never rides `\|raw`. Decode also reads the value spelled `\|value`, as the *Simplified Formats* spec lists it and *Input shorthands* below reads it at every datatype with a bare value. Encode writes the bare value, except at INSTRUCTION `_wf_definition`, where it writes `\|value` (§ REQ-140, whose rows also hold its `_charset` / `_language` members) |
+| DV_MULTIMEDIA | the bare key is the **`uri`** (a plain DV_URI); `\|mediatype` and `\|size` are RM-mandatory; `\|data` and `\|integrity_check` carry the base64 of the RM's `Byte[]`; `\|alternatetext`, `\|integrity_check_algorithm`, `\|compression_algorithm` optional. Note the reference's spellings: `\|mediatype` and `\|alternatetext` carry no underscore where the RM attribute does. Its `_charset` / `_language` / `_thumbnail` members are § REQ-140 rows, and the bare-code rule for its three CODE_PHRASE-valued attributes is that section's *DV_MULTIMEDIA coded attributes* behavioural rule |
 | STRING | bare value only: a JSON string carrying the RM `String` as written, with no suffix. The Web Template gives one RM `String` attribute a leaf of its own, the in-context ACTIVITY `action_archetype_id`, which is RM-mandatory; the reference writes it at the leaf's bare key (`…/current_activity/action_archetype_id: "/openEHR-EHR-CLUSTER.conformance_action.v0/"` in the PROBE-086 corpus). Decode refuses an empty one, and encode leaves it out (*A value its RM class forbids*, above) |
 | DV_INTERVAL&lt;T&gt; | not a suffix set at all: the § REQ-140 **interval grammar** (`_normal_range`'s row and the *Interval boundary flags* rule govern it in both positions), anchored on the bound datatype the Web Template names inside the angle brackets (`DV_INTERVAL<DV_QUANTITY>`, …), the only place the anchor can come from. `/lower` and `/upper` are not Web Template children, so the leaf's own keys reach no node and the codec resolves them against the leaf itself. A value of another type rides `\|raw` at the leaf, as at every other leaf, and decode reads a `\|raw` there as the whole value, refusing it beside the interval's own keys |
 
@@ -1223,7 +1223,7 @@ Encode **MUST** write:
 Where an EVENT node, or the OBSERVATION node a folded event is spelled at, holds no leaf of the event's own for `math_function` or `width` and has a child whose `id` is that attribute's name, that key is the child's, which decode reads as the child, so encode refuses an INTERVAL_EVENT there, wrapping `simplified.ErrUnsupportedDatatype` and naming the key.
 Where the node holds the event's own leaf, as a folded INTERVAL_EVENT's does, encode writes the attribute at that leaf, whose `id` takes the duplicate-sibling suffix beside such a child (`width_1`, [clinical-modeling.md § *`id` generation*](clinical-modeling.md#id-generation-adr-0014)).
 An OBSERVATION that folds in two or more events, as one whose `data` and `state` HISTORYs each hold one, gives the three keys to none of them: decode reads them there as unmatched content (§ REQ-170), and encode refuses an INTERVAL_EVENT among those events that holds any of the three, wrapping `simplified.ErrUnsupportedDatatype` and naming the key.
-Every other spelling of the four, such as `<event>/sample_count` or `<observation>|history_origin`, is unmatched content (§ REQ-170).
+Every other spelling of the four, such as `<event>/sample_count` or `<observation>|history_origin`, is unmatched content.
 Registered in the package [deviations register](../../openehr/serialize/simplified/deviations.md).
 
 #### Web Template leaf coverage
@@ -1268,7 +1268,7 @@ The codec **MUST** support, in **both** directions — encode emitting every pop
 | ACTION | `_instruction_details` | INSTRUCTION_DETAILS — `\|composition_uid` and `\|activity_id`, both RM-mandatory, and `\|path`. Decode builds `instruction_id` as a LOCATABLE_REF of namespace `local` and type `INSTRUCTION`, its `id` a HIER_OBJECT_ID from `\|composition_uid` and its `path` from `\|path`, an empty `\|path` read as absent. Encode writes `\|path` only when it is not empty. Any other suffix is unmatched content, the reference's `\|instruction_uid`, `\|wt_path`, `\|instruction_index` and `\|activity_index` among them |
 | EVENT_CONTEXT (under the real `context` segment) | `_health_care_facility` | PARTY_IDENTIFIED (below); encode writes a facility that is a name alone as `ctx/health_care_facility\|name` (§ REQ-053 *Composition-level metadata*) |
 | | `_participation:N` | PARTICIPATION (below) |
-| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` (§ REQ-053 *Input shorthands*); encode writes `ctx/end_time` (§ REQ-053 *Composition-level metadata*) |
+| | `_end_time` | bare value (DV_DATE_TIME), which decode also reads as `\|value` ([*Input shorthands*](#input-shorthands)); encode writes `ctx/end_time` ([*Composition-level metadata*](#composition-level-metadata)) |
 | | `_location` | bare value (String); encode writes `ctx/location` (§ REQ-053 *Composition-level metadata*) |
 | DV_ORDERED leaf | `_normal_range` | DV_INTERVAL — `/lower` + `/upper` carrying the anchor datatype's own suffix form, `\|lower_included`, `\|upper_included`, `\|lower_unbounded`, `\|upper_unbounded` |
 | | `_other_reference_ranges:N` | REFERENCE_RANGE — the interval grammar (the RM's intervening `range` level **elided**) + `/meaning` (DV_TEXT / DV_CODED_TEXT) |
@@ -1294,7 +1294,7 @@ An unrecognised `_`-segment and an unrecognised suffix inside a family are unmat
 #### Attributes out of scope
 
 Encode **MUST NOT** silently lose an in-scope attribute: a populated attribute is emitted in this grammar.
-The EVENT_CONTEXT's end time, location and a facility that is a name alone are emitted in their `ctx/` form instead (§ REQ-053 *Composition-level metadata*).
+The EVENT_CONTEXT's end time, location and a facility that is a name alone are emitted in their `ctx/` form instead ([*Composition-level metadata*](#composition-level-metadata)).
 What the grammar cannot carry either rides `|raw`, where a `|raw` carrier exists, or is a typed error.
 So a decorated value whose extras the grammar expresses (a `normal_range`, `mappings`, …) rides suffixes and `_`-attribute keys, not a whole `|raw` fragment.
 Three attribute classes are deliberately **out of scope**, and they are the only three.
@@ -1305,7 +1305,7 @@ Registered in the package [deviations register](../../openehr/serialize/simplifi
 The second is `archetype_details` on any LOCATABLE: no FLAT key carries it, because decode rebuilds it from the Web Template ([§ REQ-053](#req-053)).
 Encode writes nothing for it, so a round trip rebuilds it from the Web Template: an `archetype_id` that differs from its node's `archetype_node_id` (no RM invariant ties the two) takes the node id, any other `rm_version` becomes `rm.Release`, the COMPOSITION's `template_id` becomes the Web Template's, and a `template_id` below the root is dropped.
 The third is the `careflow_step` of a transition on an ACTION whose `ism_transition` node merges no archetyped one ([REQ-106](clinical-modeling.md#req-106--webtemplate-json-export): its template models none, or only ones constraining no attribute of the transition).
-That node holds its `current_state` and `transition` and carries its `reason` ([§ REQ-053](#req-053)), but has no `careflow_step` leaf, as the reference's has none: the template names no careflow step.
+That node holds its `current_state` and `transition` and carries its `reason`, but has no `careflow_step` leaf, as the reference's has none: the template names no careflow step.
 So encode drops such a careflow step with no error, and decode refuses the reference's key for it.
 Refusing on encode instead would make such an ACTION that carries a careflow step unencodable.
 Closing it needs a node the reference does not build ([ADR 0014](../adr/0014-webtemplate-reference-implementation-lock.md)).
@@ -1330,7 +1330,7 @@ Decode reads an absent key by [§ REQ-169](#req-169--interval-boundary-flag-defa
 Encode **MUST** refuse, rather than emit, an interval whose flags and bounds BASE forbids together: a side both unbounded and included, a side not marked unbounded that has no bound to spell (BASE reads a side's bound whenever that side is not open, `has`, `Limits_consistent`), and a bound standing beside its own `|*_unbounded: true`.
 Decode **MUST** refuse that last pair too, since BASE defines `*_unbounded` as marking that boundary open (-infinity or +infinity) and an open side carries no bound.
 Encode therefore never writes a missing bound as a zero-valued one and never drops a bound silently.
-Decode reads an included open side as written (§ REQ-169), reads an end that spells neither a bound nor that flag as open, and refuses an end marked `|*_unbounded: false` with no bound where the bound is held by value (§ REQ-169 *A closed side with no bound*).
+Decode reads an included open side as written, reads an end that spells neither a bound nor that flag as open, and refuses an end marked `|*_unbounded: false` with no bound where the bound is held by value ([*A closed side with no bound*](#a-closed-side-with-no-bound)).
 A closed side with no bound, which decode reads as written where the bound is held by pointer or as an interface, does not re-encode, as an included open side does not.
 
 What counts as a missing bound differs with the instantiation.
@@ -1752,7 +1752,7 @@ A version read **MUST** decode the `ORIGINAL_VERSION` envelope and return at lea
 The pin's `UMOriginalVersionOfComposition`, `UMOriginalVersionOfEhrStatus` and `UMOriginalVersionOfParty` list `data` as required, where the RM keeps it optional to allow logical deletion; reading the RM's form is a keyed exception of [§ REQ-050](#the-openapi-files-are-authoritative) that lapses when the pin makes `data` optional.
 The pin's version schemas (`UVersionOfComposition`, `UVersionOfEhrStatus`, `UVersionOfParty`) also admit an `IMPORTED_VERSION`.
 The SDK reads only `ORIGINAL_VERSION`: a body whose `_type` names anything else **MUST** fail as the typed decode failure of [REQ-151](transport.md#req-151--typed-2xx-decode-failure), never decode to an empty version.
-Refusing the `IMPORTED_VERSION` the pin admits is a keyed exception of [§ REQ-050](#the-openapi-files-are-authoritative): imported versions come from the EHR Extract exchange, which is out of scope ([scope.md](scope.md#out-of-scope-v1)), and the exception is revisited when that exchange comes into scope.
+Refusing the `IMPORTED_VERSION` the pin admits is another such keyed exception: imported versions come from the EHR Extract exchange, which is out of scope ([scope.md](scope.md#out-of-scope-v1)), and the exception is revisited when that exchange comes into scope.
 An empty or `null` 2xx body on any of these reads **MUST** fail with `ErrInvalidShape`, since the pin defines no successful response without a body for any of them.
 
 #### The contribution read
