@@ -130,6 +130,7 @@ func Compile(opt *aom14.OperationalTemplate, opts ...Options) (*Compiled, error)
 	if opt.UID != nil {
 		c.uid = trimmed(opt.UID.Value)
 	}
+	c.otherLanguages = otherLanguagesOf(opt.Description, c.language)
 
 	w := walker{
 		compiled: c,
@@ -140,6 +141,7 @@ func Compile(opt *aom14.OperationalTemplate, opts ...Options) (*Compiled, error)
 		paths:    map[string]pathMark{},
 
 		slotAssertions: slotAssertionCache{},
+		translations:   translationsOf(opt, c.language),
 	}
 	definition, err := objectOf(&opt.Definition, nil)
 	if err != nil {
@@ -240,6 +242,11 @@ type walker struct {
 	// slotAssertions holds the slot archetype-id patterns this call has
 	// compiled ([slotAssertionCache]).
 	slotAssertions slotAssertionCache
+
+	// translations holds the terms the OPT's ontologies give each archetype
+	// in the languages other than the document language, by archetype id
+	// ([translationsOf]); nil where they give none.
+	translations map[string]termsByLanguage
 }
 
 // implicitKey names an implicit attribute: the RM type of its owner, as
@@ -311,6 +318,7 @@ func (w *walker) descend(ob object, cn *CompiledNode, heldAs string, depth int) 
 	cn.readAs = readAs(cn.rmTypeName, heldAs)
 	cn.nodeID = ob.nodeID
 	cn.nodeName = ob.nodeName
+	cn.nodeNameKey = ob.nodeNameKey
 	if ob.slot != nil {
 		cn.slot = &slotInfo{
 			includes: slotPatterns(ob.slot.Includes),
@@ -330,6 +338,9 @@ func (w *walker) descend(ob object, cn *CompiledNode, heldAs string, depth int) 
 		// the Compiled aggregate (binding records carry their own
 		// terminology + at-code/path, so collisions are non-issues).
 		cn.terms = ob.terms
+		// The roots of one archetype share its translations, which no
+		// reader changes.
+		cn.translations = w.translations[ob.archetypeID]
 		w.compiled.termBindings = appendTermBindings(w.compiled.termBindings, ob.root.TermBindings)
 	}
 	// A leaf, a constraint object of a kind with no attributes, gets the

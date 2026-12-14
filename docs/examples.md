@@ -275,6 +275,9 @@ go run ./cmd/examples/generate-example \
   -territory NL \
   -composer-name "Test Composer" \
   -policy large
+go run ./cmd/examples/generate-example \
+  -opt testkit/corpus/webtemplate/language_test.opt \
+  -language de
 ```
 
 **Flags:**
@@ -285,6 +288,7 @@ go run ./cmd/examples/generate-example \
 | `-policy` | `medium` | `required`, `medium` or `large`, listed below; `minimal` is another name for `required`, and `complete` for `large`. Case does not matter |
 | `-territory` | `NL` | ISO 3166-1 code; a COMPOSITION root requires one |
 | `-composer-name` | `Example Composer` | Name recorded as the composition's composer |
+| `-language` | the template's own language | ISO 639-1 code of the document's language; names, coded texts and ordinal symbols take the template's terms in it where the template translates them |
 
 The policies:
 
@@ -308,7 +312,7 @@ go run ./cmd/examples/generate-example -policy medium > /tmp/generated.json
 go run ./cmd/examples/validate-from-json /tmp/generated.json testkit/corpus/templates/vital_signs.opt
 ```
 
-**What to copy into your app:** `aom14.ReadOperationalTemplate` plus `templatecompile.Compile`, then `instance.Generate(ctx, compiled, instance.Options{Policy: ..., Territory: ..., Composer: ...})`. By default the reader reads a node type it does not know as a leaf without its subtree, so the generated instance lacks that subtree; a generator that must not see a node reduced passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings. `Generate` returns the root as `any`, because a template can be rooted on any archetypeable type; `canjson.Marshal` encodes it as is, and `instance.AsComposition` (with siblings for the other root types) gives you the typed value. Optional RM strings are pointers, hence `new(name)` for the composer name. An unknown policy name is an error, so a typo on the command line does not silently pick a default. For two byte-identical runs, fix `Options.Now` and pass `UIDSource: instance.UIDsFrom(rand.NewPCG(1, 2))`; under `ValueFill: instance.RandomFill`, also pass a `ValueSource` built on a source of its own. `composition.NewSkeleton` takes the same through `WithNow`, `WithUIDSource` and `WithValueSource`.
+**What to copy into your app:** `aom14.ReadOperationalTemplate` plus `templatecompile.Compile`, then `instance.Generate(ctx, compiled, instance.Options{Policy: ..., Language: ..., Territory: ..., Composer: ...})`; leave `Language` empty for the template's own language. By default the reader reads a node type it does not know as a leaf without its subtree, so the generated instance lacks that subtree; a generator that must not see a node reduced passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings. `Generate` returns the root as `any`, because a template can be rooted on any archetypeable type; `canjson.Marshal` encodes it as is, and `instance.AsComposition` (with siblings for the other root types) gives you the typed value. Optional RM strings are pointers, hence `new(name)` for the composer name. An unknown policy name is an error, so a typo on the command line does not silently pick a default. For two byte-identical runs, fix `Options.Now` and pass `UIDSource: instance.UIDsFrom(rand.NewPCG(1, 2))`; under `ValueFill: instance.RandomFill`, also pass a `ValueSource` built on a source of its own. `composition.NewSkeleton` takes the same through `WithNow`, `WithUIDSource` and `WithValueSource`.
 
 ---
 
@@ -553,13 +557,13 @@ addressable primitive-leaf paths (6) — Builder.Set targets:
 
 In the structure view, `[1]` marks a single-valued attribute and `[*]` a multi-valued one; `required` means the Reference Model makes the attribute mandatory on that type. The bracketed identity is the archetype id where an archetype is plugged in, otherwise the at-code from the archetype's own definition; a data value such as DV_QUANTITY has neither. `(slot)` marks an opaque fill point another archetype plugs into, and `·primitive` marks a node with a value constraint, the editable leaf. The quoted text is the term the archetype defines for the node's at-code.
 
-**What to copy into your app:** hold `*templatecompile.CompiledNode` / `*templatecompile.CompiledAttribute` in your own walker. `node.RMTypeName()` plus `attr.Cardinality()` / `Required()` drive widget choice and required markers, and `node.Term(code, "")` gives the label. `node.PrimitiveConstraint()` marks the editable leaves, and `node.AQLPath()` yields the `Builder.Set` path. The program reads the OPT with `aom14.ReadOperationalTemplate`, which by default reads a node type it does not know as a leaf without its subtree; a walker that must see every node passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings.
+**What to copy into your app:** hold `*templatecompile.CompiledNode` / `*templatecompile.CompiledAttribute` in your own walker. `node.RMTypeName()` plus `attr.Cardinality()` / `Required()` drive widget choice and required markers, and `node.Term(code, "")` gives the label in the template's own language; `compiled.Languages()` lists the languages the template carries, and `node.Term(code, "de")` reads the German one, or the template's own text where it has no German term. `node.PrimitiveConstraint()` marks the editable leaves, and `node.AQLPath()` yields the `Builder.Set` path. The program reads the OPT with `aom14.ReadOperationalTemplate`, which by default reads a node type it does not know as a leaf without its subtree; a walker that must see every node passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings.
 
 ---
 
 ### webtemplate-export
 
-**Purpose:** Export a compiled OPT as a Web Template, the JSON form that EHRbase-style form renderers and FLAT-format mappers consume (Web Template format 2.3, with the ids EHRbase's `openEHR_SDK` generates). The program prints a short summary (template id, version, default language, size of the JSON document) and the form-oriented tree (FLAT-path `id`, RM type, occurrences, input widgets); `-json` prints the full indented Web Template document instead.
+**Purpose:** Export a compiled OPT as a Web Template, the JSON form that EHRbase-style form renderers and FLAT-format mappers consume (Web Template format 2.3, with the ids EHRbase's `openEHR_SDK` generates). The program prints a short summary (template id, version, default language, the languages the template carries, size of the JSON document) and the form-oriented tree (FLAT-path `id`, RM type, occurrences, input widgets); `-json` prints the full indented Web Template document instead.
 
 ```bash
 go run ./cmd/examples/webtemplate-export
@@ -573,8 +577,8 @@ go run ./cmd/examples/webtemplate-export -json path/to/template.opt
 
 ```text
 template : vital_signs (vital_signs.opt)
-version  : 2.3   defaultLanguage: en
-document : 9839 bytes deterministic JSON (application/openehr.wt+json)
+version  : 2.3   defaultLanguage: en   languages: en
+document : 9884 bytes deterministic JSON (application/openehr.wt+json)
 
 form tree (id [rmType] occurrences — inputs):
 encounter [COMPOSITION] 1..1
@@ -590,7 +594,7 @@ encounter [COMPOSITION] 1..1
 
 Each line is one node as a form renderer reads it: the `id` is the segment a FLAT path is built from, then the RM type and the min..max occurrences (`*` for unbounded). After the dash come the inputs a data-entry client draws for a leaf, as `suffix:type` pairs; the suffix is the FLAT-path suffix the value is posted under (`|magnitude`, `|unit`, `|code`), and a coded input also reports how many codes its list offers. A hint to rerun with `-json` goes to stderr, so stdout stays the summary alone.
 
-**What to copy into your app:** read the OPT with `aom14.ReadOperationalTemplate` and compile it; by default the reader reads a node type it does not know as a leaf without its subtree, which the export then lacks; an export that must not lose a node passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings. Then `webtemplate.Marshal(compiled)` for the bytes (`application/openehr.wt+json`), or `webtemplate.Build(compiled)` for the typed tree, which is read-only: for a different tree, change the template and build again. Each `Node.ID` is the FLAT-path segment consumers bind to, and each leaf's `Inputs` (`suffix` / `type` / `list` / `validation`) drives the widget. Both fail loudly (`ErrEmptyTemplate` / `ErrNoDefaultLanguage` / `ErrIDCollision`) instead of emitting ambiguous output. Where two siblings would share an id, the second takes `<id>_1` (`blood_pressure_1`), as the id-generation table of the Simplified Formats specification spells it. An ELEMENT whose value can take several types has one child per type, such as `quantity_value`, except a coded text paired with a free text, which stays one leaf. The package's `deviations.md` lists the accepted reference deltas.
+**What to copy into your app:** read the OPT with `aom14.ReadOperationalTemplate` and compile it; by default the reader reads a node type it does not know as a leaf without its subtree, which the export then lacks; an export that must not lose a node passes `canxml.WithStrict()` to the reader and `templatecompile.WithStrict()` to `Compile`, which refuse such readings. Then `webtemplate.Marshal(compiled)` for the bytes (`application/openehr.wt+json`), or `webtemplate.Build(compiled)` for the typed tree, which is read-only: for a different tree, change the template and build again. `WebTemplate.Languages` lists every language the template carries; a node's `LocalizedNames` and `LocalizedDescriptions` hold its text in each of them that has a term, and so, in a template with more than one language, do the `LocalizedLabels` of a coded input's list items. Each `Node.ID` is the FLAT-path segment consumers bind to, and each leaf's `Inputs` (`suffix` / `type` / `list` / `validation`) drives the widget. Both fail loudly (`ErrEmptyTemplate` / `ErrNoDefaultLanguage` / `ErrIDCollision`) instead of emitting ambiguous output. Where two siblings would share an id, the second takes `<id>_1` (`blood_pressure_1`), as the id-generation table of the Simplified Formats specification spells it. An ELEMENT whose value can take several types has one child per type, such as `quantity_value`, except a coded text paired with a free text, which stays one leaf. The package's `deviations.md` lists the accepted reference deltas.
 
 ---
 

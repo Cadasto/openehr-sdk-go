@@ -49,11 +49,11 @@
 // [Compiled.Resolve] → [CompiledNode.Attributes] →
 // [CompiledAttribute.Children].
 //
-// Before 1.0, the one area expected to change is multi-language term
-// resolution. [CompiledNode.Term] accepts a lang parameter for forward
-// compatibility, but OPTs currently carry a single document language and
-// every lang resolves to the document-language term. Multi-language
-// selection, with document-language fallback, is planned before 1.0.
+// An OPT is written in one document language ([Compiled.Language]) and may
+// translate its archetypes' terms into others ([Compiled.Languages]).
+// [CompiledNode.Term] and [Compiled.TermLang] take the language to read a
+// term in, and return the document-language term where the template has no
+// translation of it.
 //
 // # Why not openehr/template
 //

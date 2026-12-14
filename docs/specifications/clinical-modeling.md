@@ -238,7 +238,7 @@ type CompiledAttribute = <internal compiled attribute>
 
 The committed public surface is `Compile`, `Compiled`, the introspection tree (`CompiledNode` / `CompiledAttribute`), the path lookup, the functional `Option`s, and the two sentinel errors.
 All are aliases of the engine types, so a downstream package can navigate the compiled template (`Compiled.Root`, `NodeAt` by the exact AQL path the compile wrote, or `Resolve` by a path `template.ParsePath` reads → `CompiledNode.Attributes` → `CompiledAttribute.Children`) and hold the node types in its own signatures.
-Pre-1.0 the one area expected to change is multi-language term resolution (`CompiledNode.Term`'s `lang` parameter, § *Term definitions and bindings* below); the surface is otherwise stable.
+The surface is stable.
 Everything reachable as a method on `Compiled` / `CompiledNode` / `CompiledAttribute` is committed (including the slot accessors `SlotIncludes` / `SlotExcludes` / `SlotRules` / `AllowsArchetypeID` / `ExampleSlotFillArchetypeID` and the default value `DefaultValue`); the compile engine and free helpers that are not methods on the exported types (e.g. `IsAOMPrimitiveShortName`) stay internal.
 
 ### Reading the model
@@ -333,7 +333,15 @@ The consuming packages name the public `*templatecompile.Compiled` in their **ex
 The SDK **MUST** expose structured accessors for the archetype term definitions and the external terminology bindings an OPT carries, without resolving any of them against a live terminology.
 The compile step reads them from the `term_definitions` and `term_bindings` of each archetype root in the model and holds them as `template.ArchetypeTerm` and `template.TermBinding` records.
 `Compiled.TermLang(nodeID, lang)` resolves an at-code's term text scoped to the composition root archetype, and `CompiledNode.Term(code, lang)` walks up through the parent archetype roots for a context-sensitive lookup.
-An ADL 1.4 OPT carries a single document language (`Compiled.Language()`): when `lang` is empty or equals it, the OPT's `Items` map (`text`, `description`, …) is returned, and when `lang` differs and the OPT holds no translation, the document-language term **MUST** be returned, with no error; a caller tells absence by the `ok` result alone.
+An ADL 1.4 OPT is written in one document language (`Compiled.Language()`), and its definition's term definitions are in that language.
+Its translations come from its `ontology`, the root archetype's, and its `component_ontologies`, one per archetype; each is matched to an archetype root by its `archetype_id` alone, and a group in the document language is not read.
+The first root up the parent chain that defines the code answers, and returns:
+
+- where `lang` is empty or the document language: the definition's `Items` map (`text`, `description`, …);
+- where `lang` differs and that root's ontology translates the code into it: the translation;
+- where `lang` differs and it does not: the document-language term, which **MUST** be returned with no error; a caller tells absence by the `ok` result alone.
+
+`Compiled.Languages()` lists the document language first, then the other languages of the OPT's `description` details, in ascending order and each once.
 `Compiled.TermBindingsForNode(nodeID)` filters the compile-time flattened binding list to the entries whose `NodeOrPath` equals the at-code, or whose AQL-like locator contains `[nodeID]` or ends with `/nodeID`.
 Looking a code up in SNOMED CT, LOINC, ICD or another external terminology is out of scope: the SDK surfaces the bindings the OPT carries and no more.
 
@@ -2040,6 +2048,9 @@ A locatable's `name` coded so, whose `value` a `C_STRING` constrains and whose `
 - takes, where the code the walk wrote has a term whose text the `C_STRING` rejects, the first code of that list whose term text, read as above, the `C_STRING` admits, with that text as its `value`;
 - where the `C_STRING` admits the term text of no listed code, it keeps the code and the text the walk wrote.
 
+Unless its OPT node pins it, a locatable's `name` is the text of the term its nearest enclosing archetype root defines for its node id, in `Options.Language` with the language fallback of [§ REQ-111](#req-111--public-compiled-template-bridge) *Term definitions and bindings*.
+A `name` its OPT node pins is the template-level node name of [§ Node names and name predicates](#node-names-and-name-predicates) in every language, since its AQL path carries that name.
+
 #### Identity
 
 Under every policy, the generator **SHOULD** give a `uid`, from `Options.UIDSource` or from its random fallback when `UIDSource` is nil, to a locatable it writes only where the OPT requires its `uid` (an existence lower bound of at least 1), since the server that stores a top-level object gives it its version id and paths, not uids, identify the nodes inside it.
@@ -2384,7 +2395,7 @@ A required slot whose includes cannot be satisfied **MUST** make `Generate` retu
 - **Writing to a CDR** — caller's `openehr/client/ehr/` responsibility.
 - **Validating during generation** — separate `validation.ValidateComposition` call (cross-checked by PROBE-027).
 - **Runtime federated slot-fill repository** — same compromise as validation.
-- **Multi-language term translation** — caller seeds `Options.Language`.
+- **Translating a term the template does not carry**: the generator reads a template's own translations in `Options.Language`, and gives the document-language term where they hold none; the rubrics of the openEHR terminology are not translated.
 
 - **Probes:** PROBE-027 — `instance.Generate` checked with `validation.ValidateComposition` (COMPOSITION roots) or `validation.Validate`, and with `validation.ValidateRM`, across the vendored OPTs that compile.
 
@@ -2489,7 +2500,7 @@ func Build(c *templatecompile.Compiled, opts ...Option) (*WebTemplate, error)
 // Marshal is Build followed by deterministic JSON encoding.
 func Marshal(c *templatecompile.Compiled, opts ...Option) ([]byte, error)
 
-type Option func(*config) // reserved: takes no options yet (single-language compiled input; fixed schema version)
+type Option func(*config) // reserved: takes no options yet (languages read from the compiled input; fixed schema version)
 ```
 
 `Build` returns the typed tree; `Marshal` is the common path.
@@ -2501,6 +2512,13 @@ A nil or empty compiled input, or an unresolvable default language, **MUST** ret
 The exported root **MUST** carry `templateId`, `version` (the string `"2.3"`), `defaultLanguage`, `languages`, and a `tree` of nodes.
 Each node **MUST** carry `id`, `rmType`, `min`, `max` (with `-1` denoting unbounded), and `aqlPath`; and where the compiled template supplies them, `name` / localized names, `nodeId`, `inputs`, and `children`.
 A node with a `nodeId` takes its `name` and localized names from the template-level name its template pins on it, where it pins one, else from its archetype term ([§ Node names and name predicates](#node-names-and-name-predicates)).
+`languages` lists the languages the compiled template is written in: its document language, which is `defaultLanguage`, and the other languages of its description.
+Each localized map holds an entry for each of those languages that has a text:
+
+- a node's localized names and descriptions in another language are the term its nearest enclosing archetype root's archetype gives its node id in that language;
+- a name the template pins by a local code takes that code's term in each other language, and a name pinned as text, or by an openEHR terminology code, has no other-language entry;
+- a list item of a local code, from a `DV_CODED_TEXT` or a `DV_ORDINAL`, carries `localizedLabels` with the code's term in each language, the document language included, where the template is written in more than one;
+- a language whose term is missing gets no entry, rather than the document language's text.
 A node below the root whose constraint carries no node id, such as the COMPOSITION's `category` and `context`, takes the name of the RM attribute that holds it as its `name` and localized name, and carries no localized names, as the reference names it.
 An in-context leaf, and the merged `ism_transition` node with its leaves, keep the names the reference gives them, as the `test_all_types` golden shows.
 JSON field names are camelCase.
@@ -2588,9 +2606,9 @@ Datatypes outside this subset (e.g. `DV_MULTIMEDIA`, `DV_PARSABLE`, `DV_IDENTIFI
 Conformance against the reference is **structural, not byte-exact**: PROBE-075 compares the SDK output to the vendored EHRbase fixture on the surface its entry names, and on each input's coded and ordinal list values, a careflow step's `currentStates`, `listOpen`, `terminology`, temporal validation patterns and numeric validation ranges as well.
 Any structural difference on that pinned surface is a failure; the following categories of divergence are **permitted deviations**, which PROBE-075 does not count as failures:
 
-1. **Field-level presentation** — JSON field ordering, absent optional fields, and localized-string packaging (`localizedName` / localized maps emitted for the compiled template's single document language only).
+1. **Field-level presentation** — JSON field ordering, absent optional fields, and localized-string packaging (`localizedName` / localized maps: an entry is left out where the template gives no text in that language, where the reference may write `""`).
 2. **Reference-only node metadata** — `termBindings`, `annotations`, and the `inContext` flag on synthesized RM-attribute leaves.
-3. **Input-content omissions** — `defaultValue`; DV_DURATION per-field ranges; DV_QUANTITY `precision`; per-unit and multi-unit magnitude validation; list `label` for external-terminology codes; `localizedLabels` and per-item `termBindings`.
+3. **Input-content omissions** — `defaultValue`; DV_DURATION per-field ranges; DV_QUANTITY `precision`; per-unit and multi-unit magnitude validation; list `label` for external-terminology codes; `localizedLabels` for external-terminology codes, for `DV_QUANTITY` units, and for every list item of a template written in one language; item `localizedDescriptions`; per-item `termBindings`.
 4. **Local terminology** — `terminology` is emitted only for external bindings (e.g. `openehr`); the archetype-internal `local` value is omitted, mirroring the reference everywhere but on the merged ACTION `careflow_step` input, where the reference writes it.
 5. **Fixture-outlier `min` on in-context leaves** — where a vendored golden marks synthesized RM-attribute leaves `min=1` and the OPT constrains no `existence`, the export **MAY** emit `min=0`.
 6. **Reference-set terminology** — for a `C_CODE_REFERENCE`, `terminology` is the one `constraints.CodePhraseWithTerminologyOf` reads ([§ REQ-103](#req-103--primitive-constraint-introspection)), `LOINC(2.73)` for `terminology:LOINC/2.73`.

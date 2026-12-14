@@ -82,7 +82,7 @@ func run() error {
 
 	// Step 3: the summary and the form tree.
 	fmt.Printf("template : %s (%s)\n", wt.TemplateID, filepath.Base(optPath))
-	fmt.Printf("version  : %s   defaultLanguage: %s\n", wt.Version, wt.DefaultLanguage)
+	fmt.Printf("version  : %s   defaultLanguage: %s   languages: %s\n", wt.Version, wt.DefaultLanguage, strings.Join(wt.Languages, ", "))
 	fmt.Printf("document : %d bytes deterministic JSON (application/openehr.wt+json)\n\n", len(document))
 
 	fmt.Println("form tree (id [rmType] occurrences — inputs):")

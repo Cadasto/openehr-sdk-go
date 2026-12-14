@@ -57,8 +57,8 @@ func sanitizeID(s string) string {
 // node id that the nearest enclosing archetype root defines, or "" when that
 // root defines none, even where an archetype further out defines the same
 // code, since that term names another concept. The reference reads each
-// archetype's own terms the same way. A compiled template carries one set of
-// terms, in its default language, so the text is in that language.
+// archetype's own terms the same way. The text is in the template's own
+// language; [setNames] reads the other languages.
 func termText(n *templatecompile.CompiledNode) string {
 	text, _ := impl.RootTermItem(n, n.NodeID(), "text")
 	return text

@@ -206,14 +206,14 @@ func TestREQ107_EveryGroupTiedAttributeTakesItsGroupRubric(t *testing.T) {
 			node := codedNode(t, key.class, key.attr)
 			for concept := range group.All() {
 				v := coded(concept.Code)
-				useCodedText(node, &v)
+				termLang{}.useCodedText(node, &v)
 				if v.Value != concept.Rubric {
 					t.Errorf("openehr::%s = %q, want its rubric %q in the group %q", concept.Code, v.Value, concept.Rubric, group.Name())
 				}
 			}
 			foreign := foreignCode(t, group)
 			v := coded(foreign)
-			if useCodedText(node, &v); v.Value != "example" {
+			if (termLang{}).useCodedText(node, &v); v.Value != "example" {
 				t.Errorf("openehr::%s, which the group %q does not have, = %q, want the walk's \"example\"", foreign, group.Name(), v.Value)
 			}
 		})
@@ -230,7 +230,7 @@ func TestREQ107_EveryGroupTiedAttributeTakesItsGroupRubric(t *testing.T) {
 			{code: "99999", want: "example"},
 		} {
 			v := coded(tc.code)
-			if useCodedText(node, &v); v.Value != tc.want {
+			if (termLang{}).useCodedText(node, &v); v.Value != tc.want {
 				t.Errorf("ELEMENT value openehr::%s = %q, want %q", tc.code, v.Value, tc.want)
 			}
 		}

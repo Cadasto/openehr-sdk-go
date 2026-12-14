@@ -397,7 +397,7 @@ func (g *generator) walkNode(optNode *tcimpl.CompiledNode, rmValue any) error {
 	if err := g.writeRMNeeded(optNode, rmValue); err != nil {
 		return err
 	}
-	orderIntervalBounds(optNode, rmValue)
+	g.termLang().orderIntervalBounds(optNode, rmValue)
 	settleIntervalEndpoints(optNode, rmValue)
 	if err := settleAccuracy(optNode, rmValue); err != nil {
 		return err
@@ -3269,6 +3269,19 @@ func nodeConcrete(node *tcimpl.CompiledNode, declared string) string {
 	return concreteAt(nodeClass(parent), holdingAttribute(node), declared)
 }
 
+// nodeTermText returns the text of the term that the nearest enclosing
+// archetype root of n defines for code, in Options.Language where the
+// template's ontologies translate it, else in the template's document
+// language (REQ-111 Term definitions and bindings, REQ-107). found is false
+// where that root defines no term for code, or one with no text.
+func (g *generator) nodeTermText(n *tcimpl.CompiledNode, code string) (text string, found bool) {
+	if text, found := tcimpl.RootTermItemLang(g.compiled, n, code, g.opts.Language, "text"); found && text != "" {
+		return text, true
+	}
+	text, found = tcimpl.RootTermItem(n, code, "text")
+	return text, found && text != ""
+}
+
 // setLocatableIdentity stamps archetype_node_id, name, uid (only where opt
 // requires it, on any locatable class), and archetype_details on the
 // freshly-built RM value. The
@@ -3300,7 +3313,8 @@ func (g *generator) setLocatableIdentity(opt *tcimpl.CompiledNode, rmValue any, 
 	// from the node's own archetype, its nearest enclosing archetype root,
 	// alone: a node id that archetype does not define keeps the fallback,
 	// even where an enclosing archetype defines the same id, since that
-	// term names another concept.
+	// term names another concept. The text is in Options.Language where
+	// the template translates it (nodeTermText).
 	termCode := id
 	if opt.ArchetypeID() != "" {
 		termCode = opt.NodeID()
@@ -3310,7 +3324,7 @@ func (g *generator) setLocatableIdentity(opt *tcimpl.CompiledNode, rmValue any, 
 		// An untyped node is named after the type the walk builds for it.
 		name = builtRMType(opt)
 	}
-	if text, found := tcimpl.RootTermItem(opt, termCode, "text"); found && text != "" {
+	if text, found := g.nodeTermText(opt, termCode); found {
 		name = text
 	}
 
@@ -3427,7 +3441,7 @@ func (g *generator) applyPrimitiveExample(leaf *tcimpl.CompiledNode, rmValue any
 				CodeString:    ex.CodeString,
 				TerminologyID: rm.TerminologyID{Value: ex.Terminology},
 			}
-			useCodedText(leaf, v)
+			g.termLang().useCodedText(leaf, v)
 			return nil
 		default:
 			return fmt.Errorf("DV_CODED_TEXT example value is %T, want CodedTermRef or string", ex)
@@ -3459,7 +3473,7 @@ func (g *generator) applyPrimitiveExample(leaf *tcimpl.CompiledNode, rmValue any
 			return err
 		}
 		// The C_DV_ORDINAL lists the symbol's code, not its text.
-		useTermText(leaf, &v.Symbol)
+		g.termLang().useTermText(leaf, &v.Symbol)
 		return nil
 	case *rm.DVMultimedia:
 		// A C_INTEGER on size; settleMultimedia replaces it with the
@@ -4298,7 +4312,7 @@ func (g *generator) finishValue(opt *tcimpl.CompiledNode, rmValue any) {
 		// careflow step, a COMPOSITION's category, a PARTY_RELATED's
 		// relationship, a PARTICIPATION's function or mode, a TERM_MAPPING's
 		// purpose, and so on.
-		useCodedText(opt, v)
+		g.termLang().useCodedText(opt, v)
 	case *rm.Cluster:
 		// CLUSTER.items is RM-mandatory. ITEM_TREE.items and ITEM_LIST.items
 		// are optional, so they get no member here: the walk gives them one

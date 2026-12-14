@@ -40,7 +40,7 @@ func Build(c *templatecompile.Compiled, opts ...Option) (*WebTemplate, error) {
 	if c == nil || c.Root() == nil {
 		return nil, ErrEmptyTemplate
 	}
-	cfg := &config{defaultLanguage: c.Language()}
+	cfg := &config{compiled: c, defaultLanguage: c.Language()}
 	for _, o := range opts {
 		if o != nil {
 			o(cfg)
@@ -50,7 +50,7 @@ func Build(c *templatecompile.Compiled, opts ...Option) (*WebTemplate, error) {
 		return nil, ErrNoDefaultLanguage
 	}
 	if len(cfg.languages) == 0 {
-		cfg.languages = []string{cfg.defaultLanguage}
+		cfg.languages = c.Languages()
 	}
 
 	root := c.Root()
@@ -532,7 +532,7 @@ func emit(dst []*Node, c *templatecompile.CompiledNode, attr *templatecompile.Co
 
 	case isValueLeaf(c.RMTypeName()):
 		leaf := newNode(c, path, attr, cfg)
-		leaf.Inputs = inputsFor(c)
+		leaf.Inputs = inputsFor(c, cfg)
 		return append(dst, leaf)
 
 	default: // kept container
@@ -579,13 +579,13 @@ func elementNode(el *templatecompile.CompiledNode, elPath string, attr *template
 	if len(alts) == 0 {
 		node.Children = make([]*Node, 0, len(anyValueTypes))
 		for i, rmType := range anyValueTypes {
-			node.Children = append(node.Children, valueChild(node, rmType, anyValueIDs[i], valuePath, nil))
+			node.Children = append(node.Children, valueChild(node, rmType, anyValueIDs[i], valuePath, nil, cfg))
 		}
 		return node
 	}
 	node.Children = make([]*Node, 0, len(alts))
 	for _, v := range alts {
-		node.Children = append(node.Children, valueChild(node, v.RMTypeName(), choiceID(v.RMTypeName()), valuePath, v))
+		node.Children = append(node.Children, valueChild(node, v.RMTypeName(), choiceID(v.RMTypeName()), valuePath, v, cfg))
 	}
 	return node
 }
@@ -596,7 +596,7 @@ func valueLeaf(el, v *templatecompile.CompiledNode, elPath string, attr *templat
 	leaf := newNode(el, elPath, attr, cfg)
 	leaf.RMType = v.RMTypeName()
 	leaf.AQLPath = elPath + "/value"
-	leaf.Inputs = inputsFor(v)
+	leaf.Inputs = inputsFor(v, cfg)
 	return leaf
 }
 
@@ -641,7 +641,7 @@ var anyValueIDs = func() []string {
 // carries, along with el's nodeId; with v nil, for an ELEMENT that
 // constrains no value, the child has no nodeId, occurs 0..1, and carries
 // the inputs of an unconstrained value of rmType, as the reference's are.
-func valueChild(el *Node, rmType, id, path string, v *templatecompile.CompiledNode) *Node {
+func valueChild(el *Node, rmType, id, path string, v *templatecompile.CompiledNode, cfg *config) *Node {
 	child := &Node{
 		ID:                    id,
 		Name:                  el.Name,
@@ -652,7 +652,7 @@ func valueChild(el *Node, rmType, id, path string, v *templatecompile.CompiledNo
 		LocalizedNames:        el.LocalizedNames,
 		LocalizedDescriptions: el.LocalizedDescriptions,
 		AQLPath:               path,
-		Inputs:                valueInputs(rmType, v),
+		Inputs:                valueInputs(rmType, v, cfg),
 	}
 	if v != nil {
 		child.NodeID = el.NodeID
@@ -694,9 +694,16 @@ func setOccurrences(node *Node, c *templatecompile.CompiledNode) {
 // on c, where it pins one, else text: the text of the term for c's node id
 // that c's nearest enclosing archetype root defines, as termText returns it.
 // The reference names a node so, and [idOf] derives its id from the same
-// name. The description is always the term's. A compiled template carries
-// one set of terms, in its default language, so every language reads the
-// same name and description, which are looked up once.
+// name. The description is always the term's.
+//
+// In each other language the template is written in, the localized name and
+// description are those of the term that root's archetype gives c's node id
+// in that language, and a language whose term is missing, or has no such
+// item, gets no entry rather than the document language's text. A pinned
+// name takes, in another language, the text of the term of the local code
+// that pins it ([impl.NodeNameKey]), as the reference takes that code's
+// labels; a name pinned as text, or by an openEHR terminology code, has no
+// entry in another language.
 //
 // A node with no node id that neither names takes attrName, the RM attribute
 // that holds it, as its name and localized name, with no localized names or
@@ -712,21 +719,38 @@ func setNames(node *Node, c *templatecompile.CompiledNode, text, attrName string
 	}
 	node.Name = name
 	node.LocalizedName = name
-	desc, _ := impl.RootTermItem(c, c.NodeID(), "description")
 	for _, lang := range cfg.languages {
-		if name != "" {
+		langName := name
+		if lang != cfg.compiled.Language() {
+			langName = localizedName(cfg.compiled, c, lang)
+		}
+		if langName != "" {
 			if node.LocalizedNames == nil {
 				node.LocalizedNames = map[string]string{}
 			}
-			node.LocalizedNames[lang] = name
+			node.LocalizedNames[lang] = langName
 		}
-		if desc != "" {
+		if desc, _ := impl.RootTermItemLang(cfg.compiled, c, c.NodeID(), lang, "description"); desc != "" {
 			if node.LocalizedDescriptions == nil {
 				node.LocalizedDescriptions = map[string]string{}
 			}
 			node.LocalizedDescriptions[lang] = desc
 		}
 	}
+}
+
+// localizedName returns the name of c in lang, a language of the compiled
+// template cc other than its document language, as [setNames] describes, or
+// "" where c has none in lang.
+func localizedName(cc *templatecompile.Compiled, c *templatecompile.CompiledNode, lang string) string {
+	key := c.NodeID()
+	if c.NodeName() != "" {
+		if key = impl.NodeNameKey(c); key == "" {
+			return ""
+		}
+	}
+	text, _ := impl.RootTermItemLang(cc, c, key, lang, "text")
+	return text
 }
 
 // childPath returns the aqlPath of c, reached through the attribute

@@ -13,6 +13,9 @@
 //	    -territory NL \
 //	    -composer-name "Test Composer" \
 //	    -policy large
+//	go run ./cmd/examples/generate-example \
+//	    -opt testkit/corpus/webtemplate/language_test.opt \
+//	    -language de
 //
 // The output is one line of JSON; pipe it to a file or into validate-from-json.
 // Each run gets fresh uids and a wall-clock context start time.
@@ -45,6 +48,7 @@ func run() error {
 	policyFlag := flag.String("policy", defaultPolicy, "how much to build; case does not matter: 'required' or its alias 'minimal' (the mandatory data, a composition's context and each entry the content names, with only its mandatory parts), 'medium' (also every attribute the template constrains, with a member of each optional archetype under it, and of a further use of one where that use holds another archetype), 'large' or its alias 'complete' (also a member of every use of one archetype, two of each node that may repeat, and a few optional reference-model attributes the template leaves unnamed)")
 	territoryFlag := flag.String("territory", "NL", "ISO 3166-1 territory code; a COMPOSITION root requires one")
 	composerFlag := flag.String("composer-name", "Example Composer", "name recorded as the composition's composer")
+	languageFlag := flag.String("language", "", "ISO 639-1 language of the document; names and coded texts take the template's terms in it where the template translates them (default: the template's own language)")
 	flag.Parse()
 
 	optPath := *optFlag
@@ -82,8 +86,12 @@ func run() error {
 	// Step 2: generate. A COMPOSITION root needs two facts the template does
 	// not carry: the territory the document belongs to and who composed it.
 	// Optional RM strings are pointers, hence new(...) for the composer name.
+	// The language is optional: empty means the template's own language,
+	// and another one the template translates gives names and coded texts
+	// in that language.
 	generated, err := instance.Generate(context.Background(), compiled, instance.Options{
 		Policy:    policy,
+		Language:  *languageFlag,
 		Territory: *territoryFlag,
 		Composer:  &rm.PartyIdentified{Name: new(*composerFlag)},
 	})

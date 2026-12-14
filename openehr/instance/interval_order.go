@@ -19,7 +19,8 @@ import (
 // which BASE Interval forbids (Limits_consistent). Each side takes its
 // bound from its own OPT constraint, so RandomFill can draw the two either
 // way round, and two sides with different constraints can give inverted
-// example values too.
+// example values too. An ordinal bound it replaces takes its symbol's text
+// in tl (useTermText).
 //
 // First it makes the two bounds strictly comparable where both sides admit
 // such a pair (shareComparable): two DV_QUANTITY bounds take one unit, and
@@ -123,7 +124,7 @@ import (
 // and the interval breaks Limits_consistent: the generator has no error for
 // a constraint it cannot satisfy (sampleValue, for one, falls back to the
 // example value without a signal).
-func orderIntervalBounds(optNode *tcimpl.CompiledNode, rmValue any) {
+func (tl termLang) orderIntervalBounds(optNode *tcimpl.CompiledNode, rmValue any) {
 	shareComparable(optNode, rmValue)
 	switch iv := rmValue.(type) {
 	case *rm.DVInterval[rm.DVCount]:
@@ -141,10 +142,10 @@ func orderIntervalBounds(optNode *tcimpl.CompiledNode, rmValue any) {
 	case *rm.DVInterval[rm.DVProportion]:
 		orderConcrete(&iv.Interval, optNode, proportionScale, proportionKeyOf, setProportionKey)
 	case *rm.DVInterval[rm.DVOrdinal]:
-		orderConcrete(&iv.Interval, optNode, ordinalScale, ordinalKeyOf, setOrdinalKey)
+		orderConcrete(&iv.Interval, optNode, tl.ordinalScale(), ordinalKeyOf, setOrdinalKey)
 	case *rm.DVInterval[rm.DVOrdered]:
 		if bothBounded(&iv.Interval) {
-			orderOrderedBounds(optNode, &iv.Interval)
+			tl.orderOrderedBounds(optNode, &iv.Interval)
 		}
 	}
 }
@@ -169,8 +170,9 @@ func orderConcrete[T any, K any](iv *rm.Interval[T], optNode *tcimpl.CompiledNod
 // orderOrderedBounds orders a DV_INTERVAL<DV_ORDERED> whose two bounds are
 // the same comparable type, in value or pointer form. A pointer bound is
 // changed in place and a value bound is replaced, so each keeps its form.
-// A mixed or missing pair is left alone.
-func orderOrderedBounds(optNode *tcimpl.CompiledNode, iv *rm.Interval[rm.DVOrdered]) {
+// A mixed or missing pair is left alone. An ordinal bound it replaces takes
+// its symbol's text in tl.
+func (tl termLang) orderOrderedBounds(optNode *tcimpl.CompiledNode, iv *rm.Interval[rm.DVOrdered]) {
 	if orderOrderedAs(iv, optNode, countScale, asCount, countKeyOf, setCountKey, setOrderedCount) {
 		return
 	}
@@ -192,7 +194,7 @@ func orderOrderedBounds(optNode *tcimpl.CompiledNode, iv *rm.Interval[rm.DVOrder
 	if orderOrderedAs(iv, optNode, proportionScale, asProportion, proportionKeyOf, setProportionKey, setOrderedProportion) {
 		return
 	}
-	orderOrderedAs(iv, optNode, ordinalScale, asOrdinal, ordinalKeyOf, setOrdinalKey, setOrderedOrdinal)
+	orderOrderedAs(iv, optNode, tl.ordinalScale(), asOrdinal, ordinalKeyOf, setOrdinalKey, setOrderedOrdinal)
 }
 
 // orderOrderedAs orders iv when both bounds are T. It reports whether
@@ -1483,21 +1485,27 @@ func setOrdinalKey(o *rm.DVOrdinal, k ordinalKey) {
 	o.Symbol = k.symbol
 }
 
-// ordinalScale orders DV_ORDINAL bounds by Value. The OPT constrains a
-// DV_ORDINAL bound as one C_DV_ORDINAL on the bound node itself, or on the
-// nodes of its value and symbol attributes where it builds the bound as a
-// C_COMPLEX_OBJECT.
-var ordinalScale = scale[ordinalKey]{
-	compare: func(a, b ordinalKey) (int, bool) { return compareOrdered(a.value, b.value), true },
-	fits:    ordinalFits,
-	lowest: func(node *tcimpl.CompiledNode, like ordinalKey) (ordinalKey, bool) {
-		return ordinalEnd(node, like, true)
-	},
-	highest: func(node *tcimpl.CompiledNode, like ordinalKey) (ordinalKey, bool) {
-		return ordinalEnd(node, like, false)
-	},
-	adopt: ordinalAdopt,
+// ordinalScale returns the scale that orders DV_ORDINAL bounds by Value,
+// whose ends take their symbol's text in tl (ordinalEnd). The OPT
+// constrains a DV_ORDINAL bound as one C_DV_ORDINAL on the bound node
+// itself, or on the nodes of its value and symbol attributes where it
+// builds the bound as a C_COMPLEX_OBJECT.
+func (tl termLang) ordinalScale() scale[ordinalKey] {
+	return scale[ordinalKey]{
+		compare: compareOrdinals,
+		fits:    ordinalFits,
+		lowest: func(node *tcimpl.CompiledNode, like ordinalKey) (ordinalKey, bool) {
+			return tl.ordinalEnd(node, like, true)
+		},
+		highest: func(node *tcimpl.CompiledNode, like ordinalKey) (ordinalKey, bool) {
+			return tl.ordinalEnd(node, like, false)
+		},
+		adopt: ordinalAdopt,
+	}
 }
+
+// compareOrdinals compares two DV_ORDINAL bounds by Value.
+func compareOrdinals(a, b ordinalKey) (int, bool) { return compareOrdered(a.value, b.value), true }
 
 // ordinalFits reports whether k suits a side's bound node. When the node
 // lists (value, symbol) pairs, k's value must be that of a pair the
@@ -1528,14 +1536,14 @@ func ordinalFits(node *tcimpl.CompiledNode, k ordinalKey) bool {
 // C_DV_ORDINAL that the generator chooses among (ordinalChoices), those with
 // a code where it lists one, with the symbol the walk writes for it: for a
 // code in any terminology other than openehr, the text of the term the
-// nearest archetype root defines for it (useTermText), and the placeholder
+// nearest archetype root defines for it, in tl (useTermText), and the placeholder
 // symbol where every pair has an empty code (ordinalSymbolText). It returns
 // false when node lists no pair its constraint admits. Where node is a
 // C_COMPLEX_OBJECT, the symbol and the value are constrained apart, so the
 // end is the lowest or highest value of the C_INTEGER on its value
 // (integerEndOf) with like's symbol, the side's own, which its constraint on
 // the symbol admitted; there is none where that C_INTEGER has no end.
-func ordinalEnd(node *tcimpl.CompiledNode, like ordinalKey, low bool) (ordinalKey, bool) {
+func (tl termLang) ordinalEnd(node *tcimpl.CompiledNode, like ordinalKey, low bool) (ordinalKey, bool) {
 	c, ok := primitiveOf(node).(constraints.CDvOrdinal)
 	if !ok {
 		n, ok := integerEndOf(bindingChild(node, "value"), low)
@@ -1561,7 +1569,7 @@ func ordinalEnd(node *tcimpl.CompiledNode, like ordinalKey, low bool) (ordinalKe
 		return ordinalKey{}, false
 	}
 	symbol := ordinalSymbolText(best.Symbol)
-	useTermText(node, &symbol)
+	tl.useTermText(node, &symbol)
 	return ordinalKey{value: int64(best.Value), symbol: symbol}, true
 }
 

@@ -569,17 +569,18 @@ Its client scenarios map to SDK coverage as follows:
 
 - **Title:** `webtemplate.Marshal(templatecompile.Compile(opt))` structurally matches a vendored EHRbase `openEHR_SDK` v2.3 reference WebTemplate JSON for the same OPT — the `id` set, `rmType`, `aqlPath`, `min`/`max`, and per-node input `suffix`/`type` — against a documented-deviations list.
 - **Preconditions:** Commit-pinned EHRbase `openEHR_SDK` reference WebTemplate JSON and OPT pairs, vendored under `testkit/corpus/` with provenance and Apache-2.0 attribution.
-  Four fixtures:
+  Five fixtures:
   - `constrain_test`, which pins no template-level node name, so its golden carries no name predicate;
   - the two [node-naming](clinical-modeling.md#node-names-and-name-predicates) oracles, `Corona_Anamnese` (four `SECTION.adhoc.v1` siblings reusing one archetype) and `GECCO_Diagnose` (whose golden name-predicates its `aqlPath`s);
+  - `language_test`, the reference's own test template written in four languages, on which the compare adds `languages` as a set, and every node's `localizedNames` and `localizedDescriptions` and every list item's `localizedLabels` in each language;
   - `test_all_types`, whose OPT is the cross-format set's, compared on two subtrees: its ACTION, the only one any golden holds, and its EVALUATION's `choice` ELEMENT, whose value has two alternatives.
 
-  Residual input, `min` and `rmType` deltas are documented and count-pinned in [`deviations.md`](../../openehr/template/webtemplate/deviations.md); `test_all_types`'s are also pinned by name.
+  Residual input, `min` and `rmType` deltas are documented and count-pinned in [`deviations.md`](../../openehr/template/webtemplate/deviations.md); `test_all_types`'s, and `language_test`'s list items whose labels differ, are also pinned by name.
 - **Wire assertion:** Not backend-facing: an in-repo parity property.
   `aom14.ReadOperationalTemplate`, `templatecompile.Compile` and `webtemplate.Build`/`Marshal` reproduce the reference node structure (id, rmType, aqlPath, min, max, and input suffix and type per node); every accepted difference (field ordering, absent optional fields, localized-string packaging, known id edge cases) is on the documented-deviations list, and any difference not listed is a failure.
   The compare first maps the reference's duplicate sibling ids (`test_all_types2`) to the export's spelling (`test_all_types_1`), and pins each rename per golden.
 - **Modes:** In-repo (parity property against a vendored fixture; no backend).
-- **Status:** Implemented (inline) — exact on the three whole references, with `test_all_types`'s deltas pinned by name.
+- **Status:** Implemented (inline) — exact on the four whole references, with `test_all_types`'s deltas, and the list items whose `language_test` labels differ, pinned by name.
 - **Satisfies:** REQ-106; REQ-111 (the two name-pinning oracles are the acceptance fixtures of its *Node names and name predicates*).
 
 #### PROBE-077 — RM-floor invariant matrix

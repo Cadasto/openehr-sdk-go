@@ -4191,8 +4191,8 @@ func templateIndexFor(c *templatecompile.Compiled) *templateIndex {
 //
 // The walk reads the compiled template in place, through the module-internal
 // readers that do not copy a node's attributes, an attribute's children or a
-// term's items. A compiled template carries one set of terms, in its default
-// language, so the rubric is in that language.
+// term's items. The rubric is in the template's own language, as the
+// reference reads a coded value's label in it whatever ctx/language says.
 func buildTemplateIndex(c *templatecompile.Compiled) *templateIndex {
 	x := &templateIndex{
 		names:              make(map[string]string),

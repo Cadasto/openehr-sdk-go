@@ -9,7 +9,7 @@ date: 2026-11-03
 # ADR 0035 — The compiled template: compiled from the generated operational template model, published from `openehr/templatecompile` by type alias
 
 - **Status:** Accepted, 2026-11-03 — maintainer decision.
-- **Amended:** 2026-11-25: takes in the compiled template's foundation and its public placement, and states the compile step as it reads the model today.
+- **Amended:** 2026-11-25: takes in the compiled template's foundation and its public placement, and states the compile step as it reads the model today; 2026-12-14: the compile step reads an OPT's other languages, so multi-language term resolution is no longer an area expected to change.
 - **Strand:** resolves [STRAND-17](../specifications/research-strands.md#strand-17--the-opt-parser-and-the-generated-operational-template-model).
 - **Amends:** [REQ-176](../specifications/clinical-modeling.md#req-176--adl-14-operational-template-model) (its purpose and *Out of scope*), [REQ-111](../specifications/clinical-modeling.md#req-111--public-compiled-template-bridge) (`Compile` takes the model; *Reading the model*, *Path lookup*, *Node names and name predicates*), [REQ-103](../specifications/clinical-modeling.md#req-103--primitive-constraint-introspection) (`C_CODE_REFERENCE`), [REQ-107](../specifications/clinical-modeling.md#req-107--template-driven-rm-instance-example-generator) (its reader), [REQ-108](../specifications/clinical-modeling.md#req-108--untrusted-document-bounds) (the OPT bounds on the model's reader), the reader rows of [wire.md § REQ-169](../specifications/wire.md#req-169--interval-boundary-flag-defaults), [wire.md § REQ-170](../specifications/wire.md#req-170--unmatched-content-on-decode) (a repeated `Hash` key), and the `openehr/template` row of [REQ-013](../specifications/module-layout.md#req-013--building-block-independence).
 - **Requirements:** [REQ-048](../specifications/reference-model.md#req-048--rm-meta-model-introspection-surface) (the generated RM lookup the compile injects from); [REQ-101](../specifications/clinical-modeling.md#req-101--generic-opt-driven-composition-builder) and [REQ-102](../specifications/clinical-modeling.md#req-102--composition-validation) (consumers of the compiled form).
@@ -64,7 +64,7 @@ Which reader feeds the compile step decides the public surface of `openehr/templ
   Two path semantics, exact lookup and tree walk, live side by side on the compiled template, and the package doc states the difference.
   Two packages share the name `templatecompile`; type-alias identity means a mix-up cannot produce a type error.
 - **Permanently constrained:** `CompiledNode` and `CompiledAttribute`, with every method on them, are public contracts on an engine that is still young.
-  Before 1.0 the one area expected to change is multi-language term resolution, the `lang` parameter of `CompiledNode.Term`.
+  `CompiledNode.Term` answers in the language its `lang` parameter names, from the translations the OPT's ontologies carry, so that parameter is now as binding as the rest.
 
 ## Traceability
 

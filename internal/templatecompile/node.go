@@ -47,6 +47,7 @@ type CompiledNode struct {
 	readAs      string
 	nodeID      string
 	nodeName    string
+	nodeNameKey string // [NodeNameKey]
 	archetypeID string // empty unless this node is a C_ARCHETYPE_ROOT
 	occurrences *template.Multiplicity
 	attributes  []*CompiledAttribute
@@ -74,6 +75,13 @@ type CompiledNode struct {
 	// can have different meanings under sibling roots. See [Term] for
 	// the parent-walk lookup that respects scope.
 	terms map[string]template.ArchetypeTerm
+
+	// translations holds, on an archetype-root node, the terms the OPT's
+	// ontologies give the root's archetype in each language other than the
+	// document language, by language and then by code ([translationsOf]).
+	// It is nil on every other node, and on a root where the ontologies
+	// give no other language.
+	translations termsByLanguage
 
 	// conforming and conformingResolved hold what a validation walk asks
 	// of the node's type, set by [Compile] once its attributes are
@@ -140,6 +148,16 @@ func (n *CompiledNode) NodeID() string { return n.nodeID }
 //
 // A slot pins none.
 func (n *CompiledNode) NodeName() string { return n.nodeName }
+
+// NodeNameKey returns the key of the term whose text is the name the
+// template pins on n ([CompiledNode.NodeName]), where it pins the name by a
+// code of a terminology other than openEHR's whose term the terms of n's own
+// archetype give: the code, or "<terminology>::<code>" where the term is
+// defined under that key. It is "" where the template pins no name, pins it
+// as text, or pins it by an openEHR terminology code. [RootTermItemLang]
+// reads the key's text in another language. It is a function rather than a
+// method so that the public alias of [CompiledNode] gains no method.
+func NodeNameKey(n *CompiledNode) string { return n.nodeNameKey }
 
 // ArchetypeID returns the slot-fill archetype id when this node is a
 // C_ARCHETYPE_ROOT; otherwise "".
@@ -274,21 +292,25 @@ func (n *CompiledNode) DefaultValue() rm.DataValue {
 // first one that defines it answers. Returns (zero, false) when no
 // enclosing root defines the code.
 //
-// The lang parameter is accepted for forward compatibility but is
-// currently ignored: an ADL 1.4 OPT carries a single document
-// language ([Compiled.Language]), so there is only one set of term
-// definitions to return. A future multi-language OPT
-// would select lang and fall back to the document language when the
-// requested translation is absent; until then every lang resolves
-// to the document-language term.
+// The term is in the language lang. Where lang is empty or the document
+// language ([Compiled.Language]), it is the term the template's definition
+// gives. In another language, it is the term the OPT's ontologies give the
+// answering root's archetype in lang, and the document-language term where
+// they give none, so a language with no translation still finds the term.
 //
 // The returned [template.ArchetypeTerm.Items] map is a defensive copy.
 func (n *CompiledNode) Term(code, lang string) (template.ArchetypeTerm, bool) {
-	_ = lang // single-language OPT (REQ-111); see doc comment.
 	for cur := n; cur != nil; cur = cur.parent {
-		if t, ok := cur.terms[code]; ok {
-			return template.ArchetypeTerm{Code: t.Code, Items: maps.Clone(t.Items)}, true
+		t, ok := cur.terms[code]
+		if !ok {
+			continue
 		}
+		// The translations hold no document-language term, so the
+		// document language and an empty lang keep the definition's.
+		if other, ok := cur.translations[lang][code]; ok {
+			t = other
+		}
+		return template.ArchetypeTerm{Code: t.Code, Items: maps.Clone(t.Items)}, true
 	}
 	return template.ArchetypeTerm{}, false
 }
@@ -301,16 +323,39 @@ func (n *CompiledNode) Term(code, lang string) (template.ArchetypeTerm, bool) {
 // a root further up defines the same code: a local code means what its own
 // archetype says. It reads the term without copying its items. The second
 // result is false when n has no enclosing archetype root, when that root
-// does not define code, and when its term has no item key. An OPT carries
-// one document language, so there is no language to choose. It is a
-// function rather than a method so that the public alias of [CompiledNode]
-// gains no method.
+// does not define code, and when its term has no item key. The term is the
+// one the template's definition gives, in the document language;
+// [RootTermItemLang] reads another language. It is a function rather than a
+// method so that the public alias of [CompiledNode] gains no method.
 func RootTermItem(n *CompiledNode, code, key string) (string, bool) {
+	return rootTermItem(n, code, "", key)
+}
+
+// RootTermItemLang is [RootTermItem] in the language lang of c, the compiled
+// template that holds n. Where lang is empty or c's document language
+// ([Compiled.Language]), it is RootTermItem. In another language it reads the
+// term the OPT's ontologies give the nearest enclosing archetype root's
+// archetype in lang, and the second result is false where they give that
+// archetype no term for code in lang: unlike [CompiledNode.Term], it does not
+// fall back to the document language.
+func RootTermItemLang(c *Compiled, n *CompiledNode, code, lang, key string) (string, bool) {
+	if c != nil && lang == c.language {
+		lang = ""
+	}
+	return rootTermItem(n, code, lang, key)
+}
+
+// rootTermItem is [RootTermItem] in lang, "" for the document language.
+func rootTermItem(n *CompiledNode, code, lang, key string) (string, bool) {
 	for cur := n; cur != nil; cur = cur.parent {
 		if cur.archetypeID == "" {
 			continue
 		}
-		t, ok := cur.terms[code]
+		terms := cur.terms
+		if lang != "" {
+			terms = cur.translations[lang]
+		}
+		t, ok := terms[code]
 		if !ok {
 			return "", false
 		}

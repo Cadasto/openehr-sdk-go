@@ -193,8 +193,11 @@ type Options struct {
 	Policy Policy
 
 	// Language is the ISO 639-1 code of the COMPOSITION's and every
-	// ENTRY's language default. Empty is read as the compiled template's
-	// Language(), then as "en".
+	// ENTRY's language default. A locatable's name, a coded text's text
+	// and an ordinal's symbol take the template's term in this language,
+	// or in the template's own language where the template has none in
+	// this one; a name the template pins stays as pinned. Empty is read
+	// as the compiled template's Language(), then as "en".
 	Language string
 
 	// Territory is the ISO 3166-1 alpha-2 code of a COMPOSITION's

@@ -1,7 +1,7 @@
 # REQ-111 compiled-path snapshot — templates pinning NO node name.
 # These paths must stay byte-identical for the whole of REQ-111:
 # a diff here is a regression, not an expected delta.
-# corpus: 91 OPTs — 23 pin a name, 68 pin none, 0 do not compile
+# corpus: 92 OPTs — 23 pin a name, 69 pin none, 0 do not compile
 
 ## definition/body_weight  nodes=35
 /
@@ -3299,4 +3299,93 @@
 /content[openEHR-EHR-OBSERVATION.affected_body_surface_area.v0]/data/events[at0002]/data/items[at0020]/value
 /content[openEHR-EHR-OBSERVATION.affected_body_surface_area.v0]/protocol
 /content[openEHR-EHR-OBSERVATION.affected_body_surface_area.v0]/protocol/items[at0021]
+
+## webtemplate/language_test  nodes=87
+/
+/category
+/category/defining_code
+/context
+/context/other_context
+/context/other_context/items[at0002]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0004]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0004]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0005]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0005]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1006]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1006]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1007]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1007]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1059]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at1059]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0033]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/data/items[at0033]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at0008]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at0008]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at0008]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1052]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1052]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1030]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1043]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1043]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1043]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1005]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at0006]/state/items[at1005]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/math_function
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/math_function/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/width
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/width/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0004]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0004]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0005]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0005]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1006]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1006]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1007]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1007]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1059]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at1059]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0033]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/data/items[at0033]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at0008]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at0008]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at0008]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1052]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1052]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1030]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1043]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1043]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1043]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1005]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/events[at1042]/state/items[at1005]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0013]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0013]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0013]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0014]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0014]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0014]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at0014]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1057]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1035]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1035]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1035]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1038]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1038]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1054]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1054]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1055]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1055]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1010]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1010]/value
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1010]/value/defining_code
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1025]
+/content[openEHR-EHR-OBSERVATION.blood_pressure.v2]/protocol/items[at1058]
 
