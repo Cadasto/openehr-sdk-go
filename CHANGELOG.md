@@ -8,9 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-14
+
+Fifty-ninth `v0.x` minor: canonical XML reads and writes the ITS-XML 2.0.0 namespace beside `/v1`, and an operational template's other languages reach the compiled template, the example generator and the web template. **Breaking:** canonical XML refuses a document that mixes the `/v1` and `/v2` namespaces, and `canxml.Marshal` and `MarshalIndent` take a trailing options list.
+
+### Added
+
+- **Canonical XML** reads, and through `canxml.WithNamespace(canxml.NSv2)` writes, the ITS-XML 2.0.0 namespace `/v2` beside `/v1`, reports a document's namespace through `canxml.WithDocumentNamespace`, and reads ENTRY's old `work_flow_id` (REQ-056).
+- **An operational template's other languages** reach `CompiledNode.Term`, the new `Compiled.Languages()`, the example generator's `Options.Language` and the web template's `languages` (REQ-111, REQ-107, REQ-106).
+
 ### Changed
 
+- **Breaking: canonical XML decode** refuses a document whose elements mix the `/v1` and `/v2` namespaces, and `canxml.Marshal` and `MarshalIndent` take a trailing `...EncoderOption`, which breaks their use as function values (REQ-056).
+- **The web template** of a template in more than one language fills `localizedNames`, `localizedDescriptions` and `localizedLabels` in each language; a single-language template's output is unchanged (REQ-106).
+- **`testkit/corpus`** re-pins reference content v0.4.0, whose nine operational templates take structured ids such as `openEHR-EHR-EHR_STATUS.t_ehr_status.v1.0.0` (PROBE-027).
 - **The minimum `go-oidc/v3` and OpenTelemetry** move to v3.22.0 and v1.48.0, routine upstream releases; the auth, SMART and transport layers behave as before.
+- **Toolchain pins.** The Go dev image moves 1.27.4 → 1.27.5 and golangci-lint v2.15.0 → v2.16.0; the `go.mod` floor stays `1.27.0`.
 
 ## [0.58.0] - 2026-12-04
 
