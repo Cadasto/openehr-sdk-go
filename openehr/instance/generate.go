@@ -397,7 +397,7 @@ func (g *generator) walkNode(optNode *tcimpl.CompiledNode, rmValue any) error {
 	if err := g.writeRMNeeded(optNode, rmValue); err != nil {
 		return err
 	}
-	orderIntervalBounds(optNode, rmValue)
+	g.termLang().orderIntervalBounds(optNode, rmValue)
 	settleIntervalEndpoints(optNode, rmValue)
 	if err := settleAccuracy(optNode, rmValue); err != nil {
 		return err

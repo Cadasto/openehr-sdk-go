@@ -139,7 +139,7 @@ func TestREQ107_DurationBoundsInOrder(t *testing.T) {
 			iv := &rm.DVInterval[rm.DVDuration]{}
 			iv.Lower.Value, iv.Upper.Value = tc.lower, tc.upper
 			iv.LowerUnbounded = tc.lowerOpen
-			orderIntervalBounds(tc.node, iv)
+			termLang{}.orderIntervalBounds(tc.node, iv)
 			if got := [2]string{iv.Lower.Value, iv.Upper.Value}; got != tc.want {
 				t.Errorf("orderIntervalBounds(%q, %q) = %q, want %q", tc.lower, tc.upper, got, tc.want)
 			}
@@ -150,7 +150,7 @@ func TestREQ107_DurationBoundsInOrder(t *testing.T) {
 		lower, upper := &rm.DVDuration{Value: "P1Y"}, &rm.DVDuration{Value: "PT3H"}
 		iv := &rm.DVInterval[rm.DVOrdered]{}
 		iv.Lower, iv.Upper = lower, upper
-		orderIntervalBounds(nil, iv)
+		termLang{}.orderIntervalBounds(nil, iv)
 		if got, want := [2]string{lower.Value, upper.Value}, [2]string{"PT3H", "P1Y"}; got != want {
 			t.Errorf("pointer durations after ordering = %q, want %q", got, want)
 		}
@@ -158,7 +158,7 @@ func TestREQ107_DurationBoundsInOrder(t *testing.T) {
 	t.Run("DV_ORDERED value durations: swapped", func(t *testing.T) {
 		iv := &rm.DVInterval[rm.DVOrdered]{}
 		iv.Lower, iv.Upper = rm.DVDuration{Value: "P8D"}, rm.DVDuration{Value: "P1W"}
-		orderIntervalBounds(nil, iv)
+		termLang{}.orderIntervalBounds(nil, iv)
 		lower, lowerOK := iv.Lower.(rm.DVDuration)
 		upper, upperOK := iv.Upper.(rm.DVDuration)
 		if !lowerOK || !upperOK {

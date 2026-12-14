@@ -45,12 +45,6 @@ func (g *generator) termLang() termLang {
 	return termLang{compiled: g.compiled, lang: g.opts.Language}
 }
 
-// useCodedText is [termLang.useCodedText] in the template's document
-// language.
-func useCodedText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
-	termLang{}.useCodedText(node, v)
-}
-
 // useCodedText sets the text of v, a coded text the walk built under node,
 // to the text its code has, where node admits the coded text with that
 // text (takeText). An openehr code takes its rubric in the group the RM
@@ -101,12 +95,6 @@ func nodeGroup(node *tcimpl.CompiledNode) *terminology.Group {
 		}
 	}
 	return nil
-}
-
-// useTermText is [termLang.useTermText] in the template's document language,
-// for a walk that reads no language.
-func useTermText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
-	termLang{}.useTermText(node, v)
 }
 
 // useTermText sets the text of v, a coded text the walk built under node,

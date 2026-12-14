@@ -1527,6 +1527,7 @@ requirements:
       - openehr/instance/interval_normal_bounds_test.go
       - openehr/instance/interval_order_internal_test.go
       - openehr/instance/interval_order_test.go
+      - openehr/instance/interval_ordinal_language_internal_test.go
       - openehr/instance/interval_ordinal_pairs_internal_test.go
       - openehr/instance/interval_shared_unit_internal_test.go
       - openehr/instance/interval_shared_unit_test.go
@@ -1761,6 +1762,7 @@ requirements:
       - openehr/aom/aom14/read_tolerant_test.go
       - openehr/composition/coded_name_path_test.go
       - openehr/composition/named_sibling_test.go
+      - openehr/instance/interval_ordinal_language_internal_test.go
       - openehr/instance/local_term_text_test.go
       - openehr/instance/name_language_test.go
       - openehr/instance/pinned_name_test.go

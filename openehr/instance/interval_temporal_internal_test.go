@@ -363,7 +363,7 @@ func TestREQ107_TemporalBoundsCompareAtSharedPrecision(t *testing.T) {
 	t.Run("DV_ORDERED dates: a month above its year, left alone", func(t *testing.T) {
 		iv := &rm.DVInterval[rm.DVOrdered]{}
 		iv.Lower, iv.Upper = rm.DVDate{Value: "2021-05"}, &rm.DVDate{Value: "2021"}
-		orderIntervalBounds(nil, iv)
+		termLang{}.orderIntervalBounds(nil, iv)
 		if got := [2]string{orderedString(iv.Lower), orderedString(iv.Upper)}; got != [2]string{"2021-05", "2021"} {
 			t.Errorf("orderIntervalBounds = %q, want the pair left alone", got)
 		}
@@ -401,17 +401,17 @@ func TestREQ107_TemporalBoundsTakeTheirRangeEnds(t *testing.T) {
 		case date:
 			iv := &rm.DVInterval[rm.DVDate]{}
 			iv.Lower.Value, iv.Upper.Value = lower, upper
-			orderIntervalBounds(n, iv)
+			termLang{}.orderIntervalBounds(n, iv)
 			return [2]string{iv.Lower.Value, iv.Upper.Value}
 		case clock:
 			iv := &rm.DVInterval[rm.DVTime]{}
 			iv.Lower.Value, iv.Upper.Value = lower, upper
-			orderIntervalBounds(n, iv)
+			termLang{}.orderIntervalBounds(n, iv)
 			return [2]string{iv.Lower.Value, iv.Upper.Value}
 		}
 		iv := &rm.DVInterval[rm.DVDateTime]{}
 		iv.Lower.Value, iv.Upper.Value = lower, upper
-		orderIntervalBounds(n, iv)
+		termLang{}.orderIntervalBounds(n, iv)
 		return [2]string{iv.Lower.Value, iv.Upper.Value}
 	}
 	cases := []struct {
