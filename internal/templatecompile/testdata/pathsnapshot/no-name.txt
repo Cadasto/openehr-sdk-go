@@ -283,7 +283,7 @@
 /content[openEHR-EHR-SECTION.conformance_section.v0]/items[openEHR-EHR-OBSERVATION.conformance_observation.v0]/protocol/items[at0021]
 /content[openEHR-EHR-SECTION.conformance_section.v0]/items[openEHR-EHR-OBSERVATION.conformance_observation.v0]/protocol/items[at0021]/value
 
-## reference/AGENT-generic-agent.v1  nodes=96
+## reference/openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0  nodes=112
 /
 /details
 /details/items[at0002]
@@ -332,6 +332,18 @@
 /details/items[openEHR-EHR-CLUSTER.device.v1]/items[at0024]/value
 /details/items[openEHR-EHR-CLUSTER.device.v1]/items[at0008]
 /details/items[openEHR-EHR-CLUSTER.device.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]/value
 /identities[at0018]
 /identities[at0018]/name
 /identities[at0018]/name/defining_code
@@ -370,6 +382,10 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0002]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target/type
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]
@@ -381,7 +397,7 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target/type
 
-## reference/GROUP-CareTeam.v1  nodes=38
+## reference/openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0  nodes=38
 /
 /details
 /details/items[at0002]
@@ -421,7 +437,7 @@
 /contacts[at0025]/addresses[at0026]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
 /contacts[at0025]/addresses[at0026]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]/value
 
-## reference/GROUP-generic.v1  nodes=51
+## reference/openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0  nodes=54
 /
 /details
 /details/items[at0002]
@@ -452,6 +468,9 @@
 /details/items[at0012]/items[at0015]/value
 /details/items[at0012]/items[at0016]
 /details/items[at0012]/items[at0016]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]/value
 /identities[at0018]
 /identities[at0018]/details
 /identities[at0018]/details/items[at0020]
@@ -474,7 +493,7 @@
 /contacts[at0021]/addresses[at0022]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
 /contacts[at0021]/addresses[at0022]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]/value
 
-## reference/ORGANISATION-generic.v1  nodes=164
+## reference/openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0  nodes=242
 /
 /details
 /details/items[at0002]
@@ -555,6 +574,72 @@
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]/value
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]/value
 /identities[at0020]
 /identities[at0020]/name
 /identities[at0020]/name/defining_code
@@ -601,6 +686,14 @@
 /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]/value
 /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
 /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]/value
+/contacts[at0031]/addresses[at0036]/details/items[at0043]
+/contacts[at0031]/addresses[at0036]/details/items[at0043]/value
+/contacts[at0031]/addresses[at0036]/details/items[at0044]
+/contacts[at0031]/addresses[at0036]/details/items[at0044]/value
+/contacts[at0031]/addresses[at0036]/details/items[at0045]
+/contacts[at0031]/addresses[at0036]/details/items[at0045]/value
+/contacts[at0031]/addresses[at0036]/details/items[at0046]
+/contacts[at0031]/addresses[at0036]/details/items[at0046]/value
 /contacts[at0031]/addresses[at0039]
 /contacts[at0031]/addresses[at0039]/details
 /contacts[at0031]/addresses[at0039]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]
@@ -629,6 +722,10 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0002]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target/type
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]
@@ -640,7 +737,7 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target/type
 
-## reference/PERSON-CareProvider.v1  nodes=108
+## reference/openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0  nodes=135
 /
 /details
 /details/items[at0002]
@@ -677,6 +774,21 @@
 /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0006]/value
 /identities[at0031]/details/items[at0042]
 /identities[at0031]/details/items[at0042]/value
+/identities[at0031]/details/items[at0061]
+/identities[at0031]/details/items[at0061]/value
+/identities[at0031]/details/items[at0062]
+/identities[at0031]/details/items[at0062]/value
+/identities[at0031]/details/items[at0063]
+/identities[at0031]/details/items[at0063]/value
+/identities[at0031]/details/items[at0064]
+/identities[at0031]/details/items[at0064]/value
+/identities[at0031]/details/items[at0065]
+/identities[at0031]/details/items[at0065]/value
+/identities[at0031]/details/items[at0066]
+/identities[at0031]/details/items[at0066]/value
+/identities[at0031]/details/items[at0067]
+/identities[at0031]/details/items[at0067]/value
+/identities[at0031]/details/items[at0067]/value/defining_code
 /contacts[at0046]
 /contacts[at0046]/name
 /contacts[at0046]/name/defining_code
@@ -716,6 +828,14 @@
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]/value
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0072]
+/contacts[at0046]/addresses[at0052]/details/items[at0072]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0073]
+/contacts[at0046]/addresses[at0052]/details/items[at0073]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0074]
+/contacts[at0046]/addresses[at0052]/details/items[at0074]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0075]
+/contacts[at0046]/addresses[at0052]/details/items[at0075]/value
 /contacts[at0046]/addresses[at0055]
 /contacts[at0046]/addresses[at0055]/details
 /contacts[at0046]/addresses[at0055]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]
@@ -738,6 +858,10 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0002]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]/value
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]
+/relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]/value
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target/type
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]
@@ -750,7 +874,7 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target/type
 /languages[@1]
 
-## reference/PERSON-Patient.v1  nodes=219
+## reference/openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0  nodes=286
 /
 /details
 /details/items[at0002]
@@ -872,6 +996,50 @@
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]/value
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]
 /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0005]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0005]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0006]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0006]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0007]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0007]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0008]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0009]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.health_insurance.v1]/items[at0009]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0001]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0001]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0002]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0002]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0002]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0003]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0003]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0004]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0004]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0005]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0005]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0005]/value/defining_code
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0005]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0007]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0007]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0008]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0008]/value
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0009]
+/details/items[openEHR-DEMOGRAPHIC-CLUSTER.identity_document.v1]/items[at0009]/value
+/details/items[at0059]
+/details/items[at0059]/value
+/details/items[at0060]
+/details/items[at0060]/value
 /identities[at0031]
 /identities[at0031]/name
 /identities[at0031]/name/defining_code
@@ -890,6 +1058,21 @@
 /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0006]/value
 /identities[at0031]/details/items[at0042]
 /identities[at0031]/details/items[at0042]/value
+/identities[at0031]/details/items[at0061]
+/identities[at0031]/details/items[at0061]/value
+/identities[at0031]/details/items[at0062]
+/identities[at0031]/details/items[at0062]/value
+/identities[at0031]/details/items[at0063]
+/identities[at0031]/details/items[at0063]/value
+/identities[at0031]/details/items[at0064]
+/identities[at0031]/details/items[at0064]/value
+/identities[at0031]/details/items[at0065]
+/identities[at0031]/details/items[at0065]/value
+/identities[at0031]/details/items[at0066]
+/identities[at0031]/details/items[at0066]/value
+/identities[at0031]/details/items[at0067]
+/identities[at0031]/details/items[at0067]/value
+/identities[at0031]/details/items[at0067]/value/defining_code
 /identities[at0043]
 /identities[at0043]/details
 /identities[at0043]/details/items[at0045]
@@ -933,6 +1116,14 @@
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]/value
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
 /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0072]
+/contacts[at0046]/addresses[at0052]/details/items[at0072]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0073]
+/contacts[at0046]/addresses[at0052]/details/items[at0073]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0074]
+/contacts[at0046]/addresses[at0052]/details/items[at0074]/value
+/contacts[at0046]/addresses[at0052]/details/items[at0075]
+/contacts[at0046]/addresses[at0052]/details/items[at0075]/value
 /contacts[at0046]/addresses[at0055]
 /contacts[at0046]/addresses[at0055]/details
 /contacts[at0046]/addresses[at0055]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]
@@ -971,7 +1162,7 @@
 /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/target/type
 /languages[@1]
 
-## reference/ROLE-generic-role.v1  nodes=41
+## reference/openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0  nodes=41
 /
 /details
 /details/items[at0002]
@@ -1014,12 +1205,12 @@
 /contacts[at0016]/addresses[at0017]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
 /contacts[at0016]/addresses[at0017]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]/value
 
-## reference/generic_ehr_status.v1  nodes=3
+## reference/openEHR-EHR-EHR_STATUS.t_ehr_status.v1.0.0  nodes=3
 /
 /other_details
 /other_details
 
-## reference/generic_folder.v1  nodes=3
+## reference/openEHR-EHR-FOLDER.t_folder.v1.0.0  nodes=3
 /
 /details
 /details

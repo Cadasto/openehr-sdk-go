@@ -74,15 +74,15 @@ var nonCompositionRoots = map[string]string{
 	"Address.v2.opt":    "ADDRESS",
 	"TestPerson.v2.opt": "PERSON",
 	// The reference templates of testkit/corpus/reference.
-	"generic_ehr_status.v1.opt":   "EHR_STATUS",
-	"generic_folder.v1.opt":       "FOLDER",
-	"AGENT-generic-agent.v1.opt":  "AGENT",
-	"GROUP-CareTeam.v1.opt":       "GROUP",
-	"GROUP-generic.v1.opt":        "GROUP",
-	"ORGANISATION-generic.v1.opt": "ORGANISATION",
-	"PERSON-CareProvider.v1.opt":  "PERSON",
-	"PERSON-Patient.v1.opt":       "PERSON",
-	"ROLE-generic-role.v1.opt":    "ROLE",
+	"openEHR-EHR-EHR_STATUS.t_ehr_status.v1.0.0.opt":             "EHR_STATUS",
+	"openEHR-EHR-FOLDER.t_folder.v1.0.0.opt":                     "FOLDER",
+	"openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0.opt":               "AGENT",
+	"openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0.opt":           "GROUP",
+	"openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0.opt":               "GROUP",
+	"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0.opt": "ORGANISATION",
+	"openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0.opt":      "PERSON",
+	"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0.opt":            "PERSON",
+	"openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0.opt":                 "ROLE",
 }
 
 // refusedOPTs are the vendored OPTs a build step refuses, each with the step
