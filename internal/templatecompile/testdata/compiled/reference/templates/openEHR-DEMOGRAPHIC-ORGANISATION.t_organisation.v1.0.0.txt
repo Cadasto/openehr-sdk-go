@@ -1,8 +1,58 @@
-# compiled tree of reference/templates/ORGANISATION-generic.v1.opt
-template_id="ORGANISATION-generic.v1" concept="Organisation" language="en" uid="3f7d3fce-724b-4587-b4cf-2ee2b9b5e932" num_nodes=150
+# compiled tree of reference/templates/openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0.opt
+template_id="openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0" concept="Organisation" language="en" uid="3f7d3fce-724b-4587-b4cf-2ee2b9b5e932" num_nodes=226
+template_binding terminology="address-use" node_or_path="at0032" target_terminology="address-use" target_code="work"
+template_binding terminology="address-use" node_or_path="at0033" target_terminology="address-use" target_code="temp"
+template_binding terminology="address-use" node_or_path="at0034" target_terminology="address-use" target_code="old"
+template_binding terminology="address-use" node_or_path="at0035" target_terminology="address-use" target_code="billing"
+template_binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+template_binding terminology="organization-type" node_or_path="at0005" target_terminology="organization-type" target_code="dept"
+template_binding terminology="organization-type" node_or_path="at0006" target_terminology="organization-type" target_code="team"
+template_binding terminology="organization-type" node_or_path="at0007" target_terminology="organization-type" target_code="govt"
+template_binding terminology="organization-type" node_or_path="at0008" target_terminology="organization-type" target_code="ins"
+template_binding terminology="organization-type" node_or_path="at0009" target_terminology="organization-type" target_code="pay"
+template_binding terminology="organization-type" node_or_path="at0010" target_terminology="organization-type" target_code="edu"
+template_binding terminology="organization-type" node_or_path="at0011" target_terminology="organization-type" target_code="reli"
+template_binding terminology="organization-type" node_or_path="at0012" target_terminology="organization-type" target_code="crs"
+template_binding terminology="organization-type" node_or_path="at0013" target_terminology="organization-type" target_code="cg"
+template_binding terminology="organization-type" node_or_path="at0014" target_terminology="organization-type" target_code="bus"
+template_binding terminology="organization-type" node_or_path="at0015" target_terminology="organization-type" target_code="other"
+template_binding terminology="location-physical-type" node_or_path="at0011" target_terminology="location-physical-type" target_code="si"
+template_binding terminology="location-physical-type" node_or_path="at0012" target_terminology="location-physical-type" target_code="bu"
+template_binding terminology="location-physical-type" node_or_path="at0013" target_terminology="location-physical-type" target_code="wi"
+template_binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
+template_binding terminology="location-physical-type" node_or_path="at0015" target_terminology="location-physical-type" target_code="lvl"
+template_binding terminology="location-physical-type" node_or_path="at0016" target_terminology="location-physical-type" target_code="co"
+template_binding terminology="location-physical-type" node_or_path="at0017" target_terminology="location-physical-type" target_code="ro"
+template_binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
+template_binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
+template_binding terminology="location-physical-type" node_or_path="at0020" target_terminology="location-physical-type" target_code="ho"
+template_binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
+template_binding terminology="location-physical-type" node_or_path="at0022" target_terminology="location-physical-type" target_code="rd"
+template_binding terminology="location-physical-type" node_or_path="at0023" target_terminology="location-physical-type" target_code="area"
+template_binding terminology="location-physical-type" node_or_path="at0024" target_terminology="location-physical-type" target_code="jdn"
+template_binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+template_binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+template_binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
+template_binding terminology="location-physical-type" node_or_path="at0011" target_terminology="location-physical-type" target_code="si"
+template_binding terminology="location-physical-type" node_or_path="at0012" target_terminology="location-physical-type" target_code="bu"
+template_binding terminology="location-physical-type" node_or_path="at0013" target_terminology="location-physical-type" target_code="wi"
+template_binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
+template_binding terminology="location-physical-type" node_or_path="at0015" target_terminology="location-physical-type" target_code="lvl"
+template_binding terminology="location-physical-type" node_or_path="at0016" target_terminology="location-physical-type" target_code="co"
+template_binding terminology="location-physical-type" node_or_path="at0017" target_terminology="location-physical-type" target_code="ro"
+template_binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
+template_binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
+template_binding terminology="location-physical-type" node_or_path="at0020" target_terminology="location-physical-type" target_code="ho"
+template_binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
+template_binding terminology="location-physical-type" node_or_path="at0022" target_terminology="location-physical-type" target_code="rd"
+template_binding terminology="location-physical-type" node_or_path="at0023" target_terminology="location-physical-type" target_code="area"
+template_binding terminology="location-physical-type" node_or_path="at0024" target_terminology="location-physical-type" target_code="jdn"
+template_binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+template_binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+template_binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
 
 node /
-  rm_type="ORGANISATION" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-ORGANISATION.generic_organisation.v1" node_name="" occurrences=1..1 slot=false
+  rm_type="ORGANISATION" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-ORGANISATION.organisation.v1" node_name="" occurrences=1..1 slot=false
   term[en] "at0000" code="at0000" description="An organisation with a legal or administrative standing, such as a hospital, a practice, a department of either, an insurer or a public body." text="Organisation"
   attr "details" rm_type="ITEM_STRUCTURE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "identities" rm_type="PARTY_IDENTITY" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=1
@@ -14,7 +64,7 @@ node /
 node /details
   rm_type="ITEM_TREE" node_id="at0001" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0001" code="at0001" description="Data about the organisation other than names and contacts." text="Details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=5
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=8
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -66,6 +116,8 @@ node /details/items[at0003]/value
 node /details/items[at0016]
   rm_type="ELEMENT" node_id="at0016" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0016" code="at0016" comment="Corresponds to FHIR Organization.active." description="Whether the organisation's record is in use." text="Active"
+  binding terminology="location-physical-type" node_or_path="at0016" target_terminology="location-physical-type" target_code="co"
+  binding terminology="location-physical-type" node_or_path="at0016" target_terminology="location-physical-type" target_code="co"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -77,6 +129,8 @@ node /details/items[at0016]/value
 node /details/items[at0017]
   rm_type="ELEMENT" node_id="at0017" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0017" code="at0017" description="A description of the organisation and what it does." text="Description"
+  binding terminology="location-physical-type" node_or_path="at0017" target_terminology="location-physical-type" target_code="ro"
+  binding terminology="location-physical-type" node_or_path="at0017" target_terminology="location-physical-type" target_code="ro"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -106,6 +160,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0001]/value
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0011]
   rm_type="ELEMENT" node_id="at0011" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0011" code="at0011" comment="For example: 'Neighbour in the house with the red door'." description="A label for the individual." text="Label"
+  binding terminology="organization-type" node_or_path="at0011" target_terminology="organization-type" target_code="reli"
+  binding terminology="location-physical-type" node_or_path="at0011" target_terminology="location-physical-type" target_code="si"
+  binding terminology="location-physical-type" node_or_path="at0011" target_terminology="location-physical-type" target_code="si"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -146,6 +203,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.str
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0005]
   rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..* slot=false
   term[en] "at0005" code="at0005" comment="Also known as 'Last name' or 'Surname'. Occurrences for this data element are set to 0..* to allow for more than one Family name to be recorded. Complex names such as 'El Haddad' or 'van der Heyden' can be recorded using this naming pattern, as identified in ISO 22220 (Annex F), but for the intended use case for this archetype it is most likely that the full family name will be recorded as a string." description="One or more name(s) that an individual has in common with a family group." text="Family name"
+  binding terminology="organization-type" node_or_path="at0005" target_terminology="organization-type" target_code="dept"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -157,6 +217,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.str
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0006]
   rm_type="ELEMENT" node_id="at0006" archetype_id="" node_name="" occurrences=0..* slot=false
   term[en] "at0006" code="at0006" comment="Occurrences for this data element are set to 0..* to allow for more than one Suffix to be recorded. Coding with an external terminology is preferred, where possible. For example: 'Junior (Jr)'; 'Senior (Sr)'; 'Second (II)'." description="One or more term(s) placed after all other name components, usually to differentiate an individual from a family member with identical Given and Family name components." text="Suffix"
+  binding terminology="organization-type" node_or_path="at0006" target_terminology="organization-type" target_code="team"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -183,6 +246,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0003]/value
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..* slot=false
   term[en] "at0004" code="at0004" comment="For example - the copyholder of an advance care record; contact person in an organisation; relative in a family history entry; specimen collector; or witness to a fall or accident. If the individual being described using this archetype is the subject of the health record, then this data element is redundant." description="The relationship or role of the individual to the subject of the health record." text="Role"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -234,6 +300,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0004" code="at0004" comment="Coding with an external terminology is preferred, where possible. For example: 'New South Wales' and 'Queensland' in Australia; 'British Columbia' and 'Nova Scotia' in Canada; and the Counties of 'Cornwall', 'Middlesex' & 'Surrey' in Jamaica." description="The name of a major government district or geographical area that contains the address." text="State/Territory/Province"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -245,6 +314,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0005]
   rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0005" code="at0005" comment="Also known as a postcode or ZIP code." description="The code for a postal delivery area containing the address, as defined by the relevant postal delivery service." text="Postal code"
+  binding terminology="organization-type" node_or_path="at0005" target_terminology="organization-type" target_code="dept"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -256,6 +328,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0006]
   rm_type="ELEMENT" node_id="at0006" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0006" code="at0006" comment="For example: Australia; Canada; Jamaica; or Norway. Coding with an external terminology, such as EN ISO 3166–1 Alpha 2 country code, is recommended." description="The name of the country containing the address." text="Country"
+  binding terminology="organization-type" node_or_path="at0006" target_terminology="organization-type" target_code="team"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -267,6 +342,8 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0021]
   rm_type="ELEMENT" node_id="at0021" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0021" code="at0021" comment="Also known as a geocode. For example: GPS coordinates concatenating longitude, latitude +/-altitude; Open Location Code or Plus Code; Universal Transverse Mercator (UTM); and geohash." description="Unique identifier that represents a precise geographical location." text="Geolocation code"
+  binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
+  binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -278,6 +355,7 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0007]
   rm_type="ELEMENT" node_id="at0007" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0007" code="at0007" comment="Latitude is represented by positive values north of the equator and negative values south of the equator. For example the latitude of the Eiffel Tower is 48.858093." description="Horizontal (y) coordinate of a geolocation for the address." text="Latitude"
+  binding terminology="organization-type" node_or_path="at0007" target_terminology="organization-type" target_code="govt"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -291,6 +369,7 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0008]
   rm_type="ELEMENT" node_id="at0008" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0008" code="at0008" comment="Longitude is represented by negative values west of Prime Meridian and positive values east of Prime Meridian. For example the longitude of the Eiffel Tower is 2.294694." description="Horizontal (x) coordinate of a geolocation for the address." text="Longitude"
+  binding terminology="organization-type" node_or_path="at0008" target_terminology="organization-type" target_code="ins"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -304,6 +383,7 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0009]
   rm_type="ELEMENT" node_id="at0009" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0009" code="at0009" comment="For example, the altitude of the top of the Eiffel Tower is +324m." description="The vertical coordinate of a geolocation representing height or depth of the address." text="Altitude"
+  binding terminology="organization-type" node_or_path="at0009" target_terminology="organization-type" target_code="pay"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -317,6 +397,8 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0019]
   rm_type="ELEMENT" node_id="at0019" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0019" code="at0019" comment="For example: a location on a Google or iOS map." description="Link to a location on an online map." text="Map URL"
+  binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
+  binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -328,6 +410,7 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0010]
   rm_type="ELEMENT" node_id="at0010" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0010" code="at0010" comment="For example: physical or postal." description="The type of address." text="Type"
+  binding terminology="organization-type" node_or_path="at0010" target_terminology="organization-type" target_code="edu"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -353,6 +436,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]
   rm_type="ELEMENT" node_id="at0014" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0014" code="at0014" description="The primary purpose or use for the address." text="Use"
+  binding terminology="organization-type" node_or_path="at0014" target_terminology="organization-type" target_code="bus"
+  binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
+  binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -378,6 +464,8 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.add
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
   rm_type="ELEMENT" node_id="at0018" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0018" code="at0018" description="Additional narrative about the address not captured in other fields." text="Comment"
+  binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
+  binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -463,6 +551,9 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.ele
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0004" code="at0004" description="Additional narrative about the electronic communication not captured in other fields." text="Comment"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -474,6 +565,7 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[openEHR-EHR-CLUSTER.ele
 node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]
   rm_type="ELEMENT" node_id="at0010" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0010" code="at0010" description="Additional narrative about the individual not captured in other fields." text="Comment"
+  binding terminology="organization-type" node_or_path="at0010" target_terminology="organization-type" target_code="edu"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -482,9 +574,441 @@ node /details/items[openEHR-EHR-CLUSTER.person.v1]/items[at0010]/value
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.location.v1" node_name="" occurrences=0..* slot=false
+  term[en] "at0000" code="at0000" description="A place where care takes place, such as a ward, a room or a bed." text="Location"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=9
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0001" code="at0001" comment="Corresponds to FHIR Location.identifier." description="A code that identifies the location within the organisation that manages it." text="Location code"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]/value
+  rm_type="DV_IDENTIFIER" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]
+  rm_type="ELEMENT" node_id="at0007" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0007" code="at0007" comment="Corresponds to FHIR Location.name." description="The name of the location, as people use it." text="Name"
+  binding terminology="organization-type" node_or_path="at0007" target_terminology="organization-type" target_code="govt"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]
+  rm_type="ELEMENT" node_id="at0008" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0008" code="at0008" comment="The codes match the FHIR R4 location-physical-type code system one to one. Corresponds to FHIR Location.physicalType." description="The kind of place." text="Physical type"
+  binding terminology="organization-type" node_or_path="at0008" target_terminology="organization-type" target_code="ins"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+  rm_type="DV_CODED_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "defining_code" rm_type="CODE_PHRASE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value/defining_code
+  rm_type="CODE_PHRASE" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  primitive=constraints.CodePhrase{Terminology:"local" CodeList:["at0011" "at0012" "at0013" "at0014" "at0015" "at0016" "at0017" "at0018" "at0019" "at0020" "at0021" "at0022" "at0023" "at0024"]}
+  code_term[en] "at0011" code="at0011" description="A collection of buildings or other locations, such as a site or a campus. FHIR location-physical-type code si." text="Site"
+  code_term[en] "at0012" code="at0012" description="Any building or structure, which may contain rooms, corridors and wings. FHIR location-physical-type code bu." text="Building"
+  code_term[en] "at0013" code="at0013" description="A wing within a building, which often contains levels, rooms and corridors. FHIR location-physical-type code wi." text="Wing"
+  code_term[en] "at0014" code="at0014" description="A section of a medical facility that may contain rooms and other kinds of location. FHIR location-physical-type code wa." text="Ward"
+  code_term[en] "at0015" code="at0015" description="A level in a building or structure of several levels. FHIR location-physical-type code lvl." text="Level"
+  code_term[en] "at0016" code="at0016" description="A corridor within a building, which may connect rooms. FHIR location-physical-type code co." text="Corridor"
+  code_term[en] "at0017" code="at0017" description="A space allocated as a room, with or without walls and a roof. FHIR location-physical-type code ro." text="Room"
+  code_term[en] "at0018" code="at0018" description="A space allocated for sleeping or lying on: not the bed or trolley that may be moved about, but the space it occupies. FHIR location-physical-type code bd." text="Bed"
+  code_term[en] "at0019" code="at0019" description="A means of transport. FHIR location-physical-type code ve." text="Vehicle"
+  code_term[en] "at0020" code="at0020" description="A dwelling, usually where a person or a patient lives. FHIR location-physical-type code ho." text="House"
+  code_term[en] "at0021" code="at0021" description="A container that stores goods, equipment, medications or other items. FHIR location-physical-type code ca." text="Cabinet"
+  code_term[en] "at0022" code="at0022" description="A named path between two points. FHIR location-physical-type code rd." text="Road"
+  code_term[en] "at0023" code="at0023" description="A defined physical boundary, such as a flood risk zone, a region or a postcode. FHIR location-physical-type code area." text="Area"
+  code_term[en] "at0024" code="at0024" description="A wide scope that covers a conceptual domain, such as a nation, a province or state, or a business, not only a physical boundary. FHIR location-physical-type code jdn." text="Jurisdiction"
+  attr "terminology_id" rm_type="TERMINOLOGY_ID" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "code_string" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]
+  rm_type="ELEMENT" node_id="at0003" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0003" code="at0003" comment="The codes match FHIR LocationStatus. Corresponds to FHIR Location.status." description="Whether the location is in use." text="Status"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value
+  rm_type="DV_CODED_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "defining_code" rm_type="CODE_PHRASE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value/defining_code
+  rm_type="CODE_PHRASE" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  primitive=constraints.CodePhrase{Terminology:"local" CodeList:["at0004" "at0005" "at0006"]}
+  code_term[en] "at0004" code="at0004" description="The location is operational. FHIR LocationStatus code active." text="Active"
+  code_term[en] "at0005" code="at0005" description="The location is temporarily closed. FHIR LocationStatus code suspended." text="Suspended"
+  code_term[en] "at0006" code="at0006" description="The location is no longer used. FHIR LocationStatus code inactive." text="Inactive"
+  attr "terminology_id" rm_type="TERMINOLOGY_ID" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "code_string" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]
+  rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0002" code="at0002" comment="FHIR R4 has no element for it. Whether the location is occupied is not recorded here: it follows from admissions." description="A period in which the location may not be used, such as for maintenance." text="Blocked period"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]/value
+  rm_type="DV_INTERVAL<DV_DATE>" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "lower_unbounded" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "upper_unbounded" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "lower_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "upper_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]
+  rm_type="ELEMENT" node_id="at0025" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0025" code="at0025" comment="Coding is preferred. FHIR R4 has no element for it." description="A characteristic that a stay in the location has unless stated otherwise, such as a level of care or of security." text="Default characteristic"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]
+  rm_type="ELEMENT" node_id="at0009" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0009" code="at0009" comment="Corresponds to FHIR Location.description." description="A note about the location." text="Comment"
+  binding terminology="organization-type" node_or_path="at0009" target_terminology="organization-type" target_code="pay"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.location.v1" node_name="" occurrences=0..* slot=false
+  term[en] "at0000" code="at0000" description="A place where care takes place, such as a ward, a room or a bed." text="Location"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=8
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0001" code="at0001" comment="Corresponds to FHIR Location.identifier." description="A code that identifies the location within the organisation that manages it." text="Location code"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0001]/value
+  rm_type="DV_IDENTIFIER" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]
+  rm_type="ELEMENT" node_id="at0007" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0007" code="at0007" comment="Corresponds to FHIR Location.name." description="The name of the location, as people use it." text="Name"
+  binding terminology="organization-type" node_or_path="at0007" target_terminology="organization-type" target_code="govt"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0007]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]
+  rm_type="ELEMENT" node_id="at0008" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0008" code="at0008" comment="The codes match the FHIR R4 location-physical-type code system one to one. Corresponds to FHIR Location.physicalType." description="The kind of place." text="Physical type"
+  binding terminology="organization-type" node_or_path="at0008" target_terminology="organization-type" target_code="ins"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+  rm_type="DV_CODED_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "defining_code" rm_type="CODE_PHRASE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value/defining_code
+  rm_type="CODE_PHRASE" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  primitive=constraints.CodePhrase{Terminology:"local" CodeList:["at0011" "at0012" "at0013" "at0014" "at0015" "at0016" "at0017" "at0018" "at0019" "at0020" "at0021" "at0022" "at0023" "at0024"]}
+  code_term[en] "at0011" code="at0011" description="A collection of buildings or other locations, such as a site or a campus. FHIR location-physical-type code si." text="Site"
+  code_term[en] "at0012" code="at0012" description="Any building or structure, which may contain rooms, corridors and wings. FHIR location-physical-type code bu." text="Building"
+  code_term[en] "at0013" code="at0013" description="A wing within a building, which often contains levels, rooms and corridors. FHIR location-physical-type code wi." text="Wing"
+  code_term[en] "at0014" code="at0014" description="A section of a medical facility that may contain rooms and other kinds of location. FHIR location-physical-type code wa." text="Ward"
+  code_term[en] "at0015" code="at0015" description="A level in a building or structure of several levels. FHIR location-physical-type code lvl." text="Level"
+  code_term[en] "at0016" code="at0016" description="A corridor within a building, which may connect rooms. FHIR location-physical-type code co." text="Corridor"
+  code_term[en] "at0017" code="at0017" description="A space allocated as a room, with or without walls and a roof. FHIR location-physical-type code ro." text="Room"
+  code_term[en] "at0018" code="at0018" description="A space allocated for sleeping or lying on: not the bed or trolley that may be moved about, but the space it occupies. FHIR location-physical-type code bd." text="Bed"
+  code_term[en] "at0019" code="at0019" description="A means of transport. FHIR location-physical-type code ve." text="Vehicle"
+  code_term[en] "at0020" code="at0020" description="A dwelling, usually where a person or a patient lives. FHIR location-physical-type code ho." text="House"
+  code_term[en] "at0021" code="at0021" description="A container that stores goods, equipment, medications or other items. FHIR location-physical-type code ca." text="Cabinet"
+  code_term[en] "at0022" code="at0022" description="A named path between two points. FHIR location-physical-type code rd." text="Road"
+  code_term[en] "at0023" code="at0023" description="A defined physical boundary, such as a flood risk zone, a region or a postcode. FHIR location-physical-type code area." text="Area"
+  code_term[en] "at0024" code="at0024" description="A wide scope that covers a conceptual domain, such as a nation, a province or state, or a business, not only a physical boundary. FHIR location-physical-type code jdn." text="Jurisdiction"
+  attr "terminology_id" rm_type="TERMINOLOGY_ID" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "code_string" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0008]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]
+  rm_type="ELEMENT" node_id="at0003" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0003" code="at0003" comment="The codes match FHIR LocationStatus. Corresponds to FHIR Location.status." description="Whether the location is in use." text="Status"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value
+  rm_type="DV_CODED_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "defining_code" rm_type="CODE_PHRASE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0003]/value/defining_code
+  rm_type="CODE_PHRASE" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  primitive=constraints.CodePhrase{Terminology:"local" CodeList:["at0004" "at0005" "at0006"]}
+  code_term[en] "at0004" code="at0004" description="The location is operational. FHIR LocationStatus code active." text="Active"
+  code_term[en] "at0005" code="at0005" description="The location is temporarily closed. FHIR LocationStatus code suspended." text="Suspended"
+  code_term[en] "at0006" code="at0006" description="The location is no longer used. FHIR LocationStatus code inactive." text="Inactive"
+  attr "terminology_id" rm_type="TERMINOLOGY_ID" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "code_string" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]
+  rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0002" code="at0002" comment="FHIR R4 has no element for it. Whether the location is occupied is not recorded here: it follows from admissions." description="A period in which the location may not be used, such as for maintenance." text="Blocked period"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0002]/value
+  rm_type="DV_INTERVAL<DV_DATE>" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "lower_unbounded" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "upper_unbounded" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "lower_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "upper_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]
+  rm_type="ELEMENT" node_id="at0025" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0025" code="at0025" comment="Coding is preferred. FHIR R4 has no element for it." description="A characteristic that a stay in the location has unless stated otherwise, such as a level of care or of security." text="Default characteristic"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0025]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]
+  rm_type="ELEMENT" node_id="at0009" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0009" code="at0009" comment="Corresponds to FHIR Location.description." description="A note about the location." text="Comment"
+  binding terminology="organization-type" node_or_path="at0009" target_terminology="organization-type" target_code="pay"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[at0009]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1" node_name="" occurrences=0..1 slot=false
+  term[en] "at0000" code="at0000" description="Whether and how a resource can be planned." text="Scheduling"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=4
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0001" code="at0001" comment="Corresponds to FHIR Schedule.active." description="Whether the resource can be planned." text="Plannable"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+  rm_type="DV_BOOLEAN" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+  rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0002" code="at0002" comment="FHIR R4 Schedule has no element for it." description="How many appointments or stays the resource takes at one time." text="Capacity"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+  rm_type="DV_COUNT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "magnitude" rm_type="Integer64" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+  rm_type="ELEMENT" node_id="at0003" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0003" code="at0003" comment="Corresponds to FHIR Device.location." description="For a device or another resource that is moved about: the code of the location it is in, as that location's code records it." text="Location"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+  rm_type="DV_IDENTIFIER" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+  rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0004" code="at0004" comment="Corresponds to FHIR Schedule.comment." description="A note about planning the resource." text="Comment"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1" node_name="" occurrences=0..1 slot=false
+  term[en] "at0000" code="at0000" description="Whether and how a resource can be planned." text="Scheduling"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=4
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0001" code="at0001" comment="Corresponds to FHIR Schedule.active." description="Whether the resource can be planned." text="Plannable"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+  rm_type="DV_BOOLEAN" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+  rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0002" code="at0002" comment="FHIR R4 Schedule has no element for it." description="How many appointments or stays the resource takes at one time." text="Capacity"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+  rm_type="DV_COUNT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "magnitude" rm_type="Integer64" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+  rm_type="ELEMENT" node_id="at0003" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0003" code="at0003" comment="Corresponds to FHIR Device.location." description="For a device or another resource that is moved about: the code of the location it is in, as that location's code records it." text="Location"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+  rm_type="DV_IDENTIFIER" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+  rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0004" code="at0004" comment="Corresponds to FHIR Schedule.comment." description="A note about planning the resource." text="Comment"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.location.v1]/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1" node_name="" occurrences=0..1 slot=false
+  term[en] "at0000" code="at0000" description="Whether and how a resource can be planned." text="Scheduling"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=4
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0001" code="at0001" comment="Corresponds to FHIR Schedule.active." description="Whether the resource can be planned." text="Plannable"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0001]/value
+  rm_type="DV_BOOLEAN" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]
+  rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0002" code="at0002" comment="FHIR R4 Schedule has no element for it." description="How many appointments or stays the resource takes at one time." text="Capacity"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0002]/value
+  rm_type="DV_COUNT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "magnitude" rm_type="Integer64" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]
+  rm_type="ELEMENT" node_id="at0003" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0003" code="at0003" comment="Corresponds to FHIR Device.location." description="For a device or another resource that is moved about: the code of the location it is in, as that location's code records it." text="Location"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0003]/value
+  rm_type="DV_IDENTIFIER" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]
+  rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0004" code="at0004" comment="Corresponds to FHIR Schedule.comment." description="A note about planning the resource." text="Comment"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1]/items[at0004]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1" node_name="" occurrences=0..1 slot=false
+  term[en] "at0000" code="at0000" description="Short annotations about a party, each kept under a key that a deployment chooses." text="Annotations"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0001" code="at0001" comment="The ELEMENT's name is the key, and a deployment chooses its keys; a query names one as items[at0001, 'key']. FHIR R4 has no core element for such values: it records them as extensions." description="One annotation: its name is its key, its value the annotation." text="Annotation"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
 node /identities[at0020]
   rm_type="PARTY_IDENTITY" node_id="at0020" archetype_id="" node_name="" occurrences=1..* slot=false
   term[en] "at0020" code="at0020" comment="The name of the PARTY_IDENTITY is the kind of name. The kinds are those of the CKM draft openEHR-DEMOGRAPHIC-PARTY_IDENTITY.organisation_name.v0, from ISO/DTS 27527 provider identification." description="A name by which the organisation is known." text="Organisation name"
+  binding terminology="location-physical-type" node_or_path="at0020" target_terminology="location-physical-type" target_code="ho"
+  binding terminology="location-physical-type" node_or_path="at0020" target_terminology="location-physical-type" target_code="ho"
   attr "name" rm_type="DV_TEXT" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=2
   attr "details" rm_type="ITEM_STRUCTURE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -566,7 +1090,7 @@ node /contacts[at0031]/addresses[at0036]
 node /contacts[at0031]/addresses[at0036]/details
   rm_type="ITEM_TREE" node_id="at0037" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0037" code="at0037" description="The structure that holds the address." text="Postal address details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..1 implicit=false not_in_rm=false required=false children=1
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=5
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -613,6 +1137,9 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0004" code="at0004" comment="Coding with an external terminology is preferred, where possible. For example: 'New South Wales' and 'Queensland' in Australia; 'British Columbia' and 'Nova Scotia' in Canada; and the Counties of 'Cornwall', 'Middlesex' & 'Surrey' in Jamaica." description="The name of a major government district or geographical area that contains the address." text="State/Territory/Province"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -624,6 +1151,9 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0005]
   rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0005" code="at0005" comment="Also known as a postcode or ZIP code." description="The code for a postal delivery area containing the address, as defined by the relevant postal delivery service." text="Postal code"
+  binding terminology="organization-type" node_or_path="at0005" target_terminology="organization-type" target_code="dept"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -635,6 +1165,9 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0006]
   rm_type="ELEMENT" node_id="at0006" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0006" code="at0006" comment="For example: Australia; Canada; Jamaica; or Norway. Coding with an external terminology, such as EN ISO 3166–1 Alpha 2 country code, is recommended." description="The name of the country containing the address." text="Country"
+  binding terminology="organization-type" node_or_path="at0006" target_terminology="organization-type" target_code="team"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
+  binding terminology="location-status" node_or_path="at0006" target_terminology="location-status" target_code="inactive"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -646,6 +1179,8 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0021]
   rm_type="ELEMENT" node_id="at0021" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0021" code="at0021" comment="Also known as a geocode. For example: GPS coordinates concatenating longitude, latitude +/-altitude; Open Location Code or Plus Code; Universal Transverse Mercator (UTM); and geohash." description="Unique identifier that represents a precise geographical location." text="Geolocation code"
+  binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
+  binding terminology="location-physical-type" node_or_path="at0021" target_terminology="location-physical-type" target_code="ca"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -657,6 +1192,7 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0007]
   rm_type="ELEMENT" node_id="at0007" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0007" code="at0007" comment="Latitude is represented by positive values north of the equator and negative values south of the equator. For example the latitude of the Eiffel Tower is 48.858093." description="Horizontal (y) coordinate of a geolocation for the address." text="Latitude"
+  binding terminology="organization-type" node_or_path="at0007" target_terminology="organization-type" target_code="govt"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -670,6 +1206,7 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0008]
   rm_type="ELEMENT" node_id="at0008" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0008" code="at0008" comment="Longitude is represented by negative values west of Prime Meridian and positive values east of Prime Meridian. For example the longitude of the Eiffel Tower is 2.294694." description="Horizontal (x) coordinate of a geolocation for the address." text="Longitude"
+  binding terminology="organization-type" node_or_path="at0008" target_terminology="organization-type" target_code="ins"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -683,6 +1220,7 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0009]
   rm_type="ELEMENT" node_id="at0009" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0009" code="at0009" comment="For example, the altitude of the top of the Eiffel Tower is +324m." description="The vertical coordinate of a geolocation representing height or depth of the address." text="Altitude"
+  binding terminology="organization-type" node_or_path="at0009" target_terminology="organization-type" target_code="pay"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -696,6 +1234,8 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0019]
   rm_type="ELEMENT" node_id="at0019" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0019" code="at0019" comment="For example: a location on a Google or iOS map." description="Link to a location on an online map." text="Map URL"
+  binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
+  binding terminology="location-physical-type" node_or_path="at0019" target_terminology="location-physical-type" target_code="ve"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -707,6 +1247,7 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0010]
   rm_type="ELEMENT" node_id="at0010" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0010" code="at0010" comment="For example: physical or postal." description="The type of address." text="Type"
+  binding terminology="organization-type" node_or_path="at0010" target_terminology="organization-type" target_code="edu"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -732,6 +1273,9 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]
   rm_type="ELEMENT" node_id="at0014" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0014" code="at0014" description="The primary purpose or use for the address." text="Use"
+  binding terminology="organization-type" node_or_path="at0014" target_terminology="organization-type" target_code="bus"
+  binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
+  binding terminology="location-physical-type" node_or_path="at0014" target_terminology="location-physical-type" target_code="wa"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -757,11 +1301,57 @@ node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
   rm_type="ELEMENT" node_id="at0018" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0018" code="at0018" description="Additional narrative about the address not captured in other fields." text="Comment"
+  binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
+  binding terminology="location-physical-type" node_or_path="at0018" target_terminology="location-physical-type" target_code="bd"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /contacts[at0031]/addresses[at0036]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0043]
+  rm_type="ELEMENT" node_id="at0043" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0043" code="at0043" comment="Corresponds to the FHIR iso21090-ADXP-streetName extension on Address.line." description="The name of the street, without the house number." text="Street name"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0043]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0044]
+  rm_type="ELEMENT" node_id="at0044" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0044" code="at0044" comment="Corresponds to the FHIR iso21090-ADXP-houseNumber extension on Address.line." description="The number of the building on the street, without its letter or addition." text="House number"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0044]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0045]
+  rm_type="ELEMENT" node_id="at0045" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0045" code="at0045" comment="Corresponds, with the house number addition, to the FHIR iso21090-ADXP-buildingNumberSuffix extension on Address.line." description="A letter that follows the house number, such as the A of 12A." text="House number letter"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0045]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0046]
+  rm_type="ELEMENT" node_id="at0046" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0046" code="at0046" comment="Corresponds, with the house number letter, to the FHIR iso21090-ADXP-buildingNumberSuffix extension on Address.line." description="Further text that follows the house number and its letter, such as a flat or a floor." text="House number addition"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0031]/addresses[at0036]/details/items[at0046]/value
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -856,6 +1446,9 @@ node /contacts[at0031]/addresses[at0039]/details/items[openEHR-EHR-CLUSTER.elect
 node /contacts[at0031]/addresses[at0039]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0004" code="at0004" description="Additional narrative about the electronic communication not captured in other fields." text="Comment"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -913,13 +1506,13 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details
   rm_type="ITEM_TREE" node_id="at0001" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0001" code="at0001" description="Data about the relationship." text="Details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=2
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=4
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0002]
   rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..* slot=false
-  term[en] "at0002" code="at0002" comment="Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role." description="The part the member plays in the group or organisation." text="Member role"
+  term[en] "at0002" code="at0002" comment="Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role and PractitionerRole.code." description="The part the member plays in the group or organisation." text="Member role"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -938,6 +1531,34 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]/value
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]
+  rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0004" code="at0004" comment="Coding is preferred. Corresponds to FHIR PractitionerRole.specialty." description="A specialty in which the member works in the group or organisation." text="Specialty"
+  binding terminology="organization-type" node_or_path="at0004" target_terminology="organization-type" target_code="prov"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  binding terminology="location-status" node_or_path="at0004" target_terminology="location-status" target_code="active"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]
+  rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0005" code="at0005" comment="FHIR R4 has no element for it." description="Whether this is the membership whose role is shown and used by default, where the member holds several." text="Preferred"
+  binding terminology="organization-type" node_or_path="at0005" target_terminology="organization-type" target_code="dept"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+  binding terminology="location-status" node_or_path="at0005" target_terminology="location-status" target_code="suspended"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]/value
+  rm_type="DV_BOOLEAN" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target
   rm_type="PARTY_REF" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
@@ -997,4 +1618,4 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/t
   rm_type="STRING" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   primitive=constraints.CString{Pattern:"" List:["ROLE"] ListOpen:false Default:""}
 
-# walked nodes=164
+# walked nodes=242

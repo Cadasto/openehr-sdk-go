@@ -198,11 +198,11 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 		// the ELEMENT's name is read in.
 		template, archetype, root, element string
 	}{
-		{template: "PERSON-Patient.v1", root: "PERSON", element: "Full name"},
-		{template: "GROUP-generic.v1", root: "GROUP", element: "Name"},
-		{template: "PERSON-Patient.v1", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
-		{template: "ORGANISATION-generic.v1", root: "ORGANISATION", element: "Name"},
-		{template: "ORGANISATION-generic.v1", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", root: "PERSON", element: "Full name"},
+		{template: "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0", root: "GROUP", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", root: "ORGANISATION", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.template+"/"+tc.archetype+"/"+tc.element, func(t *testing.T) {
@@ -252,7 +252,7 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 // Covers REQ-107
 func TestREQ107_EqualSeedsGiveEqualRoots(t *testing.T) {
 	t.Parallel()
-	for _, id := range []string{"PERSON-Patient.v1", "GROUP-generic.v1"} {
+	for _, id := range []string{"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0"} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
 			c := referenceTemplate(t, id)
@@ -479,7 +479,7 @@ func TestREQ107_RangedDateKeepsItsDraw(t *testing.T) {
 // Covers REQ-107
 func TestGenerateConcurrentRandomFillCallersClassifyAlike(t *testing.T) {
 	t.Parallel()
-	c := referenceTemplate(t, "PERSON-Patient.v1")
+	c := referenceTemplate(t, "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0")
 	generate := func() ([]byte, error) {
 		opts := randomOptions(instance.Large, 3)
 		opts.UIDSource = instance.UIDsFrom(mrand.NewPCG(3, 9))
@@ -525,8 +525,8 @@ func TestGenerateConcurrentRandomFillCallersClassifyAlike(t *testing.T) {
 func TestREQ107_DemographicTemplatesValidateUnderRandomFill(t *testing.T) {
 	t.Parallel()
 	ids := []string{
-		"PERSON-Patient.v1", "PERSON-CareProvider.v1", "GROUP-generic.v1", "GROUP-CareTeam.v1",
-		"ORGANISATION-generic.v1", "ROLE-generic-role.v1", "AGENT-generic-agent.v1",
+		"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", "openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0",
+		"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", "openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0", "openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0",
 	}
 	for _, id := range ids {
 		t.Run(id, func(t *testing.T) {

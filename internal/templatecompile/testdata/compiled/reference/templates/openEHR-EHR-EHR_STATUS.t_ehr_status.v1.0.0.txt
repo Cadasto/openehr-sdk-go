@@ -1,5 +1,5 @@
-# compiled tree of reference/templates/generic_ehr_status.v1.opt
-template_id="generic_ehr_status.v1" concept="Generic EHR status" language="en" uid="70c19cf1-96fe-40ea-ae17-e7effd31896b" num_nodes=2
+# compiled tree of reference/templates/openEHR-EHR-EHR_STATUS.t_ehr_status.v1.0.0.opt
+template_id="openEHR-EHR-EHR_STATUS.t_ehr_status.v1.0.0" concept="EHR status" language="en" uid="70c19cf1-96fe-40ea-ae17-e7effd31896b" num_nodes=2
 
 node /
   rm_type="EHR_STATUS" node_id="at0000" archetype_id="openEHR-EHR-EHR_STATUS.generic.v1" node_name="" occurrences=1..1 slot=false

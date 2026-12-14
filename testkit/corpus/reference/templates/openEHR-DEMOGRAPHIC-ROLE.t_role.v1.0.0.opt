@@ -8,12 +8,12 @@
     <code_string>en</code_string>
   </language>
   <description>
-    <original_author id="Original Author">openehr-reference-content</original_author>
+    <original_author id="Original Author">Cadasto</original_author>
     <lifecycle_state>Initial</lifecycle_state>
-    <other_details id="Owner">openehr-reference-content</other_details>
-    <other_details id="Copyright">© openehr-reference-content contributors</other_details>
+    <other_details id="Owner">Cadasto</other_details>
+    <other_details id="Copyright">© Cadasto</other_details>
     <other_details id="Licence">This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License. To view a copy of this license, visit http://creativecommons.org/licenses/by-sa/4.0/.</other_details>
-    <other_details id="References">Archetypes: openEHR-DEMOGRAPHIC-ROLE.generic_role.v1, openEHR-EHR-CLUSTER.electronic_communication.v1. Derived from the CKM drafts openEHR-DEMOGRAPHIC-ROLE.individual_provider.v0 and CAPABILITY.individual_credentials.v0. Aligned with the HL7 FHIR R4 (4.0.1) resource PractitionerRole (https://hl7.org/fhir/R4/).</other_details>
+    <other_details id="References">Archetypes: openEHR-DEMOGRAPHIC-ROLE.role.v1, openEHR-EHR-CLUSTER.electronic_communication.v1. Derived from the CKM drafts openEHR-DEMOGRAPHIC-ROLE.individual_provider.v0 and CAPABILITY.individual_credentials.v0. Aligned with the HL7 FHIR R4 (4.0.1) resource PractitionerRole (https://hl7.org/fhir/R4/). Inspired by Code24's ROLE.Role.v1.</other_details>
     <details>
       <language>
         <terminology_id>
@@ -28,14 +28,14 @@
       <keywords>permission</keywords>
       <use>Use for a role in a demographic service. Where a service keeps one ROLE per function, actors hold it through a role assignment relationship of their own; the ROLE then holds no relationships.</use>
       <misuse>Not for a person's qualifications or registrations: record those on the person.</misuse>
-      <copyright>© openehr-reference-content contributors</copyright>
+      <copyright>© Cadasto</copyright>
     </details>
   </description>
   <uid>
     <value>6f1cec4f-ae23-4636-a0a6-283e9b34178d</value>
   </uid>
   <template_id>
-    <value>ROLE-generic-role.v1</value>
+    <value>openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0</value>
   </template_id>
   <concept>Role</concept>
   <definition>
@@ -1008,7 +1008,7 @@
       </cardinality>
     </attributes>
     <archetype_id>
-      <value>openEHR-DEMOGRAPHIC-ROLE.generic_role.v1</value>
+      <value>openEHR-DEMOGRAPHIC-ROLE.role.v1</value>
     </archetype_id>
     <term_definitions code="at0000">
       <items id="text">Role</items>

@@ -8,12 +8,12 @@
     <code_string>en</code_string>
   </language>
   <description>
-    <original_author id="Original Author">openehr-reference-content</original_author>
+    <original_author id="Original Author">Cadasto</original_author>
     <lifecycle_state>Initial</lifecycle_state>
-    <other_details id="Owner">openehr-reference-content</other_details>
-    <other_details id="Copyright">© openehr-reference-content contributors</other_details>
+    <other_details id="Owner">Cadasto</other_details>
+    <other_details id="Copyright">© Cadasto</other_details>
     <other_details id="Licence">This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License. To view a copy of this license, visit http://creativecommons.org/licenses/by-sa/4.0/.</other_details>
-    <other_details id="References">Archetypes: openEHR-EHR-EHR_STATUS.generic.v1. CKM publishes no archetype for this class. The archetype id is the one EHRbase gives an instance of it by default, so a template on it validates what a CDR creates.</other_details>
+    <other_details id="References">Archetypes: openEHR-EHR-FOLDER.generic.v1. CKM publishes no archetype for this class. The archetype id is the one EHRbase gives an instance of it by default, so a template on it validates what a CDR creates.</other_details>
     <details>
       <language>
         <terminology_id>
@@ -21,23 +21,24 @@
         </terminology_id>
         <code_string>en</code_string>
       </language>
-      <purpose>A generic EHR status: the archetype id openEHR-EHR-EHR_STATUS.generic.v1, which CDRs give an EHR_STATUS by default, with any ITEM_TREE as its other details, plain or defined by an archetype.</purpose>
-      <keywords>EHR status</keywords>
+      <purpose>A folder: the archetype id openEHR-EHR-FOLDER.generic.v1, with any ITEM_TREE as its details, plain or defined by an archetype, and any sub-folders and items.</purpose>
+      <keywords>folder</keywords>
+      <keywords>directory</keywords>
       <keywords>default</keywords>
-      <use>Install it on a CDR whose EHRs carry a default EHR_STATUS, to build a default one, and to validate an EHR_STATUS that names it.</use>
-      <misuse>Not where the other details must follow one structure: use a template that constrains them.</misuse>
-      <copyright>© openehr-reference-content contributors</copyright>
+      <use>Install it on a CDR whose EHRs carry folders with no structure of their own, to build a default folder, and to validate a FOLDER that names it.</use>
+      <misuse>Not where a folder's details must follow one structure, or its sub-folders or items have a structure of their own: use a template that constrains them.</misuse>
+      <copyright>© Cadasto</copyright>
     </details>
   </description>
   <uid>
-    <value>70c19cf1-96fe-40ea-ae17-e7effd31896b</value>
+    <value>be12920b-8f93-4839-a0aa-2d1efbb23035</value>
   </uid>
   <template_id>
-    <value>generic_ehr_status.v1</value>
+    <value>openEHR-EHR-FOLDER.t_folder.v1.0.0</value>
   </template_id>
-  <concept>Generic EHR status</concept>
+  <concept>Folder</concept>
   <definition>
-    <rm_type_name>EHR_STATUS</rm_type_name>
+    <rm_type_name>FOLDER</rm_type_name>
     <occurrences>
       <lower_included>true</lower_included>
       <upper_included>true</upper_included>
@@ -48,7 +49,7 @@
     </occurrences>
     <node_id>at0000</node_id>
     <attributes xsi:type="C_SINGLE_ATTRIBUTE">
-      <rm_attribute_name>other_details</rm_attribute_name>
+      <rm_attribute_name>details</rm_attribute_name>
       <existence>
         <lower_included>true</lower_included>
         <upper_included>true</upper_included>
@@ -103,19 +104,19 @@
       </children>
     </attributes>
     <archetype_id>
-      <value>openEHR-EHR-EHR_STATUS.generic.v1</value>
+      <value>openEHR-EHR-FOLDER.generic.v1</value>
     </archetype_id>
     <term_definitions code="at0000">
-      <items id="text">EHR Status</items>
-      <items id="description">The status of an EHR: its subject, whether it may be queried and modified, and other details.</items>
+      <items id="text">Folder</items>
+      <items id="description">A folder that groups versioned items of an EHR, and further folders.</items>
     </term_definitions>
     <term_definitions code="at0001">
-      <items id="text">Other details</items>
-      <items id="description">Further details about the EHR status, as a tree of items.</items>
+      <items id="text">Details</items>
+      <items id="description">Further details about the folder, as a tree of items.</items>
     </term_definitions>
     <term_definitions code="at0002">
-      <items id="text">Archetyped other details</items>
-      <items id="description">Further details about the EHR status, as a tree of items that an archetype defines.</items>
+      <items id="text">Archetyped details</items>
+      <items id="description">Further details about the folder, as a tree of items that an archetype defines.</items>
     </term_definitions>
   </definition>
 </template>

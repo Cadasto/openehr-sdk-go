@@ -1,8 +1,11 @@
-# compiled tree of reference/templates/GROUP-generic.v1.opt
-template_id="GROUP-generic.v1" concept="Group" language="en" uid="27bf0e9d-d46f-466b-afd0-aa2962eb3f4f" num_nodes=44
+# compiled tree of reference/templates/openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0.opt
+template_id="openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0" concept="Group" language="en" uid="27bf0e9d-d46f-466b-afd0-aa2962eb3f4f" num_nodes=47
+template_binding terminology="group-type" node_or_path="at0004" target_terminology="group-type" target_code="person"
+template_binding terminology="group-type" node_or_path="at0005" target_terminology="group-type" target_code="practitioner"
+template_binding terminology="group-type" node_or_path="at0006" target_terminology="group-type" target_code="device"
 
 node /
-  rm_type="GROUP" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-GROUP.generic_group.v1" node_name="" occurrences=1..1 slot=false
+  rm_type="GROUP" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-GROUP.group.v1" node_name="" occurrences=1..1 slot=false
   term[en] "at0000" code="at0000" description="A group of parties that is formed for a purpose but has no legal or administrative standing of its own, such as a household, a patient cohort or a team." text="Group"
   attr "details" rm_type="ITEM_STRUCTURE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "identities" rm_type="PARTY_IDENTITY" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=1
@@ -14,7 +17,7 @@ node /
 node /details
   rm_type="ITEM_TREE" node_id="at0001" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0001" code="at0001" description="Data about the group." text="Details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=8
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=9
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -179,6 +182,24 @@ node /details/items[at0012]/items[at0016]/value
   attr "lower_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "upper_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]
+  rm_type="CLUSTER" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1" node_name="" occurrences=0..1 slot=false
+  term[en] "at0000" code="at0000" description="Short annotations about a party, each kept under a key that a deployment chooses." text="Annotations"
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]
+  rm_type="ELEMENT" node_id="at0001" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0001" code="at0001" comment="The ELEMENT's name is the key, and a deployment chooses its keys; a query names one as items[at0001, 'key']. FHIR R4 has no core element for such values: it records them as extensions." description="One annotation: its name is its key, its value the annotation." text="Annotation"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /details/items[openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1]/items[at0001]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
 node /identities[at0018]
   rm_type="PARTY_IDENTITY" node_id="at0018" archetype_id="" node_name="" occurrences=1..* slot=false
   term[en] "at0018" code="at0018" comment="Corresponds to FHIR Group.name." description="A name by which the group is known." text="Group name"
@@ -302,6 +323,7 @@ node /contacts[at0021]/addresses[at0022]/details/items[openEHR-EHR-CLUSTER.elect
 node /contacts[at0021]/addresses[at0022]/details/items[openEHR-EHR-CLUSTER.electronic_communication.v1]/items[at0004]
   rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0004" code="at0004" description="Additional narrative about the electronic communication not captured in other fields." text="Comment"
+  binding terminology="group-type" node_or_path="at0004" target_terminology="group-type" target_code="person"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -310,4 +332,4 @@ node /contacts[at0021]/addresses[at0022]/details/items[openEHR-EHR-CLUSTER.elect
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
-# walked nodes=51
+# walked nodes=54

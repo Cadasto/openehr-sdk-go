@@ -1,8 +1,38 @@
-# compiled tree of reference/templates/PERSON-CareProvider.v1.opt
-template_id="PERSON-CareProvider.v1" concept="Care provider" language="en" uid="b842cd17-68ca-4c45-b7ba-8357e9c9ff36" num_nodes=101
+# compiled tree of reference/templates/openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0.opt
+template_id="openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0" concept="Care provider" language="en" uid="b842cd17-68ca-4c45-b7ba-8357e9c9ff36" num_nodes=128
+template_binding terminology="address-use" node_or_path="at0047" target_terminology="address-use" target_code="home"
+template_binding terminology="address-use" node_or_path="at0048" target_terminology="address-use" target_code="work"
+template_binding terminology="address-use" node_or_path="at0049" target_terminology="address-use" target_code="temp"
+template_binding terminology="address-use" node_or_path="at0050" target_terminology="address-use" target_code="old"
+template_binding terminology="address-use" node_or_path="at0051" target_terminology="address-use" target_code="billing"
+template_binding terminology="administrative-gender" node_or_path="at0005" target_terminology="administrative-gender" target_code="male"
+template_binding terminology="administrative-gender" node_or_path="at0006" target_terminology="administrative-gender" target_code="female"
+template_binding terminology="administrative-gender" node_or_path="at0007" target_terminology="administrative-gender" target_code="other"
+template_binding terminology="administrative-gender" node_or_path="at0008" target_terminology="administrative-gender" target_code="unknown"
+template_binding terminology="name-assembly-order" node_or_path="at0068" target_terminology="name-assembly-order" target_code="NL1"
+template_binding terminology="name-assembly-order" node_or_path="at0069" target_terminology="name-assembly-order" target_code="NL2"
+template_binding terminology="name-assembly-order" node_or_path="at0070" target_terminology="name-assembly-order" target_code="NL3"
+template_binding terminology="name-assembly-order" node_or_path="at0071" target_terminology="name-assembly-order" target_code="NL4"
+template_binding terminology="name-use" node_or_path="at0032" target_terminology="name-use" target_code="usual"
+template_binding terminology="name-use" node_or_path="at0033" target_terminology="name-use" target_code="official"
+template_binding terminology="name-use" node_or_path="at0034" target_terminology="name-use" target_code="temp"
+template_binding terminology="name-use" node_or_path="at0035" target_terminology="name-use" target_code="nickname"
+template_binding terminology="name-use" node_or_path="at0036" target_terminology="name-use" target_code="anonymous"
+template_binding terminology="name-use" node_or_path="at0037" target_terminology="name-use" target_code="old"
+template_binding terminology="name-use" node_or_path="at0038" target_terminology="name-use" target_code="maiden"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0012" target_terminology="v3-MaritalStatus" target_code="A"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0013" target_terminology="v3-MaritalStatus" target_code="D"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0014" target_terminology="v3-MaritalStatus" target_code="I"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0015" target_terminology="v3-MaritalStatus" target_code="L"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0016" target_terminology="v3-MaritalStatus" target_code="M"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0017" target_terminology="v3-MaritalStatus" target_code="P"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0018" target_terminology="v3-MaritalStatus" target_code="S"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0019" target_terminology="v3-MaritalStatus" target_code="T"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0020" target_terminology="v3-MaritalStatus" target_code="U"
+template_binding terminology="v3-MaritalStatus" node_or_path="at0021" target_terminology="v3-MaritalStatus" target_code="W"
 
 node /
-  rm_type="PERSON" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-PERSON.generic_person.v1" node_name="" occurrences=1..1 slot=false
+  rm_type="PERSON" node_id="at0000" archetype_id="openEHR-DEMOGRAPHIC-PERSON.person.v1" node_name="" occurrences=1..1 slot=false
   term[en] "at0000" code="at0000" description="A human being recorded as a party in a demographic service, independent of any role the person plays." text="Person"
   attr "details" rm_type="ITEM_STRUCTURE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "identities" rm_type="PARTY_IDENTITY" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=true children=1
@@ -149,7 +179,7 @@ node /identities[at0031]/name
 node /identities[at0031]/details
   rm_type="ITEM_TREE" node_id="at0039" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0039" code="at0039" description="The name and its parts." text="Name details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=3
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=10
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -196,6 +226,7 @@ node /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/i
 node /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0005]
   rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..* slot=false
   term[en] "at0005" code="at0005" comment="Also known as 'Last name' or 'Surname'. Occurrences for this data element are set to 0..* to allow for more than one Family name to be recorded. Complex names such as 'El Haddad' or 'van der Heyden' can be recorded using this naming pattern, as identified in ISO 22220 (Annex F), but for the intended use case for this archetype it is most likely that the full family name will be recorded as a string." description="One or more name(s) that an individual has in common with a family group." text="Family name"
+  binding terminology="administrative-gender" node_or_path="at0005" target_terminology="administrative-gender" target_code="male"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -207,6 +238,7 @@ node /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/i
 node /identities[at0031]/details/items[openEHR-EHR-CLUSTER.structured_name.v1]/items[at0006]
   rm_type="ELEMENT" node_id="at0006" archetype_id="" node_name="" occurrences=0..* slot=false
   term[en] "at0006" code="at0006" comment="Occurrences for this data element are set to 0..* to allow for more than one Suffix to be recorded. Coding with an external terminology is preferred, where possible. For example: 'Junior (Jr)'; 'Senior (Sr)'; 'Second (II)'." description="One or more term(s) placed after all other name components, usually to differentiate an individual from a family member with identical Given and Family name components." text="Suffix"
+  binding terminology="administrative-gender" node_or_path="at0006" target_terminology="administrative-gender" target_code="female"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -228,6 +260,94 @@ node /identities[at0031]/details/items[at0042]/value
   attr "upper_unbounded" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "lower_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "upper_included" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0061]
+  rm_type="ELEMENT" node_id="at0061" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0061" code="at0061" comment="Corresponds to a FHIR HumanName.given marked with the iso21090-EN-qualifier extension, code IN." description="The initials of the person's given names." text="Initials"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0061]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0062]
+  rm_type="ELEMENT" node_id="at0062" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0062" code="at0062" comment="Corresponds to a FHIR HumanName.given marked with the iso21090-EN-qualifier extension, code CL." description="The given name by which the person is called, where it differs from the given names." text="Call name"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0062]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0063]
+  rm_type="ELEMENT" node_id="at0063" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0063" code="at0063" comment="Corresponds to the FHIR humanname-own-prefix extension." description="The prefix of the person's own family name, such as van or de." text="Own prefix"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0063]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0064]
+  rm_type="ELEMENT" node_id="at0064" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0064" code="at0064" comment="Corresponds to the FHIR humanname-own-name extension." description="The person's own family name, without its prefix: the name given at birth or by law, not taken from a partner." text="Own family name"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0064]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0065]
+  rm_type="ELEMENT" node_id="at0065" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0065" code="at0065" comment="Corresponds to the FHIR humanname-partner-prefix extension." description="The prefix of the family name of the person's partner, where the person uses that name." text="Partner prefix"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0065]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0066]
+  rm_type="ELEMENT" node_id="at0066" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0066" code="at0066" comment="Corresponds to the FHIR humanname-partner-name extension." description="The family name of the person's partner, without its prefix, where the person uses that name." text="Partner family name"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0066]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0067]
+  rm_type="ELEMENT" node_id="at0067" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0067" code="at0067" comment="The codes match the HL7 name-assembly-order code system that the FHIR humanname-assembly-order extension uses." description="The order in which the person's own family name and the partner's are combined into the family name the person uses." text="Name assembly order"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0067]/value
+  rm_type="DV_CODED_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "defining_code" rm_type="CODE_PHRASE" cardinality=single existence=1..1 child_multiplicity=none implicit=false not_in_rm=false required=true children=1
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /identities[at0031]/details/items[at0067]/value/defining_code
+  rm_type="CODE_PHRASE" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  primitive=constraints.CodePhrase{Terminology:"local" CodeList:["at0068" "at0069" "at0070" "at0071"]}
+  code_term[en] "at0068" code="at0068" description="The person's own family name only. HL7 name-assembly-order code NL1." text="Own name"
+  code_term[en] "at0069" code="at0069" description="The partner's family name only. HL7 name-assembly-order code NL2." text="Partner name"
+  code_term[en] "at0070" code="at0070" description="The partner's family name, followed by the person's own. HL7 name-assembly-order code NL3." text="Partner name followed by maiden name"
+  code_term[en] "at0071" code="at0071" description="The person's own family name, followed by the partner's. HL7 name-assembly-order code NL4." text="Own name followed by partner name"
+  attr "terminology_id" rm_type="TERMINOLOGY_ID" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "code_string" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /contacts[at0046]
   rm_type="CONTACT" node_id="at0046" archetype_id="" node_name="" occurrences=0..* slot=false
@@ -266,7 +386,7 @@ node /contacts[at0046]/addresses[at0052]
 node /contacts[at0046]/addresses[at0052]/details
   rm_type="ITEM_TREE" node_id="at0053" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0053" code="at0053" description="The structure that holds the address." text="Postal address details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..1 implicit=false not_in_rm=false required=false children=1
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=5
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -324,6 +444,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0005]
   rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0005" code="at0005" comment="Also known as a postcode or ZIP code." description="The code for a postal delivery area containing the address, as defined by the relevant postal delivery service." text="Postal code"
+  binding terminology="administrative-gender" node_or_path="at0005" target_terminology="administrative-gender" target_code="male"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -335,6 +456,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0006]
   rm_type="ELEMENT" node_id="at0006" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0006" code="at0006" comment="For example: Australia; Canada; Jamaica; or Norway. Coding with an external terminology, such as EN ISO 3166–1 Alpha 2 country code, is recommended." description="The name of the country containing the address." text="Country"
+  binding terminology="administrative-gender" node_or_path="at0006" target_terminology="administrative-gender" target_code="female"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -346,6 +468,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0021]
   rm_type="ELEMENT" node_id="at0021" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0021" code="at0021" comment="Also known as a geocode. For example: GPS coordinates concatenating longitude, latitude +/-altitude; Open Location Code or Plus Code; Universal Transverse Mercator (UTM); and geohash." description="Unique identifier that represents a precise geographical location." text="Geolocation code"
+  binding terminology="v3-MaritalStatus" node_or_path="at0021" target_terminology="v3-MaritalStatus" target_code="W"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -357,6 +480,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0007]
   rm_type="ELEMENT" node_id="at0007" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0007" code="at0007" comment="Latitude is represented by positive values north of the equator and negative values south of the equator. For example the latitude of the Eiffel Tower is 48.858093." description="Horizontal (y) coordinate of a geolocation for the address." text="Latitude"
+  binding terminology="administrative-gender" node_or_path="at0007" target_terminology="administrative-gender" target_code="other"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -370,6 +494,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0008]
   rm_type="ELEMENT" node_id="at0008" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0008" code="at0008" comment="Longitude is represented by negative values west of Prime Meridian and positive values east of Prime Meridian. For example the longitude of the Eiffel Tower is 2.294694." description="Horizontal (x) coordinate of a geolocation for the address." text="Longitude"
+  binding terminology="administrative-gender" node_or_path="at0008" target_terminology="administrative-gender" target_code="unknown"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -396,6 +521,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0019]
   rm_type="ELEMENT" node_id="at0019" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0019" code="at0019" comment="For example: a location on a Google or iOS map." description="Link to a location on an online map." text="Map URL"
+  binding terminology="v3-MaritalStatus" node_or_path="at0019" target_terminology="v3-MaritalStatus" target_code="T"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -432,6 +558,7 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0014]
   rm_type="ELEMENT" node_id="at0014" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0014" code="at0014" description="The primary purpose or use for the address." text="Use"
+  binding terminology="v3-MaritalStatus" node_or_path="at0014" target_terminology="v3-MaritalStatus" target_code="I"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=2
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -457,11 +584,56 @@ node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.addre
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]
   rm_type="ELEMENT" node_id="at0018" archetype_id="" node_name="" occurrences=0..1 slot=false
   term[en] "at0018" code="at0018" description="Additional narrative about the address not captured in other fields." text="Comment"
+  binding terminology="v3-MaritalStatus" node_or_path="at0018" target_terminology="v3-MaritalStatus" target_code="S"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /contacts[at0046]/addresses[at0052]/details/items[openEHR-EHR-CLUSTER.address.v1]/items[at0018]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0072]
+  rm_type="ELEMENT" node_id="at0072" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0072" code="at0072" comment="Corresponds to the FHIR iso21090-ADXP-streetName extension on Address.line." description="The name of the street, without the house number." text="Street name"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0072]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0073]
+  rm_type="ELEMENT" node_id="at0073" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0073" code="at0073" comment="Corresponds to the FHIR iso21090-ADXP-houseNumber extension on Address.line." description="The number of the building on the street, without its letter or addition." text="House number"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0073]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0074]
+  rm_type="ELEMENT" node_id="at0074" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0074" code="at0074" comment="Corresponds, with the house number addition, to the FHIR iso21090-ADXP-buildingNumberSuffix extension on Address.line." description="A letter that follows the house number, such as the A of 12A." text="House number letter"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0074]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0075]
+  rm_type="ELEMENT" node_id="at0075" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0075" code="at0075" comment="Corresponds, with the house number letter, to the FHIR iso21090-ADXP-buildingNumberSuffix extension on Address.line." description="Further text that follows the house number and its letter, such as a flat or a floor." text="House number addition"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /contacts[at0046]/addresses[at0052]/details/items[at0075]/value
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
@@ -576,13 +748,13 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details
   rm_type="ITEM_TREE" node_id="at0001" archetype_id="" node_name="" occurrences=1..1 slot=false
   term[en] "at0001" code="at0001" description="Data about the relationship." text="Details"
-  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=2
+  attr "items" rm_type="ITEM" cardinality=multiple existence=1..1 child_multiplicity=1..* implicit=false not_in_rm=false required=false children=4
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0002]
   rm_type="ELEMENT" node_id="at0002" archetype_id="" node_name="" occurrences=0..* slot=false
-  term[en] "at0002" code="at0002" comment="Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role." description="The part the member plays in the group or organisation." text="Member role"
+  term[en] "at0002" code="at0002" comment="Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role and PractitionerRole.code." description="The part the member plays in the group or organisation." text="Member role"
   attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
   attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
   attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
@@ -601,6 +773,29 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0003]/value
   rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]
+  rm_type="ELEMENT" node_id="at0004" archetype_id="" node_name="" occurrences=0..* slot=false
+  term[en] "at0004" code="at0004" comment="Coding is preferred. Corresponds to FHIR PractitionerRole.specialty." description="A specialty in which the member works in the group or organisation." text="Specialty"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0004]/value
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]
+  rm_type="ELEMENT" node_id="at0005" archetype_id="" node_name="" occurrences=0..1 slot=false
+  term[en] "at0005" code="at0005" comment="FHIR R4 has no element for it." description="Whether this is the membership whose role is shown and used by default, where the member holds several." text="Preferred"
+  binding terminology="administrative-gender" node_or_path="at0005" target_terminology="administrative-gender" target_code="male"
+  attr "value" rm_type="DATA_VALUE" cardinality=single existence=0..1 child_multiplicity=none implicit=false not_in_rm=false required=false children=1
+  attr "name" rm_type="DV_TEXT" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+  attr "archetype_node_id" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
+
+node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/details/items[at0005]/value
+  rm_type="DV_BOOLEAN" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  attr "value" rm_type="Boolean" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
 node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1]/target
   rm_type="PARTY_REF" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
@@ -661,7 +856,7 @@ node /relationships[openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1]/t
   primitive=constraints.CString{Pattern:"" List:["ROLE"] ListOpen:false Default:""}
 
 node /languages[@1]
-  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=1..1 slot=false
+  rm_type="DV_TEXT" node_id="" archetype_id="" node_name="" occurrences=0..* slot=false
   attr "value" rm_type="String" cardinality=single existence=none child_multiplicity=none implicit=true not_in_rm=false required=true children=0
 
-# walked nodes=108
+# walked nodes=135

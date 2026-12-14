@@ -8,12 +8,12 @@
     <code_string>en</code_string>
   </language>
   <description>
-    <original_author id="Original Author">openehr-reference-content</original_author>
+    <original_author id="Original Author">Cadasto</original_author>
     <lifecycle_state>Initial</lifecycle_state>
-    <other_details id="Owner">openehr-reference-content</other_details>
-    <other_details id="Copyright">© openehr-reference-content contributors</other_details>
+    <other_details id="Owner">Cadasto</other_details>
+    <other_details id="Copyright">© Cadasto</other_details>
     <other_details id="Licence">This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License. To view a copy of this license, visit http://creativecommons.org/licenses/by-sa/4.0/.</other_details>
-    <other_details id="References">Archetypes: openEHR-DEMOGRAPHIC-AGENT.generic_agent.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.acting_on_behalf.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1, openEHR-EHR-CLUSTER.device.v1, openEHR-EHR-CLUSTER.electronic_communication.v1. Aligned with the HL7 FHIR R4 (4.0.1) resource Device (https://hl7.org/fhir/R4/) and the published CKM cluster openEHR-EHR-CLUSTER.device.v1.</other_details>
+    <other_details id="References">Archetypes: openEHR-DEMOGRAPHIC-AGENT.agent.v1, openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1, openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.acting_on_behalf.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.party_membership.v1, openEHR-DEMOGRAPHIC-PARTY_RELATIONSHIP.role_assignment.v1, openEHR-EHR-CLUSTER.device.v1, openEHR-EHR-CLUSTER.electronic_communication.v1. Aligned with the HL7 FHIR R4 (4.0.1) resource Device (https://hl7.org/fhir/R4/) and the published CKM cluster openEHR-EHR-CLUSTER.device.v1. The coded lists are bound to the HL7 code systems they mirror. Inspired by Code24's AGENT.Agent.v1.</other_details>
     <details>
       <language>
         <terminology_id>
@@ -21,22 +21,22 @@
         </terminology_id>
         <code_string>en</code_string>
       </language>
-      <purpose>A non-human actor, such as a software application, a device or a service, with its identifiers, type, maker, versions, status, electronic contacts and the parties it acts for.</purpose>
+      <purpose>A non-human actor, such as a software application, a device or a service, with its identifiers, type, maker, versions, status, electronic contacts, how it can be planned, annotations and the parties it acts for.</purpose>
       <keywords>agent</keywords>
       <keywords>software</keywords>
       <keywords>application</keywords>
       <keywords>device</keywords>
       <keywords>service</keywords>
-      <use>Use for an application, a device or a service that acts in its own name. An acting on behalf relationship names the organisation or person it acts for; a membership or a role assignment places it in a group, an organisation or a role.</use>
+      <use>Use for an application, a device or a service that acts in its own name. A device that is planned, such as one booked for an examination, records that in its scheduling cluster, with the code of the location it stands in. An acting on behalf relationship names the organisation or person it acts for; a membership or a role assignment places it in a group, an organisation or a role.</use>
       <misuse>Not for a person who uses an application or a device.</misuse>
-      <copyright>© openehr-reference-content contributors</copyright>
+      <copyright>© Cadasto</copyright>
     </details>
   </description>
   <uid>
     <value>a1fe284d-d6aa-4819-9094-f3d66f94b243</value>
   </uid>
   <template_id>
-    <value>AGENT-generic-agent.v1</value>
+    <value>openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0</value>
   </template_id>
   <concept>Agent</concept>
   <definition>
@@ -1006,6 +1006,284 @@
               <items id="comment">For example: a technical diagram of a device, or a digital image.</items>
             </term_definitions>
           </children>
+          <children xsi:type="C_ARCHETYPE_ROOT">
+            <rm_type_name>CLUSTER</rm_type_name>
+            <occurrences>
+              <lower_included>true</lower_included>
+              <upper_included>true</upper_included>
+              <lower_unbounded>false</lower_unbounded>
+              <upper_unbounded>false</upper_unbounded>
+              <lower>0</lower>
+              <upper>1</upper>
+            </occurrences>
+            <node_id>at0000</node_id>
+            <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+              <rm_attribute_name>items</rm_attribute_name>
+              <existence>
+                <lower_included>true</lower_included>
+                <upper_included>true</upper_included>
+                <lower_unbounded>false</lower_unbounded>
+                <upper_unbounded>false</upper_unbounded>
+                <lower>1</lower>
+                <upper>1</upper>
+              </existence>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <upper_included>true</upper_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>false</upper_unbounded>
+                  <lower>0</lower>
+                  <upper>1</upper>
+                </occurrences>
+                <node_id>at0001</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_BOOLEAN</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <upper_included>true</upper_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>false</upper_unbounded>
+                  <lower>0</lower>
+                  <upper>1</upper>
+                </occurrences>
+                <node_id>at0002</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_COUNT</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <upper_included>true</upper_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>false</upper_unbounded>
+                  <lower>0</lower>
+                  <upper>1</upper>
+                </occurrences>
+                <node_id>at0003</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_IDENTIFIER</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <upper_included>true</upper_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>false</upper_unbounded>
+                  <lower>0</lower>
+                  <upper>1</upper>
+                </occurrences>
+                <node_id>at0004</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_TEXT</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <cardinality>
+                <is_ordered>false</is_ordered>
+                <is_unique>false</is_unique>
+                <interval>
+                  <lower_included>true</lower_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>true</upper_unbounded>
+                  <lower>1</lower>
+                </interval>
+              </cardinality>
+            </attributes>
+            <archetype_id>
+              <value>openEHR-DEMOGRAPHIC-CLUSTER.scheduling.v1</value>
+            </archetype_id>
+            <term_definitions code="at0000">
+              <items id="text">Scheduling</items>
+              <items id="description">Whether and how a resource can be planned.</items>
+            </term_definitions>
+            <term_definitions code="at0001">
+              <items id="text">Plannable</items>
+              <items id="description">Whether the resource can be planned.</items>
+              <items id="comment">Corresponds to FHIR Schedule.active.</items>
+            </term_definitions>
+            <term_definitions code="at0002">
+              <items id="text">Capacity</items>
+              <items id="description">How many appointments or stays the resource takes at one time.</items>
+              <items id="comment">FHIR R4 Schedule has no element for it.</items>
+            </term_definitions>
+            <term_definitions code="at0003">
+              <items id="text">Location</items>
+              <items id="description">For a device or another resource that is moved about: the code of the location it is in, as that location's code records it.</items>
+              <items id="comment">Corresponds to FHIR Device.location.</items>
+            </term_definitions>
+            <term_definitions code="at0004">
+              <items id="text">Comment</items>
+              <items id="description">A note about planning the resource.</items>
+              <items id="comment">Corresponds to FHIR Schedule.comment.</items>
+            </term_definitions>
+          </children>
+          <children xsi:type="C_ARCHETYPE_ROOT">
+            <rm_type_name>CLUSTER</rm_type_name>
+            <occurrences>
+              <lower_included>true</lower_included>
+              <upper_included>true</upper_included>
+              <lower_unbounded>false</lower_unbounded>
+              <upper_unbounded>false</upper_unbounded>
+              <lower>0</lower>
+              <upper>1</upper>
+            </occurrences>
+            <node_id>at0000</node_id>
+            <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+              <rm_attribute_name>items</rm_attribute_name>
+              <existence>
+                <lower_included>true</lower_included>
+                <upper_included>true</upper_included>
+                <lower_unbounded>false</lower_unbounded>
+                <upper_unbounded>false</upper_unbounded>
+                <lower>1</lower>
+                <upper>1</upper>
+              </existence>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>true</upper_unbounded>
+                  <lower>0</lower>
+                </occurrences>
+                <node_id>at0001</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_TEXT</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <cardinality>
+                <is_ordered>false</is_ordered>
+                <is_unique>false</is_unique>
+                <interval>
+                  <lower_included>true</lower_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>true</upper_unbounded>
+                  <lower>1</lower>
+                </interval>
+              </cardinality>
+            </attributes>
+            <archetype_id>
+              <value>openEHR-DEMOGRAPHIC-CLUSTER.annotations.v1</value>
+            </archetype_id>
+            <term_definitions code="at0000">
+              <items id="text">Annotations</items>
+              <items id="description">Short annotations about a party, each kept under a key that a deployment chooses.</items>
+            </term_definitions>
+            <term_definitions code="at0001">
+              <items id="text">Annotation</items>
+              <items id="description">One annotation: its name is its key, its value the annotation.</items>
+              <items id="comment">The ELEMENT's name is the key, and a deployment chooses its keys; a query names one as items[at0001, 'key']. FHIR R4 has no core element for such values: it records them as extensions.</items>
+            </term_definitions>
+          </children>
           <cardinality>
             <is_ordered>false</is_ordered>
             <is_unique>false</is_unique>
@@ -1944,6 +2222,74 @@
                   </children>
                 </attributes>
               </children>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>true</upper_unbounded>
+                  <lower>0</lower>
+                </occurrences>
+                <node_id>at0004</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_TEXT</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
+              <children xsi:type="C_COMPLEX_OBJECT">
+                <rm_type_name>ELEMENT</rm_type_name>
+                <occurrences>
+                  <lower_included>true</lower_included>
+                  <upper_included>true</upper_included>
+                  <lower_unbounded>false</lower_unbounded>
+                  <upper_unbounded>false</upper_unbounded>
+                  <lower>0</lower>
+                  <upper>1</upper>
+                </occurrences>
+                <node_id>at0005</node_id>
+                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                  <rm_attribute_name>value</rm_attribute_name>
+                  <existence>
+                    <lower_included>true</lower_included>
+                    <upper_included>true</upper_included>
+                    <lower_unbounded>false</lower_unbounded>
+                    <upper_unbounded>false</upper_unbounded>
+                    <lower>0</lower>
+                    <upper>1</upper>
+                  </existence>
+                  <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>DV_BOOLEAN</rm_type_name>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>1</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <node_id />
+                  </children>
+                </attributes>
+              </children>
               <cardinality>
                 <is_ordered>false</is_ordered>
                 <is_unique>false</is_unique>
@@ -2021,11 +2367,21 @@
         <term_definitions code="at0002">
           <items id="text">Member role</items>
           <items id="description">The part the member plays in the group or organisation.</items>
-          <items id="comment">Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role.</items>
+          <items id="comment">Coding is preferred, for example with SNOMED CT. Corresponds to FHIR CareTeam.participant.role and PractitionerRole.code.</items>
         </term_definitions>
         <term_definitions code="at0003">
           <items id="text">Comment</items>
           <items id="description">A note about the membership.</items>
+        </term_definitions>
+        <term_definitions code="at0004">
+          <items id="text">Specialty</items>
+          <items id="description">A specialty in which the member works in the group or organisation.</items>
+          <items id="comment">Coding is preferred. Corresponds to FHIR PractitionerRole.specialty.</items>
+        </term_definitions>
+        <term_definitions code="at0005">
+          <items id="text">Preferred</items>
+          <items id="description">Whether this is the membership whose role is shown and used by default, where the member holds several.</items>
+          <items id="comment">FHIR R4 has no element for it.</items>
         </term_definitions>
       </children>
       <children xsi:type="C_ARCHETYPE_ROOT">
@@ -2231,7 +2587,7 @@
       </cardinality>
     </attributes>
     <archetype_id>
-      <value>openEHR-DEMOGRAPHIC-AGENT.generic_agent.v1</value>
+      <value>openEHR-DEMOGRAPHIC-AGENT.agent.v1</value>
     </archetype_id>
     <term_definitions code="at0000">
       <items id="text">Agent</items>
@@ -2360,5 +2716,73 @@
       <items id="text">Relationship</items>
       <items id="description">A relationship the agent holds to another party.</items>
     </term_definitions>
+    <term_bindings terminology="device-nametype">
+      <items code="at0019">
+        <value>
+          <terminology_id>
+            <value>device-nametype</value>
+          </terminology_id>
+          <code_string>user-friendly-name</code_string>
+        </value>
+      </items>
+      <items code="at0020">
+        <value>
+          <terminology_id>
+            <value>device-nametype</value>
+          </terminology_id>
+          <code_string>manufacturer-name</code_string>
+        </value>
+      </items>
+      <items code="at0021">
+        <value>
+          <terminology_id>
+            <value>device-nametype</value>
+          </terminology_id>
+          <code_string>model-name</code_string>
+        </value>
+      </items>
+      <items code="at0022">
+        <value>
+          <terminology_id>
+            <value>device-nametype</value>
+          </terminology_id>
+          <code_string>other</code_string>
+        </value>
+      </items>
+    </term_bindings>
+    <term_bindings terminology="device-status">
+      <items code="at0012">
+        <value>
+          <terminology_id>
+            <value>device-status</value>
+          </terminology_id>
+          <code_string>active</code_string>
+        </value>
+      </items>
+      <items code="at0013">
+        <value>
+          <terminology_id>
+            <value>device-status</value>
+          </terminology_id>
+          <code_string>inactive</code_string>
+        </value>
+      </items>
+      <items code="at0014">
+        <value>
+          <terminology_id>
+            <value>device-status</value>
+          </terminology_id>
+          <code_string>entered-in-error</code_string>
+        </value>
+      </items>
+      <items code="at0015">
+        <value>
+          <terminology_id>
+            <value>device-status</value>
+          </terminology_id>
+          <code_string>unknown</code_string>
+        </value>
+      </items>
+    </term_bindings>
   </definition>
 </template>
