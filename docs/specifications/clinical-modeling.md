@@ -2042,12 +2042,14 @@ The archetype defines:
   - or, where it gives no text under that key, under its code string alone, the key some OPTs give it (`code="248152002"`, `code="planned"`), unless that code string is an archetype term code, `at` and digits with any dot extensions, which names a term of the archetype's own (ADL 1.4 *Node Identification*: codes "defined within the same archetype are prefixed with `at`").
 
 The archetype is the coded text's nearest enclosing archetype root, whose term definitions alone give a local code its meaning; the text is in `Options.Language`, with the language fallback of [§ REQ-111](#req-111--public-compiled-template-bridge) *Term definitions and bindings*.
-A locatable's `name` that its OPT node pins is the template-level node name of [§ Node names and name predicates](#node-names-and-name-predicates) in every language, since its AQL path carries that name.
 A code that archetype does not define keeps the text the walk wrote, even where an enclosing archetype defines the same code.
 A locatable's `name` coded so, whose `value` a `C_STRING` constrains and whose `defining_code` a `C_CODE_PHRASE` constrains to a list of codes:
 
 - takes, where the code the walk wrote has a term whose text the `C_STRING` rejects, the first code of that list whose term text, read as above, the `C_STRING` admits, with that text as its `value`;
 - where the `C_STRING` admits the term text of no listed code, it keeps the code and the text the walk wrote.
+
+Unless its OPT node pins it, a locatable's `name` is the text of the term its nearest enclosing archetype root defines for its node id, in `Options.Language` with the language fallback of [§ REQ-111](#req-111--public-compiled-template-bridge) *Term definitions and bindings*.
+A `name` its OPT node pins is the template-level node name of [§ Node names and name predicates](#node-names-and-name-predicates) in every language, since its AQL path carries that name.
 
 #### Identity
 
