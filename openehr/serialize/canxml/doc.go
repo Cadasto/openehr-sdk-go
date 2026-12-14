@@ -224,6 +224,10 @@
 // hand the content they do not read to helpers in an internal package of
 // the SDK, which look the decoder up and, for an untracked decode, behave
 // as encoding/xml does, except for the errors below.
+// A value decoded with encoding/xml directly, such as xml.Unmarshal into an
+// RM type, cannot hold the document to one openEHR namespace, so it refuses
+// an element in [NSv2] with an error wrapping [ErrNamespace]; decode such a
+// document with [Unmarshal] or a [Decoder].
 //
 // # Missing members
 //
