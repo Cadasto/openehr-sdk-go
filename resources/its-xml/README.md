@@ -8,7 +8,8 @@ class's child elements ([ADR 0002 D10](../../docs/adr/0002-bmm-codegen-decisions
 
 The generator reads only the element sequences. These schemas declare
 `targetNamespace="http://schemas.openehr.org/v2"`, while canonical XML writes the
-`http://schemas.openehr.org/v1` default namespace that REQ-056 requires.
+`http://schemas.openehr.org/v1` default namespace unless the caller asks for
+`http://schemas.openehr.org/v2` (REQ-056).
 
 ## Provenance
 
