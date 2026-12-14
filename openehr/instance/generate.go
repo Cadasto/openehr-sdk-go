@@ -3441,7 +3441,7 @@ func (g *generator) applyPrimitiveExample(leaf *tcimpl.CompiledNode, rmValue any
 				CodeString:    ex.CodeString,
 				TerminologyID: rm.TerminologyID{Value: ex.Terminology},
 			}
-			useCodedText(leaf, v)
+			g.termLang().useCodedText(leaf, v)
 			return nil
 		default:
 			return fmt.Errorf("DV_CODED_TEXT example value is %T, want CodedTermRef or string", ex)
@@ -3473,7 +3473,7 @@ func (g *generator) applyPrimitiveExample(leaf *tcimpl.CompiledNode, rmValue any
 			return err
 		}
 		// The C_DV_ORDINAL lists the symbol's code, not its text.
-		useTermText(leaf, &v.Symbol)
+		g.termLang().useTermText(leaf, &v.Symbol)
 		return nil
 	case *rm.DVMultimedia:
 		// A C_INTEGER on size; settleMultimedia replaces it with the
@@ -4312,7 +4312,7 @@ func (g *generator) finishValue(opt *tcimpl.CompiledNode, rmValue any) {
 		// careflow step, a COMPOSITION's category, a PARTY_RELATED's
 		// relationship, a PARTICIPATION's function or mode, a TERM_MAPPING's
 		// purpose, and so on.
-		useCodedText(opt, v)
+		g.termLang().useCodedText(opt, v)
 	case *rm.Cluster:
 		// CLUSTER.items is RM-mandatory. ITEM_TREE.items and ITEM_LIST.items
 		// are optional, so they get no member here: the walk gives them one

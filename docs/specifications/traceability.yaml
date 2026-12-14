@@ -1462,6 +1462,7 @@ requirements:
       - cmd/examples/generate-example/main_test.go
       - internal/cstringvalue/cstringvalue_test.go
       - internal/rmaccess/reads_test.go
+      - internal/templatecompile/codeterm_internal_test.go
       - internal/templatecompile/members_internal_test.go
       - internal/templatecompile/members_test.go
       - internal/templateinstance/rmwrite/write_datavalue_test.go
@@ -1735,6 +1736,7 @@ requirements:
       - internal/bmmtype/bmmtype_test.go
       - internal/bmmtype/formal_parameters_test.go
       - internal/templatecompile/coded_name_test.go
+      - internal/templatecompile/codeterm_internal_test.go
       - internal/templatecompile/compile_generic_test.go
       - internal/templatecompile/compile_model_test.go
       - internal/templatecompile/compile_nodename_test.go

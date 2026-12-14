@@ -96,6 +96,63 @@ func templateTerms(t *testing.T, raw []byte) archetypeTerms {
 	}
 }
 
+// templateTranslations returns the term texts an OPT's ontology and
+// component ontologies give each archetype in each language: by archetype
+// id, then language, then code. The compile keeps those of the languages
+// other than the document language as the archetype's translations.
+func templateTranslations(t *testing.T, raw []byte) map[string]map[string]map[string]string {
+	t.Helper()
+	out := make(map[string]map[string]map[string]string)
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		if err != nil {
+			t.Fatalf("read ontologies: %v", err)
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok || (start.Name.Local != "ontology" && start.Name.Local != "component_ontologies") {
+			continue
+		}
+		var ontology struct {
+			ArchetypeID string `xml:"archetype_id,attr"`
+			Sets        []struct {
+				Language string `xml:"language,attr"`
+				Terms    []struct {
+					Code  string `xml:"code,attr"`
+					Items []struct {
+						ID   string `xml:"id,attr"`
+						Text string `xml:",chardata"`
+					} `xml:"items"`
+				} `xml:"items"`
+			} `xml:"term_definitions"`
+		}
+		if err := dec.DecodeElement(&ontology, &start); err != nil {
+			t.Fatalf("decode ontology: %v", err)
+		}
+		id := strings.TrimSpace(ontology.ArchetypeID)
+		for _, set := range ontology.Sets {
+			lang := strings.TrimSpace(set.Language)
+			for _, term := range set.Terms {
+				for _, item := range term.Items {
+					if item.ID != "text" {
+						continue
+					}
+					if out[id] == nil {
+						out[id] = make(map[string]map[string]string)
+					}
+					if out[id][lang] == nil {
+						out[id][lang] = make(map[string]string)
+					}
+					out[id][lang][strings.TrimSpace(term.Code)] = strings.TrimSpace(item.Text)
+				}
+			}
+		}
+	}
+}
+
 // xsiType is the xsi:type attribute of an element, or "".
 func xsiType(e xml.StartElement) string {
 	for _, a := range e.Attr {
@@ -119,7 +176,9 @@ func localCode(c rm.DVCodedText) bool {
 // ELEMENT's value, an ordinal's symbol, a locatable's name, an
 // ISM_TRANSITION's careflow step, …), takes the text of the term its own
 // archetype, the nearest enclosing archetype root, defines for its code
-// rather than the open-string example or the code itself, and that a code
+// rather than the open-string example or the code itself, in
+// Options.Language where the template's ontologies translate that term and
+// the template's own language is another, and that a code
 // its own archetype defines no term for takes no other archetype's term
 // text for that code, under every policy, both value fills and several
 // fixed seeds. One vendored OPT limits such a text with a C_STRING that
@@ -129,11 +188,17 @@ func localCode(c rm.DVCodedText) bool {
 func TestREQ107_CorpusLocalCodedTextsTakeTheTermText(t *testing.T) {
 	checked, foreign := 0, 0
 	terms := make(map[string]archetypeTerms)
+	translations := make(map[string]map[string]map[string]map[string]string)
 	eachCorpusRun(t, func(run corpusRun) {
 		byArchetype, ok := terms[run.name]
 		if !ok {
 			byArchetype = templateTerms(t, run.raw)
 			terms[run.name] = byArchetype
+			translations[run.name] = templateTranslations(t, run.raw)
+		}
+		lang := run.opts.Language
+		if lang == run.compiled.Language() {
+			lang = ""
 		}
 		visitRMIn(run.out, func(path, archetype string, c rm.DVCodedText) {
 			if !localCode(c) || archetype == "" {
@@ -142,6 +207,9 @@ func TestREQ107_CorpusLocalCodedTextsTakeTheTermText(t *testing.T) {
 			code := c.DefiningCode.CodeString
 			if texts, ok := byArchetype[archetype][code]; ok {
 				checked++
+				if text := translations[run.name][archetype][lang][code]; lang != "" && text != "" {
+					texts = []string{text}
+				}
 				if !slices.Contains(texts, c.Value) {
 					t.Errorf("%s: DV_CODED_TEXT local::%s at %s has text %q, want the term text %s defines, one of %q",
 						run, code, path, c.Value, archetype, texts)

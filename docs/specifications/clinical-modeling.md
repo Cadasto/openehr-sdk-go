@@ -2042,6 +2042,7 @@ The archetype defines:
   - or, where it gives no text under that key, under its code string alone, the key some OPTs give it (`code="248152002"`, `code="planned"`), unless that code string is an archetype term code, `at` and digits with any dot extensions, which names a term of the archetype's own (ADL 1.4 *Node Identification*: codes "defined within the same archetype are prefixed with `at`").
 
 The archetype is the coded text's nearest enclosing archetype root, whose term definitions alone give a local code its meaning; the text is in `Options.Language`, with the language fallback of [§ REQ-111](#req-111--public-compiled-template-bridge) *Term definitions and bindings*.
+A locatable's `name` that its OPT node pins is the template-level node name of [§ Node names and name predicates](#node-names-and-name-predicates) in every language, since its AQL path carries that name.
 A code that archetype does not define keeps the text the walk wrote, even where an enclosing archetype defines the same code.
 A locatable's `name` coded so, whose `value` a `C_STRING` constrains and whose `defining_code` a `C_CODE_PHRASE` constrains to a list of codes:
 
@@ -2392,7 +2393,7 @@ A required slot whose includes cannot be satisfied **MUST** make `Generate` retu
 - **Writing to a CDR** — caller's `openehr/client/ehr/` responsibility.
 - **Validating during generation** — separate `validation.ValidateComposition` call (cross-checked by PROBE-027).
 - **Runtime federated slot-fill repository** — same compromise as validation.
-- **Multi-language term translation** — caller seeds `Options.Language`.
+- **Translating a term the template does not carry**: the generator reads a template's own translations in `Options.Language`, and gives the document-language term where they hold none; the rubrics of the openEHR terminology are not translated.
 
 - **Probes:** PROBE-027 — `instance.Generate` checked with `validation.ValidateComposition` (COMPOSITION roots) or `validation.Validate`, and with `validation.ValidateRM`, across the vendored OPTs that compile.
 

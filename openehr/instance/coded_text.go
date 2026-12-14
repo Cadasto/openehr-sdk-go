@@ -30,6 +30,27 @@ var attributeGroups = func() map[classAttribute]*terminology.Group {
 	return groups
 }()
 
+// termLang is the language the walk reads a coded text's term text in: lang
+// of compiled, the template it walks, where that template translates the
+// term, else the template's document language. The zero value reads the
+// document language.
+type termLang struct {
+	compiled *tcimpl.Compiled
+	lang     string
+}
+
+// termLang returns the language g reads a coded text's term text in:
+// Options.Language of the template it walks.
+func (g *generator) termLang() termLang {
+	return termLang{compiled: g.compiled, lang: g.opts.Language}
+}
+
+// useCodedText is [termLang.useCodedText] in the template's document
+// language.
+func useCodedText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
+	termLang{}.useCodedText(node, v)
+}
+
 // useCodedText sets the text of v, a coded text the walk built under node,
 // to the text its code has, where node admits the coded text with that
 // text (takeText). An openehr code takes its rubric in the group the RM
@@ -39,15 +60,15 @@ var attributeGroups = func() map[classAttribute]*terminology.Group {
 // group that holds it agrees on, as tcimpl.CodeTermText reads it, the rule
 // the FLAT and STRUCTURED decode names a node by. A code of any other
 // terminology takes the text of the term node's own archetype defines for
-// it (useTermText). A code the group has no rubric for, a code the groups
-// disagree on, and a code the archetype defines no term for keep the text
-// the walk wrote. A nil node leaves v alone.
-func useCodedText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
+// it in tl (useTermText). A code the group has no rubric for, a code the
+// groups disagree on, and a code the archetype defines no term for keep the
+// text the walk wrote. A nil node leaves v alone.
+func (tl termLang) useCodedText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
 	if node == nil {
 		return
 	}
 	if v.DefiningCode.TerminologyID.Value != terminology.ID {
-		useTermText(node, v)
+		tl.useTermText(node, v)
 		return
 	}
 	code := v.DefiningCode.CodeString
@@ -82,39 +103,57 @@ func nodeGroup(node *tcimpl.CompiledNode) *terminology.Group {
 	return nil
 }
 
+// useTermText is [termLang.useTermText] in the template's document language,
+// for a walk that reads no language.
+func useTermText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
+	termLang{}.useTermText(node, v)
+}
+
 // useTermText sets the text of v, a coded text the walk built under node,
 // to the text of the term that node's own archetype, its nearest enclosing
-// archetype root, defines for its code (termText), where node admits that
-// text (takeText). The text is the same whatever Options.Language asks for:
-// an OPT carries one document language, whose term a language it has no
-// translation for gets too. A code its own archetype
+// archetype root, defines for its code in tl (termText), where node admits
+// that text (takeText): the term in tl's language where the template
+// translates it, else the document-language term. A code its own archetype
 // defines no term for keeps its text, even where an enclosing archetype
 // defines the same code, since that term names another concept; so does
 // an openehr code, whose text is its rubric. A locatable's name whose
 // code's term text node rejects takes another code node lists instead
-// (useListedCode). For an ordinal's symbol node is the C_DV_ORDINAL, which
-// constrains the symbol's code and not its text. A nil node leaves v
-// alone.
-func useTermText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
+// (useListedCode). A locatable's name whose OPT node pins it (pinnedName)
+// reads the document language whatever tl asks for. For an ordinal's symbol
+// node is the C_DV_ORDINAL, which constrains the symbol's code and not its
+// text. A nil node leaves v alone.
+func (tl termLang) useTermText(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
 	if node == nil {
 		return
 	}
-	text, ok := termText(node, v.DefiningCode)
+	if pinnedName(node) {
+		tl = termLang{}
+	}
+	text, ok := tl.termText(node, v.DefiningCode)
 	if !ok {
 		return
 	}
 	takeText(node, v, text)
 	if v.Value != text && holdingAttribute(node) == "name" {
-		useListedCode(node, v)
+		tl.useListedCode(node, v)
 	}
+}
+
+// pinnedName reports whether node is the coded text a locatable's name holds
+// where the locatable's OPT node pins that name (NodeName). The pinned name
+// is the template-level node name, read in the document language, which the
+// node's AQL path and its FLAT and STRUCTURED paths carry, so the name the
+// walk writes is that one in every language.
+func pinnedName(node *tcimpl.CompiledNode) bool {
+	return holdingAttribute(node) == "name" && node.Parent().NodeName() != ""
 }
 
 // useListedCode gives v, a locatable's name the walk built under node, the
 // first code that the C_CODE_PHRASE on node's defining_code, or the one a
-// C_CODE_REFERENCE there carries, lists whose term text (termText) node
+// C_CODE_REFERENCE there carries, lists whose term text in tl (termText) node
 // admits, with that text, so that the name's text is its code's term. v
 // keeps the code and the text the walk wrote where node lists no such code.
-func useListedCode(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
+func (tl termLang) useListedCode(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
 	cp, ok := constraints.CodePhraseOf(primitiveOf(bindingChild(node, "defining_code")))
 	if !ok {
 		return
@@ -122,7 +161,7 @@ func useListedCode(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
 	for _, code := range cp.CodeList {
 		listed := *v
 		listed.DefiningCode.CodeString = code
-		text, ok := termText(node, listed.DefiningCode)
+		text, ok := tl.termText(node, listed.DefiningCode)
 		if !ok {
 			continue
 		}
@@ -135,19 +174,19 @@ func useListedCode(node *tcimpl.CompiledNode, v *rm.DVCodedText) {
 }
 
 // termText returns the text of the term that node's own archetype, its
-// nearest enclosing archetype root, defines for code, as
-// tcimpl.CodeTermText reads it for a coded name or value: under the code
+// nearest enclosing archetype root, defines for code in tl, as
+// tcimpl.CodeTermTextLang reads it for a coded name or value: under the code
 // string for a local code, else under "<terminology id>::<code string>", or
 // under the code string alone where that is no at-code. ok is false for an
 // openehr code, whose text is its rubric (useCodedText), a code with no
 // terminology, a code that is no real code (placeholderCode), and where no
 // term gives a text.
-func termText(node *tcimpl.CompiledNode, code rm.CodePhrase) (string, bool) {
+func (tl termLang) termText(node *tcimpl.CompiledNode, code rm.CodePhrase) (string, bool) {
 	tid := code.TerminologyID.Value
 	if tid == "" || tid == terminology.ID || placeholderCode(node, code.CodeString) {
 		return "", false
 	}
-	return tcimpl.CodeTermText(node, tid, code.CodeString)
+	return tcimpl.CodeTermTextLang(tl.compiled, node, tid, code.CodeString, tl.lang)
 }
 
 // placeholderCode reports whether code, the code string of a coded text the
