@@ -14,6 +14,9 @@ import (
 const (
 	// NSDefault is the openEHR canonical-XML default namespace.
 	NSDefault = "http://schemas.openehr.org/v1"
+	// NSv2 is the openEHR namespace ITS-XML Release 2.0.0 declares. The
+	// decoder reads an element in it as one in [NSDefault].
+	NSv2 = "http://schemas.openehr.org/v2"
 	// NSXSI is the XML Schema Instance namespace used to carry the
 	// `xsi:type` polymorphic discriminator.
 	NSXSI = "http://www.w3.org/2001/XMLSchema-instance"

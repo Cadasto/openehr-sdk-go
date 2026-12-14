@@ -62,7 +62,7 @@ func Enter(dec *xml.Decoder, start xml.StartElement, c *Class) error {
 	}
 	t := trackerOf(dec)
 	if t == nil {
-		return checkRepeatedAttr(&start)
+		return checkUntracked(dec, &start)
 	}
 	return t.enter(start, c)
 }

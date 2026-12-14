@@ -45,12 +45,24 @@ func checkRepeatedAttr(start *xml.StartElement) error {
 	return nil
 }
 
+// checkUntracked refuses the element start opens, in a decode no tracker
+// reads, when it lies in [NSOpenEHRv2] and no reader follows the elements of
+// the decode, which then cannot hold the value to one openEHR namespace
+// ([errUnscopedNamespace]), or when it carries one attribute twice
+// ([checkRepeatedAttr]). A scoped decode ([Scope]) refuses an element in the
+// second openEHR namespace as its reader reads it.
+func checkUntracked(dec *xml.Decoder, start *xml.StartElement) error {
+	if start.Name.Space == NSOpenEHRv2 && readerOf(dec) == nil {
+		return errUnscopedNamespace
+	}
+	return checkRepeatedAttr(start)
+}
+
 // skipUntracked skips the element start opens in a decode no tracker reads,
-// as dec.Skip does, refusing start or any element inside it that carries one
-// attribute twice ([checkRepeatedAttr]). start must be the token the decoder
-// read last.
+// as dec.Skip does, refusing start or any element inside it as
+// [checkUntracked] does. start must be the token the decoder read last.
 func skipUntracked(dec *xml.Decoder, start *xml.StartElement) error {
-	if err := checkRepeatedAttr(start); err != nil {
+	if err := checkUntracked(dec, start); err != nil {
 		return err
 	}
 	for depth := 1; depth > 0; {
@@ -60,7 +72,7 @@ func skipUntracked(dec *xml.Decoder, start *xml.StartElement) error {
 		}
 		switch tk := tok.(type) {
 		case xml.StartElement:
-			if err := checkRepeatedAttr(&tk); err != nil {
+			if err := checkUntracked(dec, &tk); err != nil {
 				return err
 			}
 			depth++

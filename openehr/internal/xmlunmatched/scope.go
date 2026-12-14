@@ -87,8 +87,9 @@ var (
 // behaves as one through a plain encoding/xml decoder does, but for depth. It
 // follows the open elements, so that it refuses an element nested deeper than
 // the limit [Scope.LimitDepth] sets, or than encoding/xml's own, with a
-// refusal that names the element's path. A Scope serves one decoder, from one
-// goroutine at a time.
+// refusal that names the element's path, and an element in the second openEHR
+// namespace of a value (see "One openEHR namespace" in the package
+// documentation). A Scope serves one decoder, from one goroutine at a time.
 type Scope struct {
 	reader *trackingReader
 	// maxDepth is the depth limit [Scope.LimitDepth] set; 0 for none.
@@ -119,6 +120,10 @@ func (s *Scope) NewDecoder(r io.Reader) *xml.Decoder {
 	s.reader = &trackingReader{src: xml.NewDecoder(r), t: t}
 	return xml.NewTokenDecoder(s.reader)
 }
+
+// Namespace returns the openEHR namespace the elements of the value s's
+// decoder decoded last use, as [Tracker.Namespace] does.
+func (s *Scope) Namespace() string { return s.reader.t.Namespace() }
 
 // Decode decodes the next value of dec, a decoder from [Scope.NewDecoder],
 // into v, with dec registered meanwhile, so that [LookupPrefix] finds the
@@ -195,3 +200,16 @@ func UnresolvedPrefix() error { return errUnresolvedPrefix }
 // IsUnresolvedPrefix reports whether err holds the refusal of an `xsi:type`
 // whose prefix the decode could not resolve ([UnresolvedPrefix]).
 func IsUnresolvedPrefix(err error) bool { return errors.Is(err, errUnresolvedPrefix) }
+
+// errUnscopedNamespace is the refusal of an element in [NSOpenEHRv2] by a
+// decode through a plain encoding/xml decoder, which follows no element and so
+// cannot hold a value to one openEHR namespace. It wraps [ErrNamespace], so a
+// caller of the generated decoders that reads through its own encoding/xml
+// decoder sees a namespace it cannot read; [Unmarshal] and canxml's stream
+// decoder decode the value again through a decoder that follows the elements
+// instead ([IsUnscopedNamespace]).
+var errUnscopedNamespace = fmt.Errorf("%w: an element in %s needs a decode that follows the elements, to hold the value to one openEHR namespace", ErrNamespace, NSOpenEHRv2)
+
+// IsUnscopedNamespace reports whether err holds the refusal of an element in
+// [NSOpenEHRv2] by a decode that follows no element.
+func IsUnscopedNamespace(err error) bool { return errors.Is(err, errUnscopedNamespace) }

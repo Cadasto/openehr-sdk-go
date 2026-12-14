@@ -26,7 +26,7 @@ type Shape struct {
 // DecodeChoice decodes the element start opens, whose content takes one of
 // shapes, and returns the pointer to the value of the shape it took. The
 // element's first child element chooses: the shape is the first of shapes
-// whose Elements names that child, in no namespace or the openEHR one. An
+// whose Elements names that child, in no namespace or an openEHR one. An
 // element with no child element, or whose first child no shape names,
 // decodes as the first shape, so what it holds is that shape's unmatched
 // content. start must be the token the decoder read last.
@@ -58,8 +58,17 @@ func DecodeChoice(dec *xml.Decoder, start xml.StartElement, shapes []Shape) (any
 	// everywhere else; then its tokens are handed to the shape's decoder
 	// through a decoder of their own, which reads nothing else.
 	toks := make([]xml.Token, 0, 32) // a symbol's tokens, in the canonical shape
-	if err := dec.DecodeElement(&subtree{toks: &toks}, &start); err != nil {
+	// A scoped decode's reader has held every element of the subtree to one
+	// openEHR namespace as it read it. The copy then names an element in
+	// NSOpenEHRv2 as one in NSOpenEHR, which the generated decoders read
+	// alike, so that the replay, which no reader follows, does not refuse it
+	// again ([checkUntracked]).
+	scoped := readerOf(dec) != nil
+	if err := dec.DecodeElement(&subtree{toks: &toks, scoped: scoped}, &start); err != nil {
 		return nil, err
+	}
+	if scoped {
+		inNSOpenEHR(&start.Name)
 	}
 	replay := xml.NewTokenDecoder(&replayReader{toks: toks})
 	if _, err := replay.Token(); err != nil { // start, so the replay decoder holds it open
@@ -76,11 +85,18 @@ func DecodeChoice(dec *xml.Decoder, start xml.StartElement, shapes []Shape) (any
 // the root of the document. The copy holds the whole element.
 type subtree struct {
 	toks *[]xml.Token
+	// scoped names each element in NSOpenEHRv2 as one in NSOpenEHR in the
+	// copy ([inNSOpenEHR]).
+	scoped bool
 }
 
 // UnmarshalXML copies the element start opens, and every element inside it.
 func (s *subtree) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
-	*s.toks = append(*s.toks, start.Copy())
+	start = start.Copy()
+	if s.scoped {
+		inNSOpenEHR(&start.Name)
+	}
+	*s.toks = append(*s.toks, start)
 	for {
 		tok, err := d.Token()
 		if err != nil {
@@ -92,11 +108,21 @@ func (s *subtree) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 				return err
 			}
 		case xml.EndElement:
+			if s.scoped {
+				inNSOpenEHR(&tk.Name)
+			}
 			*s.toks = append(*s.toks, tk)
 			return nil
 		default:
 			*s.toks = append(*s.toks, xml.CopyToken(tok))
 		}
+	}
+}
+
+// inNSOpenEHR moves the name of an element in [NSOpenEHRv2] to [NSOpenEHR].
+func inNSOpenEHR(name *xml.Name) {
+	if name.Space == NSOpenEHRv2 {
+		name.Space = NSOpenEHR
 	}
 }
 

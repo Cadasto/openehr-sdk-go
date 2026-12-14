@@ -41,10 +41,16 @@
 //     or one inside an element, and a declaration inside the root, with
 //     [ErrInvalidShape] and [ErrNotWellFormed], and so does a [Decoder]
 //     given [WithUnmatched], [WithStrict], [WithMissing], [WithPresence],
-//     [WithStringText] or a positive [WithMaxDepth] inside the value it
-//     decodes; a target that only starts with those letters, such as
+//     [WithStringText], a positive [WithMaxDepth] or
+//     [WithDocumentNamespace] inside the value it decodes; a target that only starts with those letters, such as
 //     xml-stylesheet, is accepted.
-//   - Default namespace: `http://schemas.openehr.org/v1`.
+//   - Default namespace: `http://schemas.openehr.org/v1` ([NSDefault]),
+//     which the encoder writes. The decoder reads an element in it, in
+//     `http://schemas.openehr.org/v2` ([NSv2]), the namespace ITS-XML
+//     Release 2.0.0 declares, or in no namespace as an openEHR element, and
+//     refuses a value whose elements use both of the first two with
+//     [ErrNamespace]; [WithDocumentNamespace] reports which one a value
+//     uses.
 //   - `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"` is
 //     declared on the document root whenever any descendant carries
 //     `xsi:type`.
@@ -106,9 +112,9 @@
 //     and none of its values, wherever the decode reads the element or skips
 //     it as unmatched content. Inside a primitive element's text, which a
 //     decode given none of [WithUnmatched], [WithStrict], [WithMissing],
-//     [WithPresence], [WithStringText] and a positive [WithMaxDepth] reads
-//     past without looking at it, such a decode may accept it; a decode given
-//     one of them refuses it.
+//     [WithPresence], [WithStringText], a positive [WithMaxDepth] and
+//     [WithDocumentNamespace] reads past without looking at it, such a
+//     decode may accept it; a decode given one of them refuses it.
 //   - ISO 8601 dates/times/durations are passed through as element
 //     text content; the codec does not parse them.
 //   - Numeric magnitudes use IEEE 754 double-precision (same as
@@ -162,8 +168,8 @@
 //
 // Content the decode does not read is unmatched: an element or attribute
 // that names no attribute of the RM type its element decodes as; an
-// element in a namespace other than the openEHR one ([ErrNamespace]); text
-// other than XML whitespace directly inside an element whose content is
+// element in a namespace other than the two openEHR ones ([ErrNamespace]);
+// text other than XML whitespace directly inside an element whose content is
 // elements, such as an RM object's, a CDATA section included; the element
 // of a `Hash` of `Hash`es; a `Hash` entry whose key an earlier entry of
 // the member holds (see below); and a child element that repeats an earlier

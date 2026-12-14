@@ -270,12 +270,12 @@ func TestREQ111_ReaderRefusesADefinitionTypedAsASlotOrAConstraint(t *testing.T) 
 // mode, an element in the http://schemas.openehr.org/v2 namespace reads as
 // the element of that name in the http://schemas.openehr.org/v1 one, under
 // the default namespace and under a prefix, after a byte-order mark too, and
-// below a root in the v1 namespace, which the first decode reads without a
-// failure, skipping the elements in the v2 one.
+// below a root in the v1 namespace, which canonical XML refuses as a document
+// whose elements use both namespaces.
 //
-// Can-fail control: drop the v2 declaration fact from the facts that decide
-// on a second reading, and below a v1 root the rm_type_name and node_id of
-// the second element read as absent.
+// Can-fail control: drop the rebinding of the v2 namespace from tolerate,
+// and below a v1 root the second reading is refused as the first was, in
+// both modes.
 func TestREQ111_ReaderReadsTheNamespaceTheSchemasDeclare(t *testing.T) {
 	t.Parallel()
 	data := readerFixture(t, "namespace-v2.opt")
@@ -1581,8 +1581,10 @@ func TestREQ111_ReaderRefusesAnInfiniteIntegerBoundThatAdmitsNoInteger(t *testin
 
 // TestREQ111_CanonicalXMLKeepsNoneOfTheReadersReadings pins that a canxml
 // decode called directly reads the fixtures as written: it refuses the
-// shapes and values, and reads nothing of the definition in the namespace the
-// schemas declare or in another, and reads a definition of no class whole.
+// shapes and values, reads nothing of the definition in another namespace,
+// and reads a definition of no class whole. It reads the namespace the
+// schemas declare as canonical XML's, as REQ-056 has it, but refuses a
+// document whose elements use both, which the reader reads.
 func TestREQ111_CanonicalXMLKeepsNoneOfTheReadersReadings(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{
@@ -1595,12 +1597,15 @@ func TestREQ111_CanonicalXMLKeepsNoneOfTheReadersReadings(t *testing.T) {
 			t.Errorf("canxml.Unmarshal(%s) = nil, want the error the reader's readings lift", name)
 		}
 	}
-	var ot aom14.OperationalTemplate
-	if err := canxml.Unmarshal(readerFixture(t, "namespace-v2.opt"), &ot); err != nil {
-		t.Fatalf("canxml.Unmarshal(namespace-v2.opt): %v", err)
+	data := readerFixture(t, "namespace-v2.opt")
+	v1 := bytes.ReplaceAll(data, []byte(nsV2), []byte(nsV1))
+	if g, w := encoded(t, decoded(t, data)), encoded(t, decoded(t, v1)); g != w {
+		t.Errorf("canxml.Unmarshal(namespace-v2.opt) reads\n%s\nwant its v1 spelling\n%s", g, w)
 	}
-	if len(ot.Definition.Attributes) != 0 || ot.TemplateID.Value != "" {
-		t.Errorf("canxml.Unmarshal(namespace-v2.opt) read the foreign namespace: %d attributes, template id %q", len(ot.Definition.Attributes), ot.TemplateID.Value)
+	mixed := bytes.Replace(v1, []byte(`xmlns:oe="`+nsV1+`"`), []byte(`xmlns:oe="`+nsV2+`"`), 1)
+	var ot aom14.OperationalTemplate
+	if err := canxml.Unmarshal(mixed, &ot); !errors.Is(err, canxml.ErrNamespace) {
+		t.Errorf("canxml.Unmarshal(namespace-v2.opt below a v1 root) = %v, want an error wrapping canxml.ErrNamespace", err)
 	}
 	ot = aom14.OperationalTemplate{}
 	if err := canxml.Unmarshal(readerFixture(t, "definition-type.opt"), &ot); err != nil {

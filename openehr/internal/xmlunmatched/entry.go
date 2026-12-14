@@ -35,7 +35,7 @@ func DecodeEntry[V any](dec *xml.Decoder, start *xml.StartElement, attr string, 
 	if trackerOf(dec) == nil {
 		// The key attribute comes off before the value is read, so a repeat
 		// of it is refused here.
-		if err := checkRepeatedAttr(start); err != nil {
+		if err := checkUntracked(dec, start); err != nil {
 			return err
 		}
 	}

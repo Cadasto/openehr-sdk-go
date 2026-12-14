@@ -92,7 +92,8 @@ const inputBufferMax = 4 << 20
 //
 //   - an element in the http://schemas.openehr.org/v2 namespace, which the
 //     AM Release-1.4 schemas declare, as the element of that name in the
-//     http://schemas.openehr.org/v1 namespace canonical XML reads;
+//     http://schemas.openehr.org/v1 namespace canonical XML writes, in a
+//     document whose elements use both too, which canonical XML refuses;
 //   - a C_BOOLEAN whose true_valid or false_valid is absent or empty with
 //     that flag true;
 //   - a C_STRING list_open of white space only as an empty one, so false;

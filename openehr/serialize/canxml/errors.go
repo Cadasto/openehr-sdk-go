@@ -63,7 +63,7 @@ var ErrNotWellFormed = xmlunmatched.ErrNotWellFormed
 // an element or attribute that names no attribute of the RM type its
 // element decodes as, other than namespace declarations and attributes in
 // the XML Schema instance namespace (`xsi:type`, `xsi:schemaLocation`,
-// `xsi:nil`, …), an element in a namespace other than the openEHR one
+// `xsi:nil`, …), an element in a namespace other than the two openEHR ones
 // (see [ErrNamespace]), and text other than XML whitespace directly inside
 // an element whose content is elements. An element whose content this codec
 // does not model, a `Hash` whose values are `Hash`es,
@@ -76,9 +76,14 @@ var ErrNotWellFormed = xmlunmatched.ErrNotWellFormed
 // of its value or text.
 var ErrUnknownElement = xmlunmatched.ErrUnknownElement
 
-// ErrNamespace classifies an element in a namespace other than the openEHR
-// one, `http://schemas.openehr.org/v1`. An element in no namespace counts
-// as an openEHR element, since many producers declare no default namespace.
+// ErrNamespace classifies an element in a namespace other than the two
+// openEHR ones, [NSDefault] and [NSv2], and a value whose elements use both
+// of those. An element in no namespace counts as an openEHR element, since
+// many producers declare no default namespace, and mixes with either.
+//
+// A value whose elements use both openEHR namespaces is refused in every
+// mode, with a [DecodeError] that wraps this sentinel alone and names the
+// path of the first element in the second (see [WithDocumentNamespace]).
 //
 // A foreign element is unmatched content, even when its local name is that
 // of an RM attribute: the decode ignores it by default, [WithUnmatched]
@@ -89,8 +94,9 @@ var ErrUnknownElement = xmlunmatched.ErrUnknownElement
 //
 // The root element is exempt: the decode does not match it by name, since
 // the value the caller decodes into says what it decodes as, so its own
-// namespace is not checked. Its children are: an element that inherits a
-// foreign default namespace from the root is foreign.
+// namespace is not checked, but for the one openEHR namespace a value uses.
+// Its children are: an element that inherits a foreign default namespace
+// from the root is foreign.
 var ErrNamespace = xmlunmatched.ErrNamespace
 
 // ErrLimitExceeded is the sentinel for input past a limit of the decode. The

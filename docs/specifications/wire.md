@@ -414,8 +414,12 @@ Like that codec, it resolves types through the type registry (REQ-040) and does 
 Canonical XML applies to the same RM surface as canonical JSON: Composition, EHR_STATUS, Directory, Contribution, demographic resources, and the `Interval<T>` fields of the AOM 1.4 types; [clinical-modeling.md § REQ-176](clinical-modeling.md#req-176--adl-14-operational-template-model) adds the ADL 1.4 operational template.
 Polymorphic discrimination uses the `xsi:type` attribute (XML Schema Instance namespace), not the JSON `_type` property.
 Element names **MUST** be snake_case BMM names (same as canonical JSON keys), including the elements of an AOM 1.4 constraint interval (`occurrences`, `existence`, `cardinality.interval`, …), which the SDK holds as the abstract BASE `Interval<T>`.
-Decode **SHOULD** also read the Go-field spelling SDK v0.28.0 and earlier wrote for that abstract interval (`Lower`, `LowerIncluded`, `LowerUnbounded`, `Upper`, `UpperIncluded`, `UpperUnbounded`); the encoder **MUST NOT** write it, and no other class is tolerant.
+Decode **SHOULD** also read the Go-field spelling SDK v0.28.0 and earlier wrote for that abstract interval (`Lower`, `LowerIncluded`, `LowerUnbounded`, `Upper`, `UpperIncluded`, `UpperUnbounded`); the encoder **MUST NOT** write it.
+The one other spelling decode reads is ENTRY's `work_flow_id`, the name the `http://schemas.openehr.org/v1` ITS-XML schemas give `workflow_id`, which it reads as `workflow_id` in either openEHR namespace and the encoder never writes; a document that carries both holds a repeat of that single-valued member.
 The codec **MUST** carry its namespace declarations: the SDK writes the default namespace `http://schemas.openehr.org/v1`, and `xmlns:xsi` when `xsi:type` is present.
+Decode **MUST** read an element in `http://schemas.openehr.org/v1`, in `http://schemas.openehr.org/v2`, the namespace ITS-XML Release 2.0.0 declares, or in no namespace as an openEHR element.
+It **MUST** refuse, in every mode, a document whose elements use both of those two namespaces, with an error that wraps `canxml.ErrNamespace`, names the path of the first element in the second and carries no value of the input; an element in no namespace mixes with either.
+A decoder option reports which of the two namespaces a decoded document's elements use, or none.
 The vendored ITS-XML schemas ([`resources/its-xml/`](../../resources/its-xml/README.md)) declare `targetNamespace` `http://schemas.openehr.org/v2`, and the generator reads only the XML binding from them, such as child-element order, never their namespace, so a validator run against them refuses SDK output on its namespace before it checks that order.
 
 #### Element order

@@ -23,7 +23,8 @@ const NSXMI = "http://www.omg.org/XMI"
 // does not read; [WithMissing] reports the members the input leaves out, and
 // [WithPresence] those it sends without a value; [WithStringText] keeps the
 // text of a string member sent empty or as whitespace; [WithMaxDepth] refuses
-// an element nested too deep.
+// an element nested too deep; [WithDocumentNamespace] reports the openEHR
+// namespace the input uses.
 // [WithRelaxedTypeDispatch] names relaxed polymorphic dispatch; it is
 // accepted but not yet enforced, so dispatch stays strict.
 type DecoderOption func(*decoderConfig)
@@ -40,6 +41,9 @@ type decoderConfig struct {
 	stringText          bool
 	// observe is passed each token the decode reads (decodeopts.Observer).
 	observe func(xml.Token)
+	// namespace is passed the openEHR namespace of each value decoded
+	// ([WithDocumentNamespace]).
+	namespace func(ns string)
 }
 
 // newDecoderConfig applies opts in order, skipping a nil option.
@@ -63,7 +67,7 @@ func init() {
 	decodeopts.Register(func(opts any) decodeopts.Settings {
 		list, _ := opts.([]DecoderOption)
 		c := newDecoderConfig(list)
-		return decodeopts.Settings{Strict: c.strict, Reports: c.unmatched != nil || c.missing != nil || c.presence != nil, MaxDepth: c.maxDepth}
+		return decodeopts.Settings{Strict: c.strict, Reports: c.unmatched != nil || c.missing != nil || c.presence != nil || c.namespace != nil, MaxDepth: c.maxDepth}
 	})
 	decodeopts.RegisterObserver(func(fn func(xml.Token)) any {
 		return DecoderOption(func(c *decoderConfig) { c.observe = fn })
@@ -95,14 +99,15 @@ func (c decoderConfig) tracker() *xmlunmatched.Tracker {
 }
 
 // documentTracker returns the tracker [Unmarshal] decodes a document through:
-// c's tracker, or, under a depth limit or a token observer alone, one that
-// applies no policy and follows the elements for the limit and passes the
-// tokens to the observer. Such a tracker decodes a document as a decode with
-// no tracker does, in one pass: that decode names a primitive failure by its
-// path, and resolves a prefix declared around its attribute, by decoding the
-// document again through one.
+// c's tracker, or, under a depth limit, a token observer or a namespace
+// report alone, one that applies no policy and follows the elements for the
+// limit, passes the tokens to the observer and learns the namespace. Such a
+// tracker decodes a document as a decode with no tracker does, in one pass:
+// that decode names a primitive failure by its path, resolves a prefix
+// declared around its attribute, and holds the document to one openEHR
+// namespace, by decoding the document again through one.
 func (c decoderConfig) documentTracker() *xmlunmatched.Tracker {
-	if t := c.tracker(); t != nil || (c.maxDepth == 0 && c.observe == nil) {
+	if t := c.tracker(); t != nil || (c.maxDepth == 0 && c.observe == nil && c.namespace == nil) {
 		return t
 	}
 	t := xmlunmatched.NewTracker(nil, false)
@@ -116,7 +121,7 @@ func (c decoderConfig) documentTracker() *xmlunmatched.Tracker {
 // an element or attribute that names no attribute of the RM type its element
 // decodes as, other than namespace declarations and attributes in the XML
 // Schema instance namespace (`xsi:type`, `xsi:schemaLocation`, `xsi:nil`,
-// …); an element in a namespace other than the openEHR one (see
+// …); an element in a namespace other than the two openEHR ones (see
 // [ErrNamespace]), the root element aside; text other than XML whitespace
 // directly inside an element whose content is elements, such as an RM
 // object's, a CDATA section included; a child element that repeats an
@@ -219,6 +224,31 @@ func WithMaxDepth(n int) DecoderOption {
 	}
 }
 
+// WithDocumentNamespace passes fn, after each value the decode reads without
+// a failure, the openEHR namespace that value's elements use: [NSDefault],
+// [NSv2], or "" when none of them is in either, an input whose elements are
+// in no namespace among them. fn runs once per value, on the caller's
+// goroutine, once for the document [Unmarshal] decodes and once for each
+// value a [Decoder] decodes; it does not run for a decode that fails.
+//
+// The decoder reads an element in [NSDefault], in [NSv2] or in no namespace
+// as an openEHR element. The elements of one value use one of those two
+// namespaces at most: a value whose elements use both is refused in every
+// mode, with a [DecodeError] on its own that wraps [ErrNamespace] and names
+// the path of the first element in the second, in the form [WithUnmatched]
+// uses, with no more than eight segments at each end, as for [WithMaxDepth],
+// and none of its content. An element in no namespace mixes with either. A
+// [Decoder] that refuses a
+// value so returns the same refusal from every later Decode, since its stream
+// stands inside that value.
+//
+// A nil fn is the same as leaving the option out. Learning the namespace
+// costs the decode what [WithMaxDepth] costs it: it follows the elements it
+// reads.
+func WithDocumentNamespace(fn func(ns string)) DecoderOption {
+	return func(c *decoderConfig) { c.namespace = fn }
+}
+
 // WithRelaxedTypeDispatch toggles the polymorphic-dispatch policy
 // for abstract slots from strict (the default: missing `xsi:type` at a
 // polymorphic site is an error) to relaxed (missing `xsi:type` is
@@ -264,7 +294,8 @@ type Decoder struct {
 	// a value a second time, to resolve a prefix or to name an element nested
 	// past encoding/xml's depth limit: it reads the rest of the stream through
 	// scope. nil until then. For a decoder given none of them but
-	// [WithMaxDepth], scope is there from the start.
+	// [WithMaxDepth] or [WithDocumentNamespace], scope is there from the
+	// start.
 	scope *xmlunmatched.Scope
 }
 
@@ -284,11 +315,11 @@ func NewDecoder(r io.Reader, opts ...DecoderOption) *Decoder {
 	if t := cfg.tracker(); t != nil {
 		return &Decoder{dec: t.NewDecoder(r), cfg: cfg, trk: t}
 	}
-	if cfg.maxDepth > 0 || cfg.observe != nil {
-		// The limit needs the decode to follow the elements it reads, and an
-		// observer the tokens it reads. A scope does both and applies no
-		// policy, so a value decodes in one pass, and a primitive failure is
-		// named as a decoder given no option names it.
+	if cfg.maxDepth > 0 || cfg.observe != nil || cfg.namespace != nil {
+		// The limit and the namespace report need the decode to follow the
+		// elements it reads, and an observer the tokens it reads. A scope does
+		// all three and applies no policy, so a value decodes in one pass, and
+		// a primitive failure is named as a decoder given no option names it.
 		s := new(xmlunmatched.Scope)
 		s.LimitDepth(cfg.maxDepth)
 		s.ObserveTokens(cfg.observe)
@@ -502,14 +533,16 @@ func (f failedReader) Read([]byte) (int, error) { return 0, f.err }
 //
 // A prefixed `xsi:type` is resolved against the namespace declarations in
 // scope where the attribute stands (see [XSITypeOf]). A Decoder given any of
-// those options, or [WithMaxDepth], keeps every declaration in scope as it
-// reads. One given none reads an element's own declarations as it goes; when
+// those options, [WithMaxDepth] or [WithDocumentNamespace], keeps every
+// declaration in scope as it reads. One given none reads an element's own declarations as it goes; when
 // a prefix is declared on an element around the attribute, Decode decodes the
 // value a second time, from where the call began, through a reader that keeps
 // every declaration in scope, into v as the first decode left it, so v keeps
 // what the value leaves out, as after one decode. The Decoder then reads the rest of the stream through that reader. It does the same
 // when the value nests deeper than encoding/xml decodes, 10 000 elements, to
-// name the element refused by its path (see [WithMaxDepth]). To read the value
+// name the element refused by its path (see [WithMaxDepth]), and at the
+// value's first element in [NSv2], to hold the value to one openEHR namespace
+// (see [WithDocumentNamespace]). To read the value
 // again, a Decoder whose reader is an io.ByteReader and an io.Seeker, such as
 // a *bytes.Reader, seeks the reader back to where the value began, and a seek
 // that fails is the error Decode returns; a Decoder over any other reader
@@ -524,7 +557,8 @@ func (f failedReader) Read([]byte) (int, error) { return 0, f.err }
 // whole document, is the call that holds it to one root element and checks
 // what comes before and after it. Inside the value, a Decoder given
 // [WithUnmatched], [WithStrict], [WithMissing], [WithPresence],
-// [WithStringText] or a positive [WithMaxDepth] refuses a processing
+// [WithStringText], a positive [WithMaxDepth] or [WithDocumentNamespace]
+// refuses a processing
 // instruction whose target is xml, which XML reserves for the declaration at
 // the start of a document, and a `<!…>` markup declaration, which XML allows
 // only before the root element, with an error that wraps [ErrInvalidShape]
@@ -532,16 +566,24 @@ func (f failedReader) Read([]byte) (int, error) { return 0, f.err }
 func (d *Decoder) Decode(v any) error {
 	switch {
 	case d.trk != nil:
-		return d.trk.Decode(d.dec, v)
+		err := d.trk.Decode(d.dec, v)
+		if err == nil && d.cfg.namespace != nil {
+			d.cfg.namespace(d.trk.Namespace())
+		}
+		return err
 	case d.scope != nil:
-		return d.scope.Decode(d.dec, v)
+		err := d.scope.Decode(d.dec, v)
+		if err == nil && d.cfg.namespace != nil {
+			d.cfg.namespace(d.scope.Namespace())
+		}
+		return err
 	}
 	start := d.dec.InputOffset()
 	if d.rec != nil {
 		d.rec.from(start)
 	}
 	err := d.dec.Decode(v)
-	if !xmlunmatched.IsUnresolvedPrefix(err) && !xmlunmatched.IsXMLDepthError(err) {
+	if !xmlunmatched.IsUnresolvedPrefix(err) && !xmlunmatched.IsXMLDepthError(err) && !xmlunmatched.IsUnscopedNamespace(err) {
 		return err
 	}
 	src, err := d.rewind(start)
@@ -636,6 +678,12 @@ func (d *Decoder) RelaxedTypeDispatch() bool { return d.cfg.relaxedTypeDispatch 
 // first decode left it, so v keeps what the document leaves out, as after one
 // decode. Only a document with such a value pays for the second decode.
 //
+// The elements of the document use one openEHR namespace at most, [NSDefault]
+// or [NSv2]: a document whose elements use both is refused in every mode (see
+// [WithDocumentNamespace]). Given no option, Unmarshal decodes data a second
+// time, through a decoder that follows the elements, once it meets an element
+// in [NSv2].
+//
 // Content the decode does not read is ignored by default. [WithUnmatched]
 // reports each such item and [WithStrict] refuses the first, wrapping
 // [ErrUnknownElement]. A mandatory member the input leaves out is decoded
@@ -646,7 +694,15 @@ func (d *Decoder) RelaxedTypeDispatch() bool { return d.cfg.relaxedTypeDispatch 
 // elements, the same way; given no option, Unmarshal finds the path of such
 // an element by decoding data a second time.
 func Unmarshal(data []byte, v any, opts ...DecoderOption) error {
-	return xmlunmatched.Unmarshal(data, v, newDecoderConfig(opts).documentTracker())
+	c := newDecoderConfig(opts)
+	t := c.documentTracker()
+	if err := xmlunmatched.Unmarshal(data, v, t); err != nil {
+		return err
+	}
+	if c.namespace != nil {
+		c.namespace(t.Namespace())
+	}
+	return nil
 }
 
 // XSITypeOf scans a start element's attribute list and returns the
