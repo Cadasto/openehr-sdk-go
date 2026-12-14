@@ -26,8 +26,8 @@ import (
 // reading of [tolerate] can lift: the text of a value, a type a slot cannot
 // dispatch, which only the default mode reads but inside a C_DV_QUANTITY,
 // whose assumed value every mode reads as absent where the model cannot hold
-// it, or an element in the namespace the AM Release-1.4 schemas declare,
-// which a strict decode refuses. A type a slot cannot dispatch covers a
+// it, or an element in a namespace canonical XML refuses, such as one in a
+// document whose elements use both openEHR namespaces. A type a slot cannot dispatch covers a
 // <children> of a primitive or an attribute class and an <item> of a class
 // the default mode unwraps (isUnwrapClass); the text of a value covers a real
 // number canonical XML does not read and an integer bound written as a
