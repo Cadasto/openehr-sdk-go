@@ -45,12 +45,13 @@
 //     [WithDocumentNamespace] inside the value it decodes; a target that only starts with those letters, such as
 //     xml-stylesheet, is accepted.
 //   - Default namespace: `http://schemas.openehr.org/v1` ([NSDefault]),
-//     which the encoder writes. The decoder reads an element in it, in
+//     which the encoder writes unless [WithNamespace] asks for
 //     `http://schemas.openehr.org/v2` ([NSv2]), the namespace ITS-XML
-//     Release 2.0.0 declares, or in no namespace as an openEHR element, and
-//     refuses a value whose elements use both of the first two with
-//     [ErrNamespace]; [WithDocumentNamespace] reports which one a value
-//     uses.
+//     Release 2.0.0 declares; the two documents differ only in that
+//     declaration on the root. The decoder reads an element in either, or
+//     in no namespace, as an openEHR element, and refuses a value whose
+//     elements use both openEHR namespaces with [ErrNamespace];
+//     [WithDocumentNamespace] reports which one a value uses.
 //   - `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"` is
 //     declared on the document root whenever any descendant carries
 //     `xsi:type`.

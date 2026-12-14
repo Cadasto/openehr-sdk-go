@@ -690,6 +690,7 @@ requirements:
       - openehr/serialize/canxml/max_depth_test.go
       - openehr/serialize/canxml/missing_test.go
       - openehr/serialize/canxml/names_test.go
+      - openehr/serialize/canxml/namespace_encode_test.go
       - openehr/serialize/canxml/namespace_v2_test.go
       - openehr/serialize/canxml/nil_argument_test.go
       - openehr/serialize/canxml/not_well_formed_test.go
