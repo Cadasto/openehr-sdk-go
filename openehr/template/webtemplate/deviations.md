@@ -12,9 +12,13 @@ Conformance is **structural, not byte-exact**. PROBE-075 (`TestStructuralParity`
 `id`, `rmType`, `nodeId`, `aqlPath`, `min`/`max`, and each input's `suffix`/`type`
 extended with coded/ordinal list values and ordinals, a careflow step's
 `currentStates`, `listOpen`, `terminology`, temporal validation patterns, and
-numeric validation ranges — against **three** vendored references: `constrain_test` **104/104** (exact, node and input), `Corona_Anamnese`
+numeric validation ranges — against **four** vendored references: `constrain_test` **104/104** (exact, node and input), `Corona_Anamnese`
 **230/230** and `GECCO_Diagnose` **34/34** (exact structurally; their documented
-input, `min` and `rmType` deltas are pinned by count below). A fourth, the
+input, `min` and `rmType` deltas are pinned by count below), and `language_test`
+**45/45** (exact, node and input), the reference's own multi-language test template,
+on which `TestREQ106LanguageParity` also compares `languages` as a set and every
+node's `localizedNames` and `localizedDescriptions` and every list item's
+`localizedLabels` per language (below, `localizedName` / localized maps). A fifth, the
 reference's `test_all_types` golden, is compared on two subtrees: its ACTION
 (`TestREQ106ActionParity`), with each delta named and pinned by category below,
 and its EVALUATION's `choice` ELEMENT, whose value admits two types, exactly
@@ -88,11 +92,17 @@ in this builder's spelling (§ Duplicate sibling ids).
   `instruction_details/activity_id` (STRING) and `…/instruction_id`
   (LOCATABLE_REF) under its ACTION; the builder models neither. Pinned by name in
   `TestREQ106ActionParity` (2 nodes).
-- **`localizedName` / localized maps** — emitted for the compiled template's single
-  document language only. The compiled bridge resolves every language to the
-  document-language term, so no per-language override options are offered — they
-  would relabel text without retranslating it; the reference's exact language
-  packaging may differ.
+- **`localizedName` / localized maps** — `languages` lists the document language and
+  the other languages of the template's description, each once, where the
+  reference lists the same set in no fixed order. A node's localized names and
+  descriptions hold, in each other language, the term its archetype's ontology gives
+  its node id there; a language with no such term gets no entry, where the reference
+  writes `""` for a missing description. A name the template pins by a local code
+  takes that code's term in each language, as the reference takes the code's
+  labels; one pinned as text, or by an openEHR terminology code, has an entry in the
+  document language only. On `language_test` every node's maps match the
+  reference's (pinned by `TestREQ106LanguageParity`); that template pins no name, so
+  `TestREQ106PinnedNameInOtherLanguages` pins the three pinned-name cases.
 - **Sibling `id` disambiguation** — **RESOLVED** (REQ-111). Kept here
   because the mechanism is the reference contract three other entries refer to, and
   because two of its early readings were wrong in ways worth not repeating.
@@ -307,8 +317,18 @@ in this builder's spelling (§ Duplicate sibling ids).
   the reference reads them (node names and descriptions are read the same way, and a local
   code that archetype does not define is left out of a coded list, as the reference leaves it
   out, even where an enclosing archetype defines it), but is **empty for external-terminology codes**
-  (e.g. `openehr::433`), and `localizedLabels` / `localizedDescriptions` / per-item
-  `termBindings` are not emitted.
+  (e.g. `openehr::433`). A local code's entry carries `localizedLabels`, the code's
+  term in each language that has one, the document language included, where the
+  template is written in more than one language; a template in one language gives
+  none, so its output is as it was. Not emitted: `localizedLabels` for
+  external-terminology codes and for DV_QUANTITY units, item
+  `localizedDescriptions`, and per-item `termBindings`. On `language_test` that
+  leaves 12 list items whose labels differ, pinned by name in
+  `TestREQ106LanguageParity`: the openEHR terminology codes `category` 433 and
+  `math_function` 146, which the reference labels in each language its terminology
+  has a rubric in and with `""` in the others (its own test accepts both), and the
+  10 DV_QUANTITY units, which it labels with their display symbol in every language
+  (`mmHg` for `mm[Hg]`, `°` for `deg`).
 - **`terminology`** — emitted for external bindings only (e.g. `openehr`). The
   archetype-internal `local` value is omitted, mirroring the reference (pinned by
   `TestInputParity`), which itself writes it on one input: the merged ACTION
@@ -323,7 +343,7 @@ in this builder's spelling (§ Duplicate sibling ids).
   `terminology:code24?subset=x` gives `code24?subset=x` and `code24`, and a URI of
   another scheme, such as `http://snomed.info/sct`, gives `//snomed.info/sct` and no
   `terminology`. A code phrase that names a terminology keeps it here, where the
-  reference writes the URI's. None of the three vendored references holds a
+  reference writes the URI's. None of the four vendored references holds a
   `C_CODE_REFERENCE`, so `TestInputParity` does not meet this; the cases are pinned by
   `TestCodedTextInput_REQ106_REQ103_ReferenceSetTerminology`.
 - **`listOpen`** — emitted (`true`) for an open coded list: an empty constraint list, or

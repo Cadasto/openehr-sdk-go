@@ -2498,7 +2498,7 @@ func Build(c *templatecompile.Compiled, opts ...Option) (*WebTemplate, error)
 // Marshal is Build followed by deterministic JSON encoding.
 func Marshal(c *templatecompile.Compiled, opts ...Option) ([]byte, error)
 
-type Option func(*config) // reserved: takes no options yet (single-language compiled input; fixed schema version)
+type Option func(*config) // reserved: takes no options yet (languages read from the compiled input; fixed schema version)
 ```
 
 `Build` returns the typed tree; `Marshal` is the common path.
@@ -2510,6 +2510,13 @@ A nil or empty compiled input, or an unresolvable default language, **MUST** ret
 The exported root **MUST** carry `templateId`, `version` (the string `"2.3"`), `defaultLanguage`, `languages`, and a `tree` of nodes.
 Each node **MUST** carry `id`, `rmType`, `min`, `max` (with `-1` denoting unbounded), and `aqlPath`; and where the compiled template supplies them, `name` / localized names, `nodeId`, `inputs`, and `children`.
 A node with a `nodeId` takes its `name` and localized names from the template-level name its template pins on it, where it pins one, else from its archetype term ([§ Node names and name predicates](#node-names-and-name-predicates)).
+`languages` lists the languages the compiled template is written in: its document language, which is `defaultLanguage`, and the other languages of its description.
+Each localized map holds an entry for each of those languages that has a text:
+
+- a node's localized names and descriptions in another language are the term its nearest enclosing archetype root's archetype gives its node id in that language;
+- a name the template pins by a local code takes that code's term in each other language, and a name pinned as text, or by an openEHR terminology code, has no other-language entry;
+- a list item of a local code, from a `DV_CODED_TEXT` or a `DV_ORDINAL`, carries `localizedLabels` with the code's term in each language, the document language included, where the template is written in more than one;
+- a language whose term is missing gets no entry, rather than the document language's text.
 A node below the root whose constraint carries no node id, such as the COMPOSITION's `category` and `context`, takes the name of the RM attribute that holds it as its `name` and localized name, and carries no localized names, as the reference names it.
 An in-context leaf, and the merged `ism_transition` node with its leaves, keep the names the reference gives them, as the `test_all_types` golden shows.
 JSON field names are camelCase.
@@ -2597,9 +2604,9 @@ Datatypes outside this subset (e.g. `DV_MULTIMEDIA`, `DV_PARSABLE`, `DV_IDENTIFI
 Conformance against the reference is **structural, not byte-exact**: PROBE-075 compares the SDK output to the vendored EHRbase fixture on the surface its entry names, and on each input's coded and ordinal list values, a careflow step's `currentStates`, `listOpen`, `terminology`, temporal validation patterns and numeric validation ranges as well.
 Any structural difference on that pinned surface is a failure; the following categories of divergence are **permitted deviations**, which PROBE-075 does not count as failures:
 
-1. **Field-level presentation** — JSON field ordering, absent optional fields, and localized-string packaging (`localizedName` / localized maps emitted for the compiled template's single document language only).
+1. **Field-level presentation** — JSON field ordering, absent optional fields, and localized-string packaging (`localizedName` / localized maps: an entry is left out where the template gives no text in that language, where the reference may write `""`).
 2. **Reference-only node metadata** — `termBindings`, `annotations`, and the `inContext` flag on synthesized RM-attribute leaves.
-3. **Input-content omissions** — `defaultValue`; DV_DURATION per-field ranges; DV_QUANTITY `precision`; per-unit and multi-unit magnitude validation; list `label` for external-terminology codes; `localizedLabels` and per-item `termBindings`.
+3. **Input-content omissions** — `defaultValue`; DV_DURATION per-field ranges; DV_QUANTITY `precision`; per-unit and multi-unit magnitude validation; list `label` for external-terminology codes; `localizedLabels` for external-terminology codes, for `DV_QUANTITY` units, and for every list item of a template written in one language; item `localizedDescriptions`; per-item `termBindings`.
 4. **Local terminology** — `terminology` is emitted only for external bindings (e.g. `openehr`); the archetype-internal `local` value is omitted, mirroring the reference everywhere but on the merged ACTION `careflow_step` input, where the reference writes it.
 5. **Fixture-outlier `min` on in-context leaves** — where a vendored golden marks synthesized RM-attribute leaves `min=1` and the OPT constrains no `existence`, the export **MAY** emit `min=0`.
 6. **Reference-set terminology** — for a `C_CODE_REFERENCE`, `terminology` is the one `constraints.CodePhraseWithTerminologyOf` reads ([§ REQ-103](#req-103--primitive-constraint-introspection)), `LOINC(2.73)` for `terminology:LOINC/2.73`.
