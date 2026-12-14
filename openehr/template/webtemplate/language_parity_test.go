@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cadasto/openehr-sdk-go/openehr/template/webtemplate"
@@ -307,5 +308,65 @@ func TestREQ106MissingTranslationHasNoEntry(t *testing.T) {
 	})
 	if seen == 0 {
 		t.Fatal("no node with nodeId at0033")
+	}
+}
+
+// TestREQ106ExternalOrdinalSymbolHasNoLocalizedLabels — REQ-106. Only a list
+// item of a local code carries localizedLabels. The constrain_test OPT is
+// given a second language, so its local ordinal symbols carry them, and
+// the first ordinal's first symbol, the local at0010, is moved to the
+// openEHR terminology: that item carries none, although the archetype
+// still defines a term at0010.
+func TestREQ106ExternalOrdinalSymbolHasNoLocalizedLabels(t *testing.T) {
+	raw := readFile(t, referenceDir+"/constrain_test.opt")
+	const details = `        <details>
+            <language>
+                <terminology_id>
+                    <value>ISO_639-1</value>
+                </terminology_id>
+                <code_string>en</code_string>
+            </language>
+            <purpose>Not Specified</purpose>
+        </details>
+`
+	if bytes.Count(raw, []byte(details)) != 1 {
+		t.Fatal("the constrain_test OPT does not hold its en details item once")
+	}
+	raw = bytes.Replace(raw, []byte(details), []byte(details+strings.Replace(details, ">en<", ">de<", 1)), 1)
+	ordinal := bytes.Index(raw, []byte(`<children xsi:type="C_DV_ORDINAL">`))
+	symbol := `<value>local</value>
+                                                                    </terminology_id>
+                                                                    <code_string>at0010</code_string>`
+	at := bytes.Index(raw[ordinal:], []byte(symbol))
+	if ordinal < 0 || at < 0 {
+		t.Fatal("the constrain_test OPT holds no C_DV_ORDINAL with the local symbol at0010")
+	}
+	at += ordinal
+	raw = slices.Concat(raw[:at], []byte(strings.Replace(symbol, "local", "openehr", 1)), raw[at+len(symbol):])
+
+	wt := buildOPT(t, raw)
+	var external, local int
+	walkOurTree(wt.Tree, func(n *webtemplate.Node) {
+		for _, in := range n.Inputs {
+			for _, item := range in.List {
+				if item.Ordinal == nil {
+					continue
+				}
+				if item.LocalizedLabels == nil {
+					external++
+					if item.Value != "at0010" {
+						t.Errorf("%s: ordinal item %s has no localizedLabels, want them on every local symbol", n.AQLPath, item.Value)
+					}
+					continue
+				}
+				local++
+			}
+		}
+	})
+	if external != 1 {
+		t.Errorf("%d ordinal items without localizedLabels, want 1, the openEHR symbol at0010", external)
+	}
+	if local == 0 {
+		t.Error("no ordinal item carries localizedLabels; the second language did not take")
 	}
 }

@@ -120,12 +120,18 @@ func quantityInputs(v *templatecompile.CompiledNode) []Input {
 }
 
 // ordinalInputs emits the single CODED_TEXT input carrying the ordinal list,
-// each entry with its symbol's labels in the template's languages
-// ([listItem]).
+// each entry of a local symbol with its labels in the template's languages
+// ([listItem]). A symbol of another terminology gets none, as a coded text's
+// external code gets none, even where the archetype defines a term under its
+// code string.
 func ordinalInputs(v *templatecompile.CompiledNode, cfg *config) []Input {
 	in := Input{Type: "CODED_TEXT"}
 	for _, sym := range constraintOf[constraints.CDvOrdinal](v).Values {
-		item, _ := listItem(v, sym.Symbol.CodeString, cfg)
+		labels := cfg
+		if sym.Symbol.Terminology != localTerminology {
+			labels = nil
+		}
+		item, _ := listItem(v, sym.Symbol.CodeString, labels)
 		ordinal := sym.Value
 		item.Ordinal = &ordinal
 		in.List = append(in.List, item)
