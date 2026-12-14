@@ -1,6 +1,6 @@
 ---
 kind: plan
-harvested_through: 2026-12-13T23:17:13Z
+harvested_through: 2026-12-14T14:33:30Z
 ---
 # Backlog
 
@@ -20,6 +20,10 @@ Code in internal/templatecompile and openehr/serialize/simplified where a compil
 ## Builder: a positional path to the Nth list item (REQ-101, REQ-107)
 Code in openehr/composition, openehr/instance and internal/templateinstance/builderseed, where Set refuses a positional segment it cannot route to the item the skeleton built for it. Lane: full (REQ-101 first). Size: M.
 - openehr/composition/builder.go:552 · Set refuses with ErrInvalidPath a positional [@N] segment whose list the template gives more than one allowed child, or which the template prohibits, because the skeleton's list order does not follow the template's child order (planMembers skips slots, ownMemberSkipped, max(lower,1) members, the cap, top-ups at the end) and PARTICIPATION, LINK or CODE_PHRASE items carry no node id; routing [@N] to its own item needs the generator to record each list's member plan for the builder; no corpus template has such a list · from: fix/builder-paths-canxml-type
+
+## Decode reports: a tolerated spelling named by its member (REQ-056)
+Code in openehr/internal/xmlunmatched and the generator's class tables, so canonical XML's presence and missing reports name `workflow_id` and the BASE Interval members, not the old spellings a document wrote. Lane: maintenance. Size: S.
+- openehr/internal/xmlunmatched/missing.go:219 · WithPresence names a nilled work_flow_id (and a legacy Interval spelling) by the element name as written, not by the member it decodes into; naming the member needs alias data in Class. · from: #551
 
 ## Failures a caller sees: typed errors, readable reasons and reads that need no decode (REQ-173, REQ-130, REQ-093, REQ-177, REQ-059)
 Code in openehr/client/ehr, openehr/client/definition and transport/ where a call fails in a form the caller cannot act on, or succeeds where it should fail: a write leaf's body-encode failure is untyped, a submission refusal's Error() loses its reason, Client.Do's network failure carries net/http's cause, a Web Template read returns whatever body the server sent, and an item-tag read fails when the SDK cannot decode the resource it only needs the headers of. Lane: maintenance. Size: S each.
