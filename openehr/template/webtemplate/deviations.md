@@ -94,7 +94,9 @@ in this builder's spelling (§ Duplicate sibling ids).
   `TestREQ106ActionParity` (2 nodes).
 - **`localizedName` / localized maps** — `languages` lists the document language and
   the other languages of the template's description, each once, where the
-  reference lists the same set in no fixed order. A node's localized names and
+  reference lists the description's languages in no fixed order; the two differ
+  only when the description has no item in the document language, which the
+  reference then leaves out of `languages`. A node's localized names and
   descriptions hold, in each other language, the term its archetype's ontology gives
   its node id there; a language with no such term gets no entry, where the reference
   writes `""` for a missing description. A name the template pins by a local code
