@@ -334,11 +334,14 @@ func TestREQ106ExternalOrdinalSymbolHasNoLocalizedLabels(t *testing.T) {
 	}
 	raw = bytes.Replace(raw, []byte(details), []byte(details+strings.Replace(details, ">en<", ">de<", 1)), 1)
 	ordinal := bytes.Index(raw, []byte(`<children xsi:type="C_DV_ORDINAL">`))
+	if ordinal < 0 {
+		t.Fatal("the constrain_test OPT holds no C_DV_ORDINAL")
+	}
 	symbol := `<value>local</value>
                                                                     </terminology_id>
                                                                     <code_string>at0010</code_string>`
 	at := bytes.Index(raw[ordinal:], []byte(symbol))
-	if ordinal < 0 || at < 0 {
+	if at < 0 {
 		t.Fatal("the constrain_test OPT holds no C_DV_ORDINAL with the local symbol at0010")
 	}
 	at += ordinal
