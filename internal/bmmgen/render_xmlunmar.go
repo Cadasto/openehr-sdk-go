@@ -290,6 +290,10 @@ func renderUnmarshalXML(plan *Plan, pc *PlannedClass, fields []emittedField) (st
 		b.WriteString("//\n")
 		b.WriteString(legacyIntervalXMLDoc)
 	}
+	if slices.ContainsFunc(fields, func(ef emittedField) bool { return ef.Prop.PropertyName() == propWorkflowID }) {
+		b.WriteString("//\n")
+		b.WriteString(workflowAliasXMLDoc)
+	}
 	if flagged {
 		b.WriteString("//\n")
 		b.WriteString(intervalFlagDecodeDoc())
@@ -350,6 +354,32 @@ func renderUnmarshalXML(plan *Plan, pc *PlannedClass, fields []emittedField) (st
 	b.WriteString("\t}\n")   // close for
 	b.WriteString("}\n")
 	return b.String(), nil
+}
+
+// propWorkflowID is ENTRY's workflow_id, and workflowIDAlias the element name
+// the ITS-XML schemas of the http://schemas.openehr.org/v1 namespace give it.
+const (
+	propWorkflowID  = "workflow_id"
+	workflowIDAlias = "work_flow_id"
+)
+
+// workflowAliasXMLDoc is the part of an ENTRY subclass's UnmarshalXML doc
+// comment that explains the other element name it reads for workflow_id.
+const workflowAliasXMLDoc = "// The method also reads a work_flow_id element, the name the ITS-XML schemas\n" +
+	"// of the http://schemas.openehr.org/v1 namespace give workflow_id, as\n" +
+	"// workflow_id. The encoder writes workflow_id only.\n"
+
+// withWorkflowAlias adds work_flow_id to the case label of the UnmarshalXML
+// branch of ENTRY's workflow_id, so the decoder reads both spellings into the
+// one member, the second of them a repeat of it. It is the one element name
+// the decoder reads beside a member's own, but for the BASE Interval names
+// [withLegacyElementName] adds; every other case comes back unchanged.
+func withWorkflowAlias(caseBody, prop string) string {
+	if prop != propWorkflowID {
+		return caseBody
+	}
+	old := fmt.Sprintf("\t\t\tcase %q:\n", prop)
+	return strings.Replace(caseBody, old, fmt.Sprintf("\t\t\tcase %q, %q:\n", prop, workflowIDAlias), 1)
 }
 
 // xmlCaseContext is what the cases of a class's UnmarshalXML read beside the
@@ -419,6 +449,7 @@ func renderUnmarshalXMLCases(plan *Plan, pc *PlannedClass, sc *bmm.SimpleClass, 
 		if c.legacy {
 			caseBody = withLegacyElementName(caseBody, ef.Prop.PropertyName())
 		}
+		caseBody = withWorkflowAlias(caseBody, ef.Prop.PropertyName())
 		b.WriteString(caseBody)
 	}
 	return b.String(), lists, nil
