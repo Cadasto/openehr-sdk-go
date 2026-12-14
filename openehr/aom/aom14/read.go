@@ -90,10 +90,12 @@ const inputBufferMax = 4 << 20
 // allow. The reader reads them in a weaker form, some in every mode and the
 // rest in the default mode alone. In every mode it reads:
 //
-//   - an element in the http://schemas.openehr.org/v2 namespace, which the
-//     AM Release-1.4 schemas declare, as the element of that name in the
-//     http://schemas.openehr.org/v1 namespace canonical XML writes, in a
-//     document whose elements use both too, which canonical XML refuses;
+//   - a document that declares both the http://schemas.openehr.org/v1
+//     namespace and the http://schemas.openehr.org/v2 one, such as one whose
+//     elements use both, which canonical XML refuses, with each element in
+//     the v2 namespace as the element of that name in the v1 one, so that
+//     [canxml.WithDocumentNamespace] reports [canxml.NSDefault] for a
+//     document whose elements use both;
 //   - a C_BOOLEAN whose true_valid or false_valid is absent or empty with
 //     that flag true;
 //   - a C_STRING list_open of white space only as an empty one, so false;
@@ -119,8 +121,9 @@ const inputBufferMax = 4 << 20
 //
 // Without [canxml.WithStrict] it also reads an element in a namespace other
 // than none and those two, the root and the XML Schema instance one among
-// them, as the element of that name in the http://schemas.openehr.org/v1
-// namespace, matching it by its local name: under another default
+// them, as the element of that name in the document's openEHR namespace, the
+// v2 one in a document that declares it and not the v1 one, and the v1 one
+// otherwise, matching it by its local name: under another default
 // namespace, under a prefix bound to another namespace, the xsi of the
 // xsi:type attributes among them, under the xml prefix, and under a prefix
 // no declaration binds, which encoding/xml reads as a namespace of that
