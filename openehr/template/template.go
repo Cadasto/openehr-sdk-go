@@ -145,9 +145,10 @@ func (c Cardinality) IsValid() bool {
 
 // ArchetypeTerm is one <term_definitions code="...">...<items
 // id="...">value</items></term_definitions> record from an
-// archetype root. Items are open-keyed by id (typical keys: "text",
-// "description", "comment"). The OPT carries a single canonical
-// language per document; multi-language ontology is not supported yet.
+// archetype root, in the template's own language. Items are open-keyed
+// by id (typical keys: "text", "description", "comment"). The terms in
+// the template's other languages come from its ontologies; a compiled
+// template reads them by language.
 type ArchetypeTerm struct {
 	// Code is the at-code this definition applies to (e.g. "at0000").
 	Code string
