@@ -48,7 +48,10 @@ import (
 // An untracked one sees only those its element declares itself; when an
 // `xsi:type` needs another ([UnresolvedPrefix]), it decodes data a second
 // time, through a decoder that sees them all, so that only a document with
-// such a value pays for the second decode. The second decode reads into v as
+// such a value pays for the second decode. It does the same at its first
+// element in [NSOpenEHRv2] ([IsUnscopedNamespace]), so that the second decode
+// holds the document to one openEHR namespace (see "One openEHR namespace" in
+// the package documentation). The second decode reads into v as
 // the first left it: each member it decodes replaces what v held, a list from
 // its first item, so v keeps what the document leaves out, as after one
 // decode.
@@ -60,7 +63,7 @@ func Unmarshal(data []byte, v any, t *Tracker) error {
 	if t == nil {
 		dec := xml.NewDecoder(bytes.NewReader(data))
 		if err := dec.Decode(v); err != nil {
-			if IsPrimitiveFailure(err) || IsUnresolvedPrefix(err) || IsXMLDepthError(err) {
+			if IsPrimitiveFailure(err) || IsUnresolvedPrefix(err) || IsXMLDepthError(err) || IsUnscopedNamespace(err) {
 				return decodeAgain(data, v, err)
 			}
 			return err
@@ -85,8 +88,9 @@ func Unmarshal(data []byte, v any, t *Tracker) error {
 
 // decodeAgain decodes data into v once more after an untracked decode failed
 // with err: a primitive failure that names the element alone, an `xsi:type`
-// whose prefix the decode could not resolve, or encoding/xml's refusal of an
-// element nested past its own depth limit, which names no element; or after
+// whose prefix the decode could not resolve, encoding/xml's refusal of an
+// element nested past its own depth limit, which names no element, or the
+// refusal of an element in [NSOpenEHRv2] ([IsUnscopedNamespace]); or after
 // one that succeeded on data that may hold a processing instruction whose
 // target is xml or a markup declaration inside its root, when err is nil.
 // The second decode reads through a tracker that follows the open elements
@@ -96,7 +100,9 @@ func Unmarshal(data []byte, v any, t *Tracker) error {
 // primitive failure fails again at the same element, named by its path from
 // the root of the value, and so does a depth refusal, since a tracked decode
 // refuses every element an untracked one hands to encoding/xml past its
-// limit, a primitive element too ([Tracker.decodeText]). A prefix resolves,
+// limit, a primitive element too ([Tracker.decodeText]). A document whose
+// elements use both openEHR namespaces is refused at the first element in
+// the second. A prefix resolves,
 // and the decode reads on to the end, as it does past a processing
 // instruction or a declaration it finds to be no such one, or refuses one
 // that is. It returns what the second decode returns, or err should a

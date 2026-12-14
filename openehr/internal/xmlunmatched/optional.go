@@ -73,7 +73,7 @@ func DecodeOptional(dec *xml.Decoder, start *xml.StartElement, v any) (bool, err
 	if t := trackerOf(dec); t != nil {
 		return t.decodeOptional(dec, start, v)
 	}
-	if err := checkRepeatedAttr(start); err != nil {
+	if err := checkUntracked(dec, start); err != nil {
 		return false, err
 	}
 	var text string

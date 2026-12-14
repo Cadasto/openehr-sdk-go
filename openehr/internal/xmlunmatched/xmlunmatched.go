@@ -8,7 +8,7 @@
 // attribute that names no attribute of the RM or AOM 1.4 type its element
 // decodes as, other than namespace declarations and attributes in the XML
 // Schema instance namespace (`xsi:type`, `xsi:schemaLocation`, `xsi:nil`, …);
-// an element in a namespace other than the openEHR one; an element whose
+// an element in a namespace other than the two openEHR ones; an element whose
 // content the codec does not model: a `Hash` of `Hash`es and a member whose Go
 // type has no decoder of its own; and an entry of a `Hash` member whose key an
 // earlier entry of the member holds. So is text other than
@@ -68,6 +68,19 @@
 // the document again through a tracker that applies no policy, and canxml's
 // stream decoder decodes the value again through a Scope
 // ([Scope.DecodeAgain]).
+//
+// # One openEHR namespace
+//
+// An element in [NSOpenEHR], in [NSOpenEHRv2] or in no namespace is an
+// openEHR element, but the elements of one value use one of the two
+// namespaces at most: the token source of a tracked or scoped decode refuses
+// the first element in the second, with an error that wraps [ErrNamespace],
+// names the element by its path and comes back on its own. An element in no
+// namespace mixes with either. An untracked decode follows no element, so it
+// cannot tell; it refuses an element in [NSOpenEHRv2] instead
+// ([IsUnscopedNamespace]), and [Unmarshal] and canxml's stream decoder decode
+// the value again through a decoder that follows the elements.
+// [Tracker.Namespace] and [Scope.Namespace] say which namespace a value used.
 //
 // # Missing members
 //
@@ -154,11 +167,14 @@ import (
 	"github.com/cadasto/openehr-sdk-go/openehr/rm/typereg"
 )
 
-// Canonical XML namespaces: the values of canxml.NSDefault and canxml.NSXSI,
-// which a canxml test holds equal to these.
+// Canonical XML namespaces: the values of canxml.NSDefault, canxml.NSv2 and
+// canxml.NSXSI, which a canxml test holds equal to these.
 const (
-	// NSOpenEHR is the openEHR canonical-XML namespace.
+	// NSOpenEHR is the openEHR canonical-XML namespace the SDK writes by default.
 	NSOpenEHR = "http://schemas.openehr.org/v1"
+	// NSOpenEHRv2 is the openEHR namespace ITS-XML Release 2.0.0 declares,
+	// which the decode reads as it reads NSOpenEHR.
+	NSOpenEHRv2 = "http://schemas.openehr.org/v2"
 	// NSXSI is the XML Schema instance namespace.
 	NSXSI = "http://www.w3.org/2001/XMLSchema-instance"
 )
@@ -232,10 +248,15 @@ type Tracker struct {
 	// [Tracker.ObserveTokens]; nil for none.
 	observe func(xml.Token)
 	// refusal is the refusal of the first element nested deeper than
-	// maxDepth, kept so that the decode returns it on its own and every later
+	// maxDepth, or of the first element in the second openEHR namespace of a
+	// value, kept so that the decode returns it on its own and every later
 	// read of the decoder returns it again, the input standing inside that
 	// element; nil until an element is refused.
 	refusal *typereg.DecodeError
+	// ns is the openEHR namespace, [NSOpenEHR] or [NSOpenEHRv2], of the
+	// elements of the value being decoded, once one has been opened in
+	// either; "" until then ([Tracker.namespace]).
+	ns string
 	// held collects, while [DecodeEntryKeyedBy] reads the value of a Hash
 	// entry whose key lies inside the value, the unmatched items and the
 	// missing members the value holds, in place of applying the policy to
@@ -410,6 +431,7 @@ func (t *Tracker) reset() {
 	t.open = t.open[:1]
 	t.open[0].open("", 0)
 	t.failure = nil
+	t.ns = ""
 }
 
 // alone returns the failure in err's chain that names its item from the root
@@ -566,6 +588,32 @@ func (t *Tracker) refuseXMLDepth() error {
 	}
 	return t.refusal
 }
+
+// namespace notes that the element the decoder opened last is in space, a
+// namespace other than none and than the one t.ns holds. The first element
+// in an openEHR namespace sets t.ns; one in the other openEHR namespace after
+// it is refused, and the refusal kept and returned ([errMixedNamespaces]).
+// An element in any other namespace changes nothing.
+func (t *Tracker) namespace(space string) error {
+	if !isOpenEHR(space) {
+		return nil
+	}
+	if t.ns == "" {
+		t.ns = space
+		return nil
+	}
+	t.refusal = &typereg.DecodeError{Path: t.endsPath(), Inner: errMixedNamespaces}
+	return t.refusal
+}
+
+// errMixedNamespaces is the cause of the refusal of a value whose elements
+// use both openEHR namespaces. It names the namespaces and no value.
+var errMixedNamespaces = fmt.Errorf("%w: the elements use both %s and %s", ErrNamespace, NSOpenEHR, NSOpenEHRv2)
+
+// Namespace returns the openEHR namespace the elements of the value t's
+// decoder decoded last use, [NSOpenEHR] or [NSOpenEHRv2], and "" when none
+// of them is in either.
+func (t *Tracker) Namespace() string { return t.ns }
 
 // xmlMaxDepth returns encoding/xml's own depth limit, the number of nested
 // elements past which it decodes no element: 10 000, and 5 000 on wasm.
@@ -888,11 +936,11 @@ func trackerOf(dec *xml.Decoder) *Tracker {
 // trackingReader is the token source of a tracked decode, and of a scoped one
 // ([Scope]). It reads src with Token, so the namespaces are resolved and the
 // nesting checked there, records in t every element opened and closed,
-// refusing an element nested deeper than t's depth limit, and
-// keeps in scope the namespace prefixes the open elements declare. It drops
-// the namespace declarations from each start element: the decoder built on it
-// then has no prefix to resolve and passes every name through as src resolved
-// it.
+// refusing an element nested deeper than t's depth limit or in the second
+// openEHR namespace of the value ([Tracker.namespace]), and keeps in scope
+// the namespace prefixes the open elements declare. It drops the namespace
+// declarations from each start element: the decoder built on it then has no
+// prefix to resolve and passes every name through as src resolved it.
 type trackingReader struct {
 	src *xml.Decoder
 	// t is the tracker of a tracked decode. For a scoped decode it is a
@@ -907,8 +955,9 @@ type trackingReader struct {
 }
 
 // Token returns the next token, the first read ahead or else the next of src,
-// after recording it. A start element nested deeper than the depth limit is
-// refused, and so is every token after it.
+// after recording it. A start element nested deeper than the depth limit, or
+// in the second openEHR namespace of the value, is refused, and so is every
+// token after it.
 func (r *trackingReader) Token() (xml.Token, error) {
 	if r.t.refusal != nil {
 		return nil, r.t.refusal
@@ -935,6 +984,11 @@ func (r *trackingReader) Token() (xml.Token, error) {
 		}
 		if n, ok := repeatedAttr(tk.Attr); ok {
 			return nil, r.t.fail(r.t.path()+"/"+attrSegment(n), errRepeatedAttr)
+		}
+		if s := tk.Name.Space; s != "" && s != r.t.ns {
+			if err := r.t.namespace(s); err != nil {
+				return nil, err
+			}
 		}
 		if r.t.checksPresence() {
 			n := len(r.t.open)
@@ -1059,9 +1113,16 @@ func isNamespaceDecl(name xml.Name) bool {
 }
 
 // isForeign reports whether an element named name lies outside the openEHR
-// namespace. An element in no namespace counts as an openEHR one.
+// namespaces, [NSOpenEHR] and [NSOpenEHRv2]. An element in no namespace
+// counts as an openEHR one.
 func isForeign(name xml.Name) bool {
-	return name.Space != "" && name.Space != NSOpenEHR
+	return name.Space != "" && !isOpenEHR(name.Space)
+}
+
+// isOpenEHR reports whether space is one of the two openEHR namespaces,
+// [NSOpenEHR] or [NSOpenEHRv2].
+func isOpenEHR(space string) bool {
+	return space == NSOpenEHR || space == NSOpenEHRv2
 }
 
 // unknownElementError is the refusal of an unmatched item under strict
@@ -1198,8 +1259,9 @@ func asText(v any) any {
 	return v
 }
 
-// LocalName returns the local name of an element in the openEHR namespace or
-// in none, and "" for an element in any other namespace. Generated
+// LocalName returns the local name of an element in either openEHR
+// namespace, [NSOpenEHR] or [NSOpenEHRv2], or in none, and "" for an element
+// in any other namespace. Generated
 // UnmarshalXML methods switch on it, so an element in a foreign namespace
 // matches no RM attribute and reaches their [SkipUnmatched] arm.
 func LocalName(name xml.Name) string {
@@ -1266,7 +1328,7 @@ func SkipUnmodelled(dec *xml.Decoder, start xml.StartElement) error {
 func CheckUnmatchedAttrs(dec *xml.Decoder, start xml.StartElement, known ...string) error {
 	t := trackerOf(dec)
 	if t == nil {
-		return checkRepeatedAttr(&start)
+		return checkUntracked(dec, &start)
 	}
 	return t.attrs(start.Attr, known)
 }
@@ -1403,7 +1465,7 @@ func DecodeElement(dec *xml.Decoder, start *xml.StartElement, v any) error {
 		}
 		return t.decodeText(dec, start, v)
 	}
-	if err := checkRepeatedAttr(start); err != nil {
+	if err := checkUntracked(dec, start); err != nil {
 		return err
 	}
 	if err := dec.DecodeElement(asText(v), start); err != nil {
@@ -1489,7 +1551,7 @@ func decodeInterface(dec *xml.Decoder, start *xml.StartElement, v, held any) err
 		if target == v && !isPointer(held) {
 			return skipUntracked(dec, start)
 		}
-		if err := checkRepeatedAttr(start); err != nil {
+		if err := checkUntracked(dec, start); err != nil {
 			return err
 		}
 		err := dec.DecodeElement(target, start)

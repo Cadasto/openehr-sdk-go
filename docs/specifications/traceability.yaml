@@ -657,6 +657,8 @@ requirements:
       - openehr/aom/aom14/hash_xml_test.go
       - openehr/aom/aom14/interval_open_side_test.go
       - openehr/aom/aom14/quantity_item_units_xml_test.go
+      - openehr/aom/aom14/read_namespace_test.go
+      - openehr/aom/aom14/read_tolerant_test.go
       - openehr/aom/aom14/schema_names_xml_test.go
       - openehr/aom/aom14/symbol_value_xml_test.go
       - openehr/client/demographic/corpus_xml_test.go
@@ -689,6 +691,8 @@ requirements:
       - openehr/serialize/canxml/max_depth_test.go
       - openehr/serialize/canxml/missing_test.go
       - openehr/serialize/canxml/names_test.go
+      - openehr/serialize/canxml/namespace_encode_test.go
+      - openehr/serialize/canxml/namespace_v2_test.go
       - openehr/serialize/canxml/nil_argument_test.go
       - openehr/serialize/canxml/not_well_formed_test.go
       - openehr/serialize/canxml/oneroot_test.go
@@ -1759,6 +1763,7 @@ requirements:
       - internal/templatecompile/template_readings_test.go
       - internal/templatecompile/untyped_test.go
       - internal/templatecompile/webtemplate_oracle_compile_test.go
+      - openehr/aom/aom14/read_namespace_test.go
       - openehr/aom/aom14/read_tokens_internal_test.go
       - openehr/aom/aom14/read_tolerant_test.go
       - openehr/composition/coded_name_path_test.go

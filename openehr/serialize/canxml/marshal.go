@@ -12,8 +12,13 @@ import (
 
 // Canonical XML namespaces.
 const (
-	// NSDefault is the openEHR canonical-XML default namespace.
+	// NSDefault is the openEHR canonical-XML default namespace, which the
+	// encoder writes unless [WithNamespace] asks for [NSv2].
 	NSDefault = "http://schemas.openehr.org/v1"
+	// NSv2 is the openEHR namespace ITS-XML Release 2.0.0 declares. The
+	// decoder reads an element in it as one in [NSDefault], and the encoder
+	// writes it when [WithNamespace] asks for it.
+	NSv2 = "http://schemas.openehr.org/v2"
 	// NSXSI is the XML Schema Instance namespace used to carry the
 	// `xsi:type` polymorphic discriminator.
 	NSXSI = "http://www.w3.org/2001/XMLSchema-instance"
@@ -62,6 +67,51 @@ func BMMNameOf(v any) (string, bool) {
 	return n.BMMName(), true
 }
 
+// EncoderOption configures an encode, through [Marshal] or [MarshalIndent].
+// [WithNamespace] chooses the openEHR namespace the document is written in.
+type EncoderOption func(*encoderConfig)
+
+// encoderConfig holds the option-driven state of an encode. Kept unexported
+// so the option list can grow without changing the encode signatures.
+type encoderConfig struct {
+	// namespace is the default namespace declared on the root
+	// ([WithNamespace]).
+	namespace string
+}
+
+// WithNamespace sets the openEHR namespace the encoder declares as the
+// document's default namespace on the root element: [NSDefault], which the
+// encoder writes when no option sets one, or [NSv2], the namespace ITS-XML
+// Release 2.0.0 declares and its schemas validate against. The document is
+// otherwise the same in either: the element names, their order, the
+// attributes and the `xmlns:xsi` declaration do not change. Given any other
+// value, [Marshal] and [MarshalIndent] write nothing and return an error
+// wrapping [ErrNamespace] that does not quote the value. When several options
+// set the namespace, the last one wins.
+func WithNamespace(ns string) EncoderOption {
+	return func(c *encoderConfig) { c.namespace = ns }
+}
+
+// encodeNamespace returns the namespace opts ask the encode to declare on
+// the root, [NSDefault] when none sets one, skipping a nil option. It refuses
+// a namespace other than the two openEHR ones.
+func encodeNamespace(opts []EncoderOption) (string, error) {
+	if len(opts) == 0 {
+		return NSDefault, nil
+	}
+	c := encoderConfig{namespace: NSDefault}
+	for _, o := range opts {
+		if o != nil {
+			o(&c)
+		}
+	}
+	switch c.namespace {
+	case NSDefault, NSv2:
+		return c.namespace, nil
+	}
+	return "", fmt.Errorf("canxml: %w: WithNamespace accepts only NSDefault (%s) or NSv2 (%s)", ErrNamespace, NSDefault, NSv2)
+}
+
 // Marshal returns the canonical XML encoding of v. v must be a
 // pointer to a generated RM type that implements [xml.Marshaler]
 // (every concrete RM class generated under openehr/rm/ does so).
@@ -75,33 +125,28 @@ func BMMNameOf(v any) (string, bool) {
 // element of another name for its type: an AOM 1.4 OPERATIONAL_TEMPLATE is
 // written as `template`, as `Template.xsd` names it.
 //
-// At the root, the encoder does not emit `xsi:type`, because the caller
-// already knows the concrete type. Polymorphic descendants carry
-// `xsi:type` at every concrete value boundary inside the document.
-func Marshal(v any) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("canxml: %w: nil value", ErrInvalidShape)
-	}
-	m, ok := v.(xml.Marshaler)
-	if !ok {
-		return nil, fmt.Errorf("canxml: %w: %T does not implement xml.Marshaler", ErrInvalidShape, v)
-	}
-	var buf bytes.Buffer
-	enc := xml.NewEncoder(&buf)
-	start := rootStartElement(v)
-	if err := m.MarshalXML(enc, start); err != nil {
-		return nil, err
-	}
-	if err := enc.Flush(); err != nil {
-		return nil, fmt.Errorf("canxml: flush: %w", err)
-	}
-	return buf.Bytes(), nil
+// The root declares the default namespace [NSDefault], or [NSv2] when opts
+// ask for it with [WithNamespace], and `xmlns:xsi`. At the root, the encoder
+// does not emit `xsi:type`, because the caller already knows the concrete
+// type. Polymorphic descendants carry `xsi:type` at every concrete value
+// boundary inside the document.
+func Marshal(v any, opts ...EncoderOption) ([]byte, error) {
+	return marshal(v, false, "", "", opts)
 }
 
 // MarshalIndent is like [Marshal] but applies prefix and indent to
 // each element. Use it for human inspection only; byte-stability tests
-// compare against compact [Marshal] output.
-func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
+// compare against compact [Marshal] output. opts are those [Marshal] takes.
+func MarshalIndent(v any, prefix, indent string, opts ...EncoderOption) ([]byte, error) {
+	return marshal(v, true, prefix, indent, opts)
+}
+
+// marshal is [Marshal], and [MarshalIndent] when indented is true.
+func marshal(v any, indented bool, prefix, indent string, opts []EncoderOption) ([]byte, error) {
+	ns, err := encodeNamespace(opts)
+	if err != nil {
+		return nil, err
+	}
 	if v == nil {
 		return nil, fmt.Errorf("canxml: %w: nil value", ErrInvalidShape)
 	}
@@ -111,8 +156,10 @@ func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
 	}
 	var buf bytes.Buffer
 	enc := xml.NewEncoder(&buf)
-	enc.Indent(prefix, indent)
-	start := rootStartElement(v)
+	if indented {
+		enc.Indent(prefix, indent)
+	}
+	start := rootStartElement(v, ns)
 	if err := m.MarshalXML(enc, start); err != nil {
 		return nil, err
 	}
@@ -127,8 +174,8 @@ func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
 // schema declares for its type, where its generated package registered
 // one, such as `template`, and otherwise the
 // snake-cased BMM class name (e.g. `dv_quantity`), which matches the
-// canjson key convention. The default namespace `http://schemas.openehr.org/v1`
-// is declared on the root via an explicit `xmlns` attribute (rather
+// canjson key convention. The default namespace ns, [NSDefault] or
+// [NSv2], is declared on the root via an explicit `xmlns` attribute (rather
 // than the Name.Space slot, which auto-decorates child elements with
 // the openEHR namespace prefix), plus `xmlns:xsi` so descendants can
 // carry `xsi:type` with the canonical prefix.
@@ -136,7 +183,7 @@ func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
 // No `xsi:type` attribute is set at the root: the caller already
 // knows the concrete type they handed in. Polymorphic descendants
 // receive `xsi:type` from their parents.
-func rootStartElement(v any) xml.StartElement {
+func rootStartElement(v any, ns string) xml.StartElement {
 	local := ""
 	if n, ok := v.(BMMNamer); ok {
 		local = rootElementName(n.BMMName())
@@ -146,7 +193,7 @@ func rootStartElement(v any) xml.StartElement {
 		n = 3 // room for the archetype_node_id its MarshalXML appends
 	}
 	attrs := make([]xml.Attr, 2, n)
-	attrs[0] = xml.Attr{Name: xml.Name{Local: "xmlns"}, Value: NSDefault}
+	attrs[0] = xml.Attr{Name: xml.Name{Local: "xmlns"}, Value: ns}
 	attrs[1] = XSINamespaceDecl()
 	return xml.StartElement{Name: xml.Name{Local: local}, Attr: attrs}
 }

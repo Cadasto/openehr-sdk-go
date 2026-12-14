@@ -35,6 +35,10 @@ var xmlClassAction = xmlunmatched.Class{
 // unmatched content.
 // Content the method does not read is unmatched: it is skipped, or
 // reported or refused under canxml.WithUnmatched and canxml.WithStrict.
+//
+// The method also reads a work_flow_id element, the name the ITS-XML schemas
+// of the http://schemas.openehr.org/v1 namespace give workflow_id, as
+// workflow_id. The encoder writes workflow_id only.
 func (a *Action) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error {
 	if _err := xmlunmatched.Enter(_dec, _start, &xmlClassAction); _err != nil {
 		return _err
@@ -139,7 +143,7 @@ func (a *Action) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error 
 					a.OtherParticipations = nil
 				}
 				a.OtherParticipations = append(a.OtherParticipations, _v)
-			case "workflow_id":
+			case "workflow_id", "work_flow_id":
 				if _got&(1<<4) != 0 {
 					if _err := xmlunmatched.SkipUnmatched(_dec, _t); _err != nil {
 						return _err
@@ -623,6 +627,10 @@ var xmlClassAdminEntry = xmlunmatched.Class{
 // unmatched content.
 // Content the method does not read is unmatched: it is skipped, or
 // reported or refused under canxml.WithUnmatched and canxml.WithStrict.
+//
+// The method also reads a work_flow_id element, the name the ITS-XML schemas
+// of the http://schemas.openehr.org/v1 namespace give workflow_id, as
+// workflow_id. The encoder writes workflow_id only.
 func (a *AdminEntry) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error {
 	if _err := xmlunmatched.Enter(_dec, _start, &xmlClassAdminEntry); _err != nil {
 		return _err
@@ -689,7 +697,7 @@ func (a *AdminEntry) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) er
 					a.OtherParticipations = nil
 				}
 				a.OtherParticipations = append(a.OtherParticipations, _v)
-			case "workflow_id":
+			case "workflow_id", "work_flow_id":
 				if _got&(1<<2) != 0 {
 					if _err := xmlunmatched.SkipUnmatched(_dec, _t); _err != nil {
 						return _err
@@ -904,6 +912,10 @@ var xmlClassEvaluation = xmlunmatched.Class{
 // unmatched content.
 // Content the method does not read is unmatched: it is skipped, or
 // reported or refused under canxml.WithUnmatched and canxml.WithStrict.
+//
+// The method also reads a work_flow_id element, the name the ITS-XML schemas
+// of the http://schemas.openehr.org/v1 namespace give workflow_id, as
+// workflow_id. The encoder writes workflow_id only.
 func (e *Evaluation) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error {
 	if _err := xmlunmatched.Enter(_dec, _start, &xmlClassEvaluation); _err != nil {
 		return _err
@@ -1008,7 +1020,7 @@ func (e *Evaluation) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) er
 					e.OtherParticipations = nil
 				}
 				e.OtherParticipations = append(e.OtherParticipations, _v)
-			case "workflow_id":
+			case "workflow_id", "work_flow_id":
 				if _got&(1<<4) != 0 {
 					if _err := xmlunmatched.SkipUnmatched(_dec, _t); _err != nil {
 						return _err
@@ -1223,6 +1235,10 @@ var xmlClassInstruction = xmlunmatched.Class{
 // unmatched content.
 // Content the method does not read is unmatched: it is skipped, or
 // reported or refused under canxml.WithUnmatched and canxml.WithStrict.
+//
+// The method also reads a work_flow_id element, the name the ITS-XML schemas
+// of the http://schemas.openehr.org/v1 namespace give workflow_id, as
+// workflow_id. The encoder writes workflow_id only.
 func (i *Instruction) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error {
 	if _err := xmlunmatched.Enter(_dec, _start, &xmlClassInstruction); _err != nil {
 		return _err
@@ -1327,7 +1343,7 @@ func (i *Instruction) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) e
 					i.OtherParticipations = nil
 				}
 				i.OtherParticipations = append(i.OtherParticipations, _v)
-			case "workflow_id":
+			case "workflow_id", "work_flow_id":
 				if _got&(1<<4) != 0 {
 					if _err := xmlunmatched.SkipUnmatched(_dec, _t); _err != nil {
 						return _err
@@ -1805,6 +1821,10 @@ var xmlClassObservation = xmlunmatched.Class{
 // unmatched content.
 // Content the method does not read is unmatched: it is skipped, or
 // reported or refused under canxml.WithUnmatched and canxml.WithStrict.
+//
+// The method also reads a work_flow_id element, the name the ITS-XML schemas
+// of the http://schemas.openehr.org/v1 namespace give workflow_id, as
+// workflow_id. The encoder writes workflow_id only.
 func (o *Observation) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) error {
 	if _err := xmlunmatched.Enter(_dec, _start, &xmlClassObservation); _err != nil {
 		return _err
@@ -1909,7 +1929,7 @@ func (o *Observation) UnmarshalXML(_dec *xml.Decoder, _start xml.StartElement) e
 					o.OtherParticipations = nil
 				}
 				o.OtherParticipations = append(o.OtherParticipations, _v)
-			case "workflow_id":
+			case "workflow_id", "work_flow_id":
 				if _got&(1<<4) != 0 {
 					if _err := xmlunmatched.SkipUnmatched(_dec, _t); _err != nil {
 						return _err

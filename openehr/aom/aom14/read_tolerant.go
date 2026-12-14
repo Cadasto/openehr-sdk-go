@@ -25,16 +25,10 @@ import (
 // names the paths of the input, but for what an item it writes or takes off
 // holds, which a report names by its path in the object that holds it then.
 
-// Namespaces the tolerant reading knows beyond canxml's.
-const (
-	// nsOpenEHRv2 is the namespace the AM Release-1.4 schemas declare, which
-	// the reader reads as canonical XML's.
-	nsOpenEHRv2 = "http://schemas.openehr.org/v2"
-	// nsLeftOut is the namespace an element a tolerance leaves out is moved
-	// into in the default mode, so that the decode skips it as unmatched
-	// content at its own path.
-	nsLeftOut = "urn:x-openehr-sdk-go:left-out"
-)
+// nsLeftOut is the namespace an element a tolerance leaves out is moved into
+// in the default mode, so that the decode skips it as unmatched content at its
+// own path.
+const nsLeftOut = "urn:x-openehr-sdk-go:left-out"
 
 // byteOrderMark is the UTF-8 byte-order mark a document may start with.
 var byteOrderMark = []byte{0xEF, 0xBB, 0xBF}
@@ -83,8 +77,8 @@ type element struct {
 	retype string // the xsi:type the reading gives it, or ""
 	dirty  bool   // its start tag differs from the input: attrs, or its name
 	// renamed is an element the default mode writes without the prefix of
-	// its name (written), in the default namespace, which is none or
-	// canonical XML's there.
+	// its name (written), in the default namespace, which is none or the
+	// document's openEHR namespace there.
 	renamed bool
 	// untyped is an attribute or object that names no type in the XSI
 	// namespace, which the reading types when it closes.
@@ -172,6 +166,12 @@ type tolerantReading struct {
 	// reads, or of one every mode refuses, which tolerate returns once the
 	// reading meets it.
 	refusal error
+	// ns is the openEHR namespace the reading writes an element it reads as
+	// an openEHR one in, "" until it meets an openEHR declaration or writes
+	// such an element; declaresV1 and declaresV2 are whether it has met a
+	// declaration of each (documentNamespace).
+	ns                     string
+	declaresV1, declaresV2 bool
 	// itemTypes are the types, without the white space around them, of the
 	// last <item> that names one at each level below a definition typed
 	// C_PRIMITIVE_OBJECT, the definition's own items first: the items of a
@@ -194,8 +194,31 @@ type tolerantReading struct {
 // the same reason it refuses an end tag that does not close the innermost
 // open element, and the end of data inside the root, with the error
 // encoding/xml gives for it (syntaxRefusal).
+//
+// It writes an element it reads as an openEHR one in the document's openEHR
+// namespace (documentNamespace), which it learns as it reads: where the
+// namespace it took from the first openEHR declaration it met, or chose
+// before meeting one, is not the document's, it reads data again in the
+// document's.
 func tolerate(data []byte, strict bool, maxDepth int) ([]byte, bool, error) {
-	t := &tolerantReading{data: data, strict: strict, bound: make(map[string][]string)}
+	t := newTolerantReading(data, strict, "")
+	read, changed, err := t.read(maxDepth)
+	if want := t.documentNamespace(); err == nil && t.ns != "" && t.ns != want {
+		t = newTolerantReading(data, strict, want)
+		read, changed, err = t.read(maxDepth)
+	}
+	return read, changed, err
+}
+
+// newTolerantReading returns a reading of data that writes an openEHR element
+// in ns, or in the namespace it learns as it reads where ns is "".
+func newTolerantReading(data []byte, strict bool, ns string) *tolerantReading {
+	return &tolerantReading{data: data, strict: strict, ns: ns, bound: make(map[string][]string)}
+}
+
+// read makes the reading of [tolerate], holding the document to maxDepth.
+func (t *tolerantReading) read(maxDepth int) ([]byte, bool, error) {
+	data := t.data
 	base := 0
 	if bytes.HasPrefix(data, byteOrderMark) {
 		base = len(byteOrderMark)
@@ -307,20 +330,34 @@ func (t *tolerantReading) start(tk xml.StartElement, off, end int) {
 		typeAt: -1,
 		bareAt: -1,
 	}
+	for _, a := range e.attrs {
+		if _, ok := declared(a.Name); ok {
+			t.declare(a.Value)
+		}
+	}
 	for i, a := range e.attrs {
 		prefix, ok := declared(a.Name)
 		if !ok {
 			continue
 		}
-		// An element in the namespace the AM Release-1.4 schemas declare reads
-		// as the element of that name in canonical XML's, and, in the default
-		// mode, so does one in a namespace of no openEHR schema, matched by
-		// its local name. The default mode rebinds a default namespace, which
-		// no attribute takes, and renames an element under a prefix (below),
-		// which an attribute or a type, such as an xsi:type or xsd:string, may
-		// use too.
-		if a.Value == nsOpenEHRv2 || (!t.strict && prefix == "" && isForeignNamespace(a.Value)) {
+		// In a document that declares both openEHR namespaces, such as one
+		// whose elements use both, which canonical XML refuses, an element in
+		// the v2 one reads as the element of that name in the v1 one. In the default mode an element in a
+		// namespace of no openEHR schema reads as the element of that name in
+		// the document's openEHR namespace, matched by its local name, so the
+		// document read uses one openEHR namespace at most. The default mode
+		// rebinds a default namespace, which no attribute takes, and renames
+		// an element under a prefix (below), which an attribute or a type,
+		// such as an xsi:type or xsd:string, may use too.
+		switch {
+		case a.Value == canxml.NSv2 && t.ns != canxml.NSv2:
 			e.attrs[i].Value = canxml.NSDefault
+			e.dirty = true
+		case !t.strict && prefix == "" && isForeignNamespace(a.Value):
+			if t.ns == "" {
+				t.ns = canxml.NSDefault
+			}
+			e.attrs[i].Value = t.ns
 			e.dirty = true
 		}
 		t.push(prefix, e.attrs[i].Value)
@@ -328,10 +365,10 @@ func (t *tolerantReading) start(tk xml.StartElement, off, end int) {
 	// An element under a prefix bound to a namespace of no openEHR schema, the
 	// XSI one and the XML one among them, or bound by no declaration, which
 	// encoding/xml reads as a namespace of that name, reads in the default
-	// mode as the element of that name in canonical XML's, matched by its
-	// local name. The xml prefix needs no declaration. It is written without
-	// its prefix, in the default namespace, which the default mode reads as
-	// canonical XML's (isForeignNamespace), and the prefix keeps its
+	// mode as the element of that name in the document's openEHR namespace,
+	// matched by its local name. The xml prefix needs no declaration. It is
+	// written without its prefix, in the default namespace, which is none or
+	// the document's openEHR namespace there (above), and the prefix keeps its
 	// namespace, so an attribute such as xml:lang stays. xmlns is a
 	// declaration, not an element prefix.
 	if p := e.name.Space; !t.strict && p != "" && p != "xmlns" {
@@ -1381,6 +1418,33 @@ func (t *tolerantReading) popScope(n int) {
 	}
 }
 
+// declare notes a namespace declaration of uri, and takes the reading's
+// openEHR namespace from the first that declares one.
+func (t *tolerantReading) declare(uri string) {
+	switch uri {
+	case canxml.NSDefault:
+		t.declaresV1 = true
+	case canxml.NSv2:
+		t.declaresV2 = true
+	default:
+		return
+	}
+	if t.ns == "" {
+		t.ns = t.documentNamespace()
+	}
+}
+
+// documentNamespace returns the openEHR namespace of the document as far as
+// the reading has read it: [canxml.NSv2] where it declares that namespace and
+// not [canxml.NSDefault], and NSDefault otherwise, a document that declares
+// both or neither among them.
+func (t *tolerantReading) documentNamespace() string {
+	if t.declaresV2 && !t.declaresV1 {
+		return canxml.NSv2
+	}
+	return canxml.NSDefault
+}
+
 // lookup returns the namespace prefix is bound to where the reading stands.
 func (t *tolerantReading) lookup(prefix string) (string, bool) {
 	stack := t.bound[prefix]
@@ -1391,12 +1455,11 @@ func (t *tolerantReading) lookup(prefix string) (string, bool) {
 }
 
 // isForeignNamespace reports whether the default mode reads uri, the
-// namespace of an element, as canonical XML's, as every mode reads the one
-// the AM Release-1.4 schemas declare: a namespace other than none, canonical
-// XML's and that one, the XSI one among them.
+// namespace of an element, as the document's openEHR namespace: a namespace
+// other than none and the two openEHR ones, the XSI one among them.
 func isForeignNamespace(uri string) bool {
 	switch uri {
-	case "", canxml.NSDefault, nsOpenEHRv2:
+	case "", canxml.NSDefault, canxml.NSv2:
 		return false
 	}
 	return true
@@ -1410,7 +1473,7 @@ func (t *tolerantReading) isOpenEHR(name xml.Name) bool {
 	if !ok {
 		return name.Space == ""
 	}
-	return uri == "" || uri == canxml.NSDefault || uri == nsOpenEHRv2
+	return uri == "" || uri == canxml.NSDefault || uri == canxml.NSv2
 }
 
 // apply returns the input with the edits made, or the input as it is and

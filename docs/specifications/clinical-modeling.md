@@ -88,7 +88,7 @@ In its default mode, `aom14.ReadOperationalTemplate` **MUST** read every OPT tha
 | The OPT holds | The reader reads it | Given `canxml.WithStrict` |
 |---|---|---|
 | a UTF-8 byte-order mark at its start | as the document after it | the same |
-| an element in the `http://schemas.openehr.org/v2` namespace, which the pinned AM Release-1.4 schemas declare | as the element of that name in the `http://schemas.openehr.org/v1` namespace canonical XML reads ([wire.md § REQ-056](wire.md#req-056)) | the same |
+| elements in both the `http://schemas.openehr.org/v1` and the `http://schemas.openehr.org/v2` namespace, which canonical XML refuses ([wire.md § REQ-056](wire.md#req-056)) | each `v2` element as the element of that name in the `v1` namespace | the same |
 | a `C_BOOLEAN` whose `true_valid` or `false_valid` is absent or empty | with that flag true | the same |
 | an `assumed_value` of a `C_BOOLEAN`, `C_INTEGER` or `C_REAL` that is not a value of its type, an assumed boolean written `t` or `f` among them, and one of a `C_DV_QUANTITY` that the model cannot hold | as absent, and an assumed boolean written in another case, such as `tRuE`, as its value | the same |
 | a `C_DV_QUANTITY` magnitude or precision bound that is not a number | as unbounded on its side | the same |
@@ -101,7 +101,7 @@ In its default mode, `aom14.ReadOperationalTemplate` **MUST** read every OPT tha
 | a `timezone_validity` that names no `VALIDITY_KIND` | as absent | refused |
 | an `xsi:type` inside `<definition>` with white space around it | as the name without it | refused |
 | an `<item>` of a `C_PRIMITIVE_OBJECT` whose type names no `C_PRIMITIVE` class and none of `C_CODE_PHRASE`, `C_DV_QUANTITY`, `C_DV_ORDINAL`, `CONSTRAINT_REF` and `C_PRIMITIVE_OBJECT` | as no constraint | refused |
-| an element in a namespace other than none, v1 and v2, the root and the XSI namespace among them | as the v1 one, a type attribute keeping its XSI namespace | refused |
+| an element in a namespace other than none, v1 and v2, the root and the XSI namespace among them | as the v2 one in an OPT that declares v2 and not v1, and as the v1 one otherwise, a type attribute keeping its XSI namespace | refused |
 | a `<children>` typed `C_COMPLEX_OBJECT` that carries an archetype id | as `C_ARCHETYPE_ROOT` | refused |
 | a `<children>` typed with a `C_PRIMITIVE` class | as a `C_PRIMITIVE_OBJECT` leaf that carries it | refused |
 | an `<item>` typed `C_CODE_PHRASE`, `C_DV_QUANTITY`, `C_DV_ORDINAL` or `CONSTRAINT_REF`, or typed `C_PRIMITIVE_OBJECT` | as the object that holds it, of the item's class, and one typed `C_PRIMITIVE_OBJECT` as the item it holds | refused |

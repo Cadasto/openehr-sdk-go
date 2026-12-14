@@ -26,8 +26,8 @@ import (
 // reading of [tolerate] can lift: the text of a value, a type a slot cannot
 // dispatch, which only the default mode reads but inside a C_DV_QUANTITY,
 // whose assumed value every mode reads as absent where the model cannot hold
-// it, or an element in the namespace the AM Release-1.4 schemas declare,
-// which a strict decode refuses. A type a slot cannot dispatch covers a
+// it, or an element in a namespace canonical XML refuses, such as one in a
+// document whose elements use both openEHR namespaces. A type a slot cannot dispatch covers a
 // <children> of a primitive or an attribute class and an <item> of a class
 // the default mode unwraps (isUnwrapClass); the text of a value covers a real
 // number canonical XML does not read and an integer bound written as a
@@ -71,9 +71,6 @@ func failsInsideQuantity(err error) bool {
 // tokenFacts is what the tokens of a first decode show that [tolerate] may
 // read otherwise than that decode. The zero value is ready to observe.
 type tokenFacts struct {
-	// v2 is a namespace declaration of the namespace the AM Release-1.4
-	// schemas declare, which the reading rebinds to canonical XML's.
-	v2 bool
 	// bareType is an element that carries a type attribute in no namespace,
 	// which the decode reads as an xsi:type.
 	bareType bool
@@ -147,7 +144,7 @@ func (f *tokenFacts) start(tk xml.StartElement) {
 	if depth > 0 {
 		parent := &f.open[depth-1]
 		parent.content = true
-		if parent.boolean && (space == "" || space == canxml.NSDefault) {
+		if parent.boolean && (space == "" || space == canxml.NSDefault || space == canxml.NSv2) {
 			switch local {
 			case "true_valid":
 				parent.seen |= seenTrueValid
@@ -168,9 +165,6 @@ func (f *tokenFacts) start(tk xml.StartElement) {
 	}
 	for _, a := range tk.Attr {
 		if prefix, ok := declared(a.Name); ok {
-			if a.Value == nsOpenEHRv2 {
-				f.v2 = true
-			}
 			if prefix == "" && isForeignNamespace(a.Value) {
 				f.foreign = true
 			}
@@ -197,19 +191,20 @@ func (f *tokenFacts) start(tk xml.StartElement) {
 // the first decode read into ot without a failure, may hold what [tolerate]
 // reads otherwise than that decode: a C_BOOLEAN item without its true_valid
 // or false_valid, or with an assumed value, which may be one the reader reads
-// as none; a declaration of the namespace the AM Release-1.4 schemas declare;
-// a bare type attribute; an element a number or a boolean is read from that
+// as none; a bare type attribute; an element a number or a boolean is read from that
 // holds nothing; or a <definition> typed with a class it cannot hold. Unless
 // strict, it also looks for an element in a namespace the decode does not
 // read, which it skips, and for an archetype id on a constraint object the
 // decode read as a C_COMPLEX_OBJECT, which it skips: more archetype_id
 // elements than archetype roots that hold one. A fact may show what tolerate
 // then leaves as it is, which costs a second reading that changes nothing;
-// none misses what it looks for.
+// none misses what it looks for. The namespace the AM Release-1.4 schemas
+// declare needs no fact: the decode reads it as canonical XML's, and refuses
+// a document whose elements use both, a refusal that asks for the reading.
 func (f *tokenFacts) needsTolerance(ot *OperationalTemplate, strict bool) bool {
 	var m modelFacts
 	m.walk(ot.Definition.Attributes)
-	if m.booleanAssumes || f.v2 || f.bareType || f.emptyValue || f.otherDefinition || f.booleanGap {
+	if m.booleanAssumes || f.bareType || f.emptyValue || f.otherDefinition || f.booleanGap {
 		return true
 	}
 	if strict {
