@@ -116,6 +116,43 @@ func TestREQ111_OntologyMatchedByArchetypeID(t *testing.T) {
 	}
 }
 
+// REQ-111: a language the template carries whose ontology has no term for a
+// code the definition defines gives the document-language term, with ok
+// true, while the no-fallback lookup finds nothing.
+func TestREQ111_CarriedLanguageWithoutTheCodeFallsBack(t *testing.T) {
+	c := compileLanguageTestModel(t, func(opt *aom14.OperationalTemplate) {
+		for i := range opt.ComponentOntologies {
+			o := &opt.ComponentOntologies[i]
+			if o.ArchetypeID != bloodPressureV2 {
+				continue
+			}
+			for j := range o.TermDefinitions {
+				set := &o.TermDefinitions[j]
+				if set.Language != "en" {
+					continue
+				}
+				kept := set.Items[:0]
+				for _, term := range set.Items {
+					if term.Code != "at0000" {
+						kept = append(kept, term)
+					}
+				}
+				set.Items = kept
+			}
+		}
+	})
+	bp := bloodPressureRoot(t, c)
+	if term, ok := bp.Term("at0000", "en"); !ok || term.Items["text"] != "Blutdruck" {
+		t.Errorf(`Term(at0000, en) = (%q, %t), want ("Blutdruck", true), the document-language term`, term.Items["text"], ok)
+	}
+	if got, ok := RootTermItemLang(c, bp, "at0000", "en", "text"); ok {
+		t.Errorf("RootTermItemLang(at0000, en) = (%q, true), want nothing: the en ontology lacks the code", got)
+	}
+	if got, ok := RootTermItemLang(c, bp, "at0004", "en", "text"); !ok || got != "Systolic" {
+		t.Errorf(`RootTermItemLang(at0004, en) = (%q, %t), want ("Systolic", true): the edit removed at0000 alone`, got, ok)
+	}
+}
+
 // REQ-111: a template whose ontologies hold no language but the document
 // language keeps no translation on any node.
 func TestREQ111_SingleLanguageKeepsNoTranslations(t *testing.T) {
