@@ -170,7 +170,7 @@ import (
 // Canonical XML namespaces: the values of canxml.NSDefault, canxml.NSv2 and
 // canxml.NSXSI, which a canxml test holds equal to these.
 const (
-	// NSOpenEHR is the openEHR canonical-XML namespace the SDK writes.
+	// NSOpenEHR is the openEHR canonical-XML namespace the SDK writes by default.
 	NSOpenEHR = "http://schemas.openehr.org/v1"
 	// NSOpenEHRv2 is the openEHR namespace ITS-XML Release 2.0.0 declares,
 	// which the decode reads as it reads NSOpenEHR.

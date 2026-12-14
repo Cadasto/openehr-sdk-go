@@ -417,6 +417,7 @@ Element names **MUST** be snake_case BMM names (same as canonical JSON keys), in
 Decode **SHOULD** also read the Go-field spelling SDK v0.28.0 and earlier wrote for that abstract interval (`Lower`, `LowerIncluded`, `LowerUnbounded`, `Upper`, `UpperIncluded`, `UpperUnbounded`); the encoder **MUST NOT** write it.
 The one other spelling decode reads is ENTRY's `work_flow_id`, the name the `http://schemas.openehr.org/v1` ITS-XML schemas give `workflow_id`, which it reads as `workflow_id` in either openEHR namespace and the encoder never writes; a document that carries both holds a repeat of that single-valued member.
 The codec **MUST** carry its namespace declarations: the SDK writes the default namespace `http://schemas.openehr.org/v1`, or `http://schemas.openehr.org/v2` when the caller asks for it, and `xmlns:xsi` when `xsi:type` is present.
+The encoder **MUST** refuse a request to write any other namespace.
 Decode **MUST** read an element in `http://schemas.openehr.org/v1`, in `http://schemas.openehr.org/v2`, the namespace ITS-XML Release 2.0.0 declares, or in no namespace as an openEHR element.
 It **MUST** refuse, in every mode, a document whose elements use both of those two namespaces, with an error that wraps `canxml.ErrNamespace`, names the path of the first element in the second and carries no value of the input; an element in no namespace mixes with either.
 A decoder option reports which of the two namespaces a decoded document's elements use, or none.

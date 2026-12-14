@@ -77,8 +77,9 @@ var ErrNotWellFormed = xmlunmatched.ErrNotWellFormed
 var ErrUnknownElement = xmlunmatched.ErrUnknownElement
 
 // ErrNamespace classifies an element in a namespace other than the two
-// openEHR ones, [NSDefault] and [NSv2], and a value whose elements use both
-// of those. An element in no namespace counts as an openEHR element, since
+// openEHR ones, [NSDefault] and [NSv2], a value whose elements use both
+// of those, and a namespace [WithNamespace] asks the encoder to write other
+// than those two. An element in no namespace counts as an openEHR element, since
 // many producers declare no default namespace, and mixes with either.
 //
 // A value whose elements use both openEHR namespaces is refused in every
