@@ -70,21 +70,33 @@ func rootTermText(n *CompiledNode) func(key string) string {
 // term the code's own archetype defines under a key, or "" where it defines
 // none or one with no text.
 func codeTermText(termText func(key string) string, terminologyID, code string) (string, bool) {
-	switch terminologyID {
-	case terminology.ID:
+	if terminologyID == terminology.ID {
 		return openehrRubric(code)
-	case localTerminology:
-		text := termText(code)
-		return text, text != ""
 	}
-	if text := termText(terminologyID + "::" + code); text != "" {
-		return text, true
+	_, text := codeTermKey(termText, terminologyID, code)
+	return text, text != ""
+}
+
+// codeTermKey returns the key under which termText gives the text of code in
+// terminologyID, a terminology other than openEHR's, as [codeTermText] reads
+// it, and that text; both are "" where termText gives none.
+func codeTermKey(termText func(key string) string, terminologyID, code string) (key, text string) {
+	if terminologyID == localTerminology {
+		if text := termText(code); text != "" {
+			return code, text
+		}
+		return "", ""
+	}
+	if key := terminologyID + "::" + code; termText(key) != "" {
+		return key, termText(key)
 	}
 	if isAtCode(code) {
-		return "", false
+		return "", ""
 	}
-	text := termText(code)
-	return text, text != ""
+	if text := termText(code); text != "" {
+		return code, text
+	}
+	return "", ""
 }
 
 // openehrRubric returns the rubric the openEHR terminology gives code. A

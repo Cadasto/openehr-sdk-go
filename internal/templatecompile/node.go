@@ -47,6 +47,7 @@ type CompiledNode struct {
 	readAs      string
 	nodeID      string
 	nodeName    string
+	nodeNameKey string // [NodeNameKey]
 	archetypeID string // empty unless this node is a C_ARCHETYPE_ROOT
 	occurrences *template.Multiplicity
 	attributes  []*CompiledAttribute
@@ -147,6 +148,16 @@ func (n *CompiledNode) NodeID() string { return n.nodeID }
 //
 // A slot pins none.
 func (n *CompiledNode) NodeName() string { return n.nodeName }
+
+// NodeNameKey returns the key of the term whose text is the name the
+// template pins on n ([CompiledNode.NodeName]), where it pins the name by a
+// code of a terminology other than openEHR's whose term the terms of n's own
+// archetype give: the code, or "<terminology>::<code>" where the term is
+// defined under that key. It is "" where the template pins no name, pins it
+// as text, or pins it by an openEHR terminology code. [RootTermItemLang]
+// reads the key's text in another language. It is a function rather than a
+// method so that the public alias of [CompiledNode] gains no method.
+func NodeNameKey(n *CompiledNode) string { return n.nodeNameKey }
 
 // ArchetypeID returns the slot-fill archetype id when this node is a
 // C_ARCHETYPE_ROOT; otherwise "".

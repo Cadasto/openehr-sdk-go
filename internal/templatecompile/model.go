@@ -17,6 +17,7 @@ import (
 	"github.com/cadasto/openehr-sdk-go/openehr/rm"
 	"github.com/cadasto/openehr-sdk-go/openehr/template"
 	"github.com/cadasto/openehr-sdk-go/openehr/template/constraints"
+	"github.com/cadasto/openehr-sdk-go/openehr/terminology"
 )
 
 // object is what the walk reads of one constraint object of the model
@@ -28,6 +29,9 @@ type object struct {
 	nodeID      string
 	archetypeID string // an archetype root's only
 	nodeName    string // a complex object's only ([nodeNameFromModel])
+	// nodeNameKey is the key of the term whose text nodeName is, where the
+	// name is pinned by a code its archetype defines ([nodeNameFromModel]).
+	nodeNameKey string
 
 	// terms is an archetype root's term definitions ([termsFromModel]);
 	// nil for every other kind.
@@ -128,11 +132,13 @@ func objectOf(o aom14.CObject, parent *CompiledNode) (object, error) {
 // itself. termText reads the terms of o's own archetype
 // ([nodeNameFromModel]).
 func complexOf(o aom14.CObject, c *aom14.CComplexObject, termText func(key string) string) object {
+	name, nameKey := nodeNameFromModel(c.Attributes, termText)
 	return object{
 		o:           o,
 		rmTypeName:  trimmed(c.RMTypeName),
 		nodeID:      trimmed(c.NodeID),
-		nodeName:    nodeNameFromModel(c.Attributes, termText),
+		nodeName:    name,
+		nodeNameKey: nameKey,
 		occurrences: &c.Occurrences,
 		complex:     c,
 	}
@@ -246,8 +252,10 @@ func attributeName(rmType string, attrs []aom14.CAttribute, name string) string 
 
 // nodeNameFromModel returns the template-level node name of a complex
 // object whose attributes are attrs, or "" where it pins none: the archetype
-// concept term is never substituted. Its name attribute pins a name in one
-// of two ways:
+// concept term is never substituted. key is the key of the term whose text
+// the name is, where the second way below pins it by a code of a terminology
+// other than openEHR's, and "" otherwise. Its name attribute pins a name in
+// one of two ways:
 //
 //   - a DV_TEXT or DV_CODED_TEXT child whose value is a C_PRIMITIVE_OBJECT
 //     whose C_STRING lists exactly one entry, not blank once trimmed, and is
@@ -258,7 +266,7 @@ func attributeName(rmType string, attrs []aom14.CAttribute, name string) string 
 //   - failing that, a sole DV_CODED_TEXT child whose code is fixed pins the
 //     term text of that code, which termText reads from the terms of the
 //     object's own archetype ([codedNameText]).
-func nodeNameFromModel(attrs []aom14.CAttribute, termText func(key string) string) string {
+func nodeNameFromModel(attrs []aom14.CAttribute, termText func(key string) string) (name, key string) {
 	for _, a := range attrs {
 		if rawAttributeName(a) != "name" {
 			continue
@@ -266,16 +274,16 @@ func nodeNameFromModel(attrs []aom14.CAttribute, termText func(key string) strin
 		children := attributeChildren(a)
 		for _, child := range children {
 			if name := fixedValueString(child); name != "" {
-				return name
+				return name, ""
 			}
 		}
 		if len(children) == 1 {
-			if name := codedNameText(children[0], termText); name != "" {
-				return name
+			if name, key := codedNameText(children[0], termText); name != "" {
+				return name, key
 			}
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // fixedValueString returns the one string the name constraint o pins on its
@@ -309,16 +317,17 @@ func fixedValueString(o aom14.CObject) string {
 // terminology and lists exactly one code once blank entries are left out.
 // The text is the code's term text ([codeTermText]), read through termText,
 // and o fixes none where the code has no term text, or where o's value holds
-// one C_STRING that rejects the text.
-func codedNameText(o aom14.CObject, termText func(key string) string) string {
+// one C_STRING that rejects the text. key is the key termText read the text
+// under ([codeTermKey]), "" for a code of the openEHR terminology.
+func codedNameText(o aom14.CObject, termText func(key string) string) (text, key string) {
 	attrs := complexAttributes(o)
 	i := slices.IndexFunc(attrs, func(a aom14.CAttribute) bool { return rawAttributeName(a) == "defining_code" })
 	if i < 0 {
-		return ""
+		return "", ""
 	}
 	children := attributeChildren(attrs[i])
 	if len(children) != 1 {
-		return ""
+		return "", ""
 	}
 	var phrase constraints.CodePhrase
 	switch v := children[0].(type) {
@@ -332,16 +341,21 @@ func codedNameText(o aom14.CObject, termText func(key string) string) string {
 		}
 	}
 	if phrase.Terminology == "" || len(phrase.CodeList) != 1 {
-		return ""
+		return "", ""
 	}
-	text, ok := codeTermText(termText, phrase.Terminology, phrase.CodeList[0])
-	if text = trimmed(text); !ok || text == "" {
-		return ""
+	code := phrase.CodeList[0]
+	if phrase.Terminology == terminology.ID {
+		text, _ = openehrRubric(code)
+	} else {
+		key, text = codeTermKey(termText, phrase.Terminology, code)
+	}
+	if text = trimmed(text); text == "" {
+		return "", ""
 	}
 	if value, ok := valueString(attrs); ok && len(value.Validate(text)) > 0 {
-		return ""
+		return "", ""
 	}
-	return text
+	return text, key
 }
 
 // valueString returns the C_STRING constraint of the value attribute among

@@ -12,26 +12,26 @@ import (
 // numeric-range validation are populated where the constraint carries them.
 // Deeper input contents (date patterns, default values, duration/precision
 // ranges, per-unit validation, term bindings) are documented deviations —
-// see deviations.md.
-func inputsFor(v *templatecompile.CompiledNode) []Input {
-	return valueInputs(v.RMTypeName(), v)
+// see deviations.md. cfg gives the languages of the list items' labels.
+func inputsFor(v *templatecompile.CompiledNode, cfg *config) []Input {
+	return valueInputs(v.RMTypeName(), v, cfg)
 }
 
 // valueInputs is inputsFor for a value of rmType whose compiled node is v, or
 // nil for a value the template does not constrain: the inputs of a constraint
 // that constrains nothing.
-func valueInputs(rmType string, v *templatecompile.CompiledNode) []Input {
+func valueInputs(rmType string, v *templatecompile.CompiledNode, cfg *config) []Input {
 	switch rmType {
 	case "DV_TEXT":
 		return textInputs(v)
 	case "DV_CODED_TEXT":
-		return codedTextInputs(v)
+		return codedTextInputs(v, cfg)
 	case "DV_QUANTITY":
 		return quantityInputs(v)
 	case "DV_COUNT":
 		return []Input{{Type: "INTEGER", Validation: intRangeValidation(childConstraint[constraints.CInteger](v, "magnitude").Range)}}
 	case "DV_ORDINAL":
-		return ordinalInputs(v)
+		return ordinalInputs(v, cfg)
 	case "DV_DATE_TIME":
 		return []Input{{Type: "DATETIME", Validation: patternValidation(childConstraint[constraints.CDateTime](v, "value").Pattern)}}
 	case "DV_DATE":
@@ -78,19 +78,23 @@ func textInputs(v *templatecompile.CompiledNode) []Input {
 // reference, which carries `terminology` only for external bindings. A
 // local code the value's own archetype defines no term for is left out of
 // the list, as the reference leaves it out, and a list left with no code
-// is open, as a code-less one is.
-func codedTextInputs(v *templatecompile.CompiledNode) []Input {
+// is open, as a code-less one is. A local code's entry carries the code's
+// labels in the template's languages ([listItem]).
+func codedTextInputs(v *templatecompile.CompiledNode, cfg *config) []Input {
 	in := Input{Suffix: "code", Type: "CODED_TEXT"}
 	cp, _ := constraints.CodePhraseWithTerminologyOf(childConstraint[constraints.PrimitiveConstraint](v, "defining_code"))
 	if cp.Terminology != localTerminology {
 		in.Terminology = cp.Terminology
 	}
 	for _, code := range cp.CodeList {
-		item, defined := listItem(v, code)
-		if !defined && cp.Terminology == localTerminology {
+		if cp.Terminology != localTerminology {
+			item, _ := listItem(v, code, nil)
+			in.List = append(in.List, item)
 			continue
 		}
-		in.List = append(in.List, item)
+		if item, defined := listItem(v, code, cfg); defined {
+			in.List = append(in.List, item)
+		}
 	}
 	in.ListOpen = len(in.List) == 0
 	return []Input{in}
@@ -115,11 +119,13 @@ func quantityInputs(v *templatecompile.CompiledNode) []Input {
 	return []Input{mag, unit}
 }
 
-// ordinalInputs emits the single CODED_TEXT input carrying the ordinal list.
-func ordinalInputs(v *templatecompile.CompiledNode) []Input {
+// ordinalInputs emits the single CODED_TEXT input carrying the ordinal list,
+// each entry with its symbol's labels in the template's languages
+// ([listItem]).
+func ordinalInputs(v *templatecompile.CompiledNode, cfg *config) []Input {
 	in := Input{Type: "CODED_TEXT"}
 	for _, sym := range constraintOf[constraints.CDvOrdinal](v).Values {
-		item, _ := listItem(v, sym.Symbol.CodeString)
+		item, _ := listItem(v, sym.Symbol.CodeString, cfg)
 		ordinal := sym.Value
 		item.Ordinal = &ordinal
 		in.List = append(in.List, item)
@@ -268,9 +274,30 @@ func partyProxyInputs() []Input {
 // in the value node's nearest enclosing archetype root, as [termText] reads a
 // node's own, and none where that root does not define the code; the second
 // result reports whether it does.
-func listItem(v *templatecompile.CompiledNode, code string) (InputListItem, bool) {
+//
+// Where cfg lists languages beyond the document language, the entry's
+// localized labels hold the text of that term in each of them that has one,
+// the document language included, as the reference fills them; a language
+// whose term is missing gets no label. A template in one language, or a nil
+// cfg, gives no localized labels, so the output of a template in one
+// language stays as it was.
+func listItem(v *templatecompile.CompiledNode, code string, cfg *config) (InputListItem, bool) {
 	label, defined := impl.RootTermItem(v, code, "text")
-	return InputListItem{Value: code, Label: label}, defined
+	item := InputListItem{Value: code, Label: label}
+	if cfg == nil || len(cfg.languages) < 2 {
+		return item, defined
+	}
+	for _, lang := range cfg.languages {
+		text, _ := impl.RootTermItemLang(cfg.compiled, v, code, lang, "text")
+		if text == "" {
+			continue
+		}
+		if item.LocalizedLabels == nil {
+			item.LocalizedLabels = make(map[string]string, len(cfg.languages))
+		}
+		item.LocalizedLabels[lang] = text
+	}
+	return item, defined
 }
 
 // childNode returns the first child of v reached through attribute attr, or

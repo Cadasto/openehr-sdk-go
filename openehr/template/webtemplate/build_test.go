@@ -191,7 +191,8 @@ func refTree(t *testing.T, ref map[string]any) map[string]any {
 // constrain_test pins no node name (104 nodes, zero name predicates);
 // Corona_Anamnese and GECCO_Diagnose are the REQ-111 oracles, added in
 // Phase 4 once name-derived ids and predicated paths made them buildable.
-var parityFixtures = []string{referenceStem, "Corona_Anamnese", "GECCO_Diagnose"}
+// language_test is the one written in several languages (languageStem).
+var parityFixtures = []string{referenceStem, "Corona_Anamnese", "GECCO_Diagnose", languageStem}
 
 // The categories of documented deviation assertStructuralParity tolerates.
 const (
@@ -206,6 +207,7 @@ var deviationCounts = map[string]map[string]int{
 	referenceStem:     {},
 	"Corona_Anamnese": {},
 	"GECCO_Diagnose":  {inContextMinCategory: 14, textChoiceCategory: 1},
+	languageStem:      {},
 }
 
 // textChoiceOutliers are the vendored goldens that give an ELEMENT whose

@@ -217,6 +217,7 @@ func TestREQ106ReferenceSiblingIDRenames(t *testing.T) {
 		referenceStem:     nil,
 		"Corona_Anamnese": nil,
 		"GECCO_Diagnose":  nil,
+		languageStem:      nil,
 		actionParityStem: {
 			"/test_all_types/test_all_types/time2 -> time_1",
 			"/test_all_types/test_all_types2 -> test_all_types_1",

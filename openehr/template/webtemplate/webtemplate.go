@@ -83,13 +83,14 @@ type Range struct {
 }
 
 type config struct {
+	compiled        *templatecompile.Compiled
 	defaultLanguage string
 	languages       []string
 }
 
 // Option customises Build and Marshal. No options are defined yet:
-// the compiled template is single-language, so language overrides
-// would relabel text without retranslating it, and the version is
+// the languages are the ones the compiled template is written in, each
+// labelled with the terms the template gives in it, and the version is
 // fixed to the schema this package implements. The type exists so
 // future overrides can be added without a signature break.
 type Option func(*config)

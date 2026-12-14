@@ -318,6 +318,7 @@ func (w *walker) descend(ob object, cn *CompiledNode, heldAs string, depth int) 
 	cn.readAs = readAs(cn.rmTypeName, heldAs)
 	cn.nodeID = ob.nodeID
 	cn.nodeName = ob.nodeName
+	cn.nodeNameKey = ob.nodeNameKey
 	if ob.slot != nil {
 		cn.slot = &slotInfo{
 			includes: slotPatterns(ob.slot.Includes),

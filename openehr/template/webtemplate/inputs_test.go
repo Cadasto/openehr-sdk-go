@@ -215,6 +215,7 @@ var inputDeviationCounts = map[string]int{
 	referenceStem:     0,
 	"Corona_Anamnese": 1,
 	"GECCO_Diagnose":  1,
+	languageStem:      0,
 }
 
 // REQ-106, REQ-103 — a DV_TEXT whose value C_STRING carries a list emits

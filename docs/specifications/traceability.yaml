@@ -1432,6 +1432,7 @@ requirements:
       - openehr/template/webtemplate/inputs_test.go
       - openehr/template/webtemplate/ism_transition_test.go
       - openehr/template/webtemplate/labelmaps_internal_test.go
+      - openehr/template/webtemplate/language_parity_test.go
       - openehr/template/webtemplate/names_test.go
       - openehr/template/webtemplate/parity_test.go
       - openehr/template/webtemplate/req116_gap_test.go

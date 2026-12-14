@@ -108,17 +108,20 @@ func localCode(code string) string {
 // the code alone where that is no at-code. A C_STRING the name's value pins
 // comes first, and one that rejects the code's text pins none. Several codes,
 // a code with no term text, alternatives and no terminology pin none.
+// NodeNameKey gives the key of the term a name pinned by a code other than
+// an openehr one was read from, and "" for every other name.
 func TestREQ111_CompileReadsACodedTemplateLevelNodeName(t *testing.T) {
 	cases := []struct {
 		name, attrs, want string
+		wantKey           string // NodeNameKey
 	}{
-		{name: "a local code", attrs: nameAttribute(localCode("at0001")), want: "Heart Rate"},
+		{name: "a local code", attrs: nameAttribute(localCode("at0001")), want: "Heart Rate", wantKey: "at0001"},
 		{name: "an openehr code", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "openehr", "433"))), want: "event"},
-		{name: "an external code, its term under the terminology and the code", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "SNOMED-CT", "248152002"))), want: "Female"},
-		{name: "an external code, its term under the code alone", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "LOINC", "12345"))), want: "Bare key"},
-		{name: "a code reference that lists one code", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_REFERENCE", "local", "at0001"))), want: "Heart Rate"},
-		{name: "one code beside a blank entry", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "local", "at0001", " "))), want: "Heart Rate"},
-		{name: "a value pattern the code's text matches", attrs: nameAttribute(codedNameChild("<pattern>Heart.*</pattern>", codePhraseChild("C_CODE_PHRASE", "local", "at0001"))), want: "Heart Rate"},
+		{name: "an external code, its term under the terminology and the code", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "SNOMED-CT", "248152002"))), want: "Female", wantKey: "SNOMED-CT::248152002"},
+		{name: "an external code, its term under the code alone", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "LOINC", "12345"))), want: "Bare key", wantKey: "12345"},
+		{name: "a code reference that lists one code", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_REFERENCE", "local", "at0001"))), want: "Heart Rate", wantKey: "at0001"},
+		{name: "one code beside a blank entry", attrs: nameAttribute(codedNameChild("", codePhraseChild("C_CODE_PHRASE", "local", "at0001", " "))), want: "Heart Rate", wantKey: "at0001"},
+		{name: "a value pattern the code's text matches", attrs: nameAttribute(codedNameChild("<pattern>Heart.*</pattern>", codePhraseChild("C_CODE_PHRASE", "local", "at0001"))), want: "Heart Rate", wantKey: "at0001"},
 		{name: "a value list pinned beside the code", attrs: nameAttribute(codedNameChild("<list>Pulse</list>", codePhraseChild("C_CODE_PHRASE", "local", "at0001"))), want: "Pulse"},
 
 		{name: "a value pattern that rejects the code's text", attrs: nameAttribute(codedNameChild("<pattern>Other.*</pattern>", codePhraseChild("C_CODE_PHRASE", "local", "at0001"))), want: ""},
@@ -142,6 +145,9 @@ func TestREQ111_CompileReadsACodedTemplateLevelNodeName(t *testing.T) {
 				}
 				if got := c.Root().NodeName(); got != tc.want {
 					t.Errorf("Root().NodeName() = %q, want %q", got, tc.want)
+				}
+				if got := templatecompile.NodeNameKey(c.Root()); got != tc.wantKey {
+					t.Errorf("NodeNameKey(Root()) = %q, want %q", got, tc.wantKey)
 				}
 			})
 		}
