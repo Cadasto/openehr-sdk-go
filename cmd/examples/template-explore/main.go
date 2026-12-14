@@ -130,8 +130,9 @@ func nodeMarker(node *templatecompile.CompiledNode) string {
 	}
 	if nodeID := node.NodeID(); nodeID != "" {
 		// Term looks the at-code up in the enclosing archetype's term
-		// definitions. The language argument is reserved; an ADL 1.4 OPT
-		// carries one language, so the empty string means that one.
+		// definitions. The empty language argument means the template's
+		// document language; another language reads the template's
+		// translation, where it has one.
 		if term, ok := node.Term(nodeID, ""); ok {
 			if text := term.Items["text"]; text != "" {
 				marker.WriteString("  \"")

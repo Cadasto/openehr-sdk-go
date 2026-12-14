@@ -279,9 +279,8 @@ func TestCompile_TermBindingsForNode(t *testing.T) {
 	}
 }
 
-// REQ-111 — term lookup on compiled nodes. ADL 1.4 OPTs are
-// single-language, so the lang argument is currently accepted but
-// ignored: every language resolves to the document-language term.
+// REQ-111 — term lookup on compiled nodes. vital_signs translates no
+// term, so every language resolves to the document-language term.
 func TestCompile_TermLang(t *testing.T) {
 	c := mustCompile(t, "vital_signs")
 	bp, err := c.NodeAt("/content[openEHR-EHR-OBSERVATION.blood_pressure.v1]")
@@ -296,8 +295,7 @@ func TestCompile_TermLang(t *testing.T) {
 		t.Error("expected non-empty text for at0004")
 	}
 	// A different (or empty) language returns the same document-
-	// language term rather than a miss — the documented single-
-	// language contract.
+	// language term rather than a miss — the documented fallback.
 	for _, lang := range []string{"", "fr", "zz"} {
 		other, ok := bp.Term("at0004", lang)
 		if !ok {

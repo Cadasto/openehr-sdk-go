@@ -238,7 +238,7 @@ type CompiledAttribute = <internal compiled attribute>
 
 The committed public surface is `Compile`, `Compiled`, the introspection tree (`CompiledNode` / `CompiledAttribute`), the path lookup, the functional `Option`s, and the two sentinel errors.
 All are aliases of the engine types, so a downstream package can navigate the compiled template (`Compiled.Root`, `NodeAt` by the exact AQL path the compile wrote, or `Resolve` by a path `template.ParsePath` reads → `CompiledNode.Attributes` → `CompiledAttribute.Children`) and hold the node types in its own signatures.
-Pre-1.0 the one area expected to change is multi-language term resolution (`CompiledNode.Term`'s `lang` parameter, § *Term definitions and bindings* below); the surface is otherwise stable.
+The surface is stable.
 Everything reachable as a method on `Compiled` / `CompiledNode` / `CompiledAttribute` is committed (including the slot accessors `SlotIncludes` / `SlotExcludes` / `SlotRules` / `AllowsArchetypeID` / `ExampleSlotFillArchetypeID` and the default value `DefaultValue`); the compile engine and free helpers that are not methods on the exported types (e.g. `IsAOMPrimitiveShortName`) stay internal.
 
 ### Reading the model
@@ -333,7 +333,15 @@ The consuming packages name the public `*templatecompile.Compiled` in their **ex
 The SDK **MUST** expose structured accessors for the archetype term definitions and the external terminology bindings an OPT carries, without resolving any of them against a live terminology.
 The compile step reads them from the `term_definitions` and `term_bindings` of each archetype root in the model and holds them as `template.ArchetypeTerm` and `template.TermBinding` records.
 `Compiled.TermLang(nodeID, lang)` resolves an at-code's term text scoped to the composition root archetype, and `CompiledNode.Term(code, lang)` walks up through the parent archetype roots for a context-sensitive lookup.
-An ADL 1.4 OPT carries a single document language (`Compiled.Language()`): when `lang` is empty or equals it, the OPT's `Items` map (`text`, `description`, …) is returned, and when `lang` differs and the OPT holds no translation, the document-language term **MUST** be returned, with no error; a caller tells absence by the `ok` result alone.
+An ADL 1.4 OPT is written in one document language (`Compiled.Language()`), and its definition's term definitions are in that language.
+Its translations come from its `ontology`, the root archetype's, and its `component_ontologies`, one per archetype; each is matched to an archetype root by its `archetype_id` alone, and a group in the document language is not read.
+The first root up the parent chain that defines the code answers, and returns:
+
+- where `lang` is empty or the document language: the definition's `Items` map (`text`, `description`, …);
+- where `lang` differs and that root's ontology translates the code into it: the translation;
+- where `lang` differs and it does not: the document-language term, which **MUST** be returned with no error; a caller tells absence by the `ok` result alone.
+
+`Compiled.Languages()` lists the document language first, then the other languages of the OPT's `description` details, in ascending order and each once.
 `Compiled.TermBindingsForNode(nodeID)` filters the compile-time flattened binding list to the entries whose `NodeOrPath` equals the at-code, or whose AQL-like locator contains `[nodeID]` or ends with `/nodeID`.
 Looking a code up in SNOMED CT, LOINC, ICD or another external terminology is out of scope: the SDK surfaces the bindings the OPT carries and no more.
 

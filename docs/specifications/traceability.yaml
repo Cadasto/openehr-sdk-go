@@ -1540,6 +1540,7 @@ requirements:
       - openehr/instance/medium_every_archetype_test.go
       - openehr/instance/multimedia_data_test.go
       - openehr/instance/multimedia_uri_internal_test.go
+      - openehr/instance/name_language_test.go
       - openehr/instance/node_id_internal_test.go
       - openehr/instance/node_id_test.go
       - openehr/instance/nonstorable_visit_internal_test.go
@@ -1742,6 +1743,7 @@ requirements:
       - internal/templatecompile/default_value_test.go
       - internal/templatecompile/flat_conformance_compile_test.go
       - internal/templatecompile/interval_reading_test.go
+      - internal/templatecompile/languages_internal_test.go
       - internal/templatecompile/namepredicate_test.go
       - internal/templatecompile/parity_exceptions_test.go
       - internal/templatecompile/parity_fixtures_test.go
@@ -1758,6 +1760,7 @@ requirements:
       - openehr/composition/coded_name_path_test.go
       - openehr/composition/named_sibling_test.go
       - openehr/instance/local_term_text_test.go
+      - openehr/instance/name_language_test.go
       - openehr/instance/pinned_name_test.go
       - openehr/rm/rminfo/lookup_test.go
       - openehr/serialize/canxml/not_well_formed_test.go
@@ -1779,6 +1782,7 @@ requirements:
       - openehr/templatecompile/compile_test.go
       - openehr/templatecompile/external_test.go
       - openehr/templatecompile/introspect_test.go
+      - openehr/templatecompile/languages_test.go
       - openehr/templatecompile/not_in_rm_test.go
       - openehr/templatecompile/resolve_test.go
       - openehr/validation/attribute_not_in_rm_test.go

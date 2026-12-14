@@ -21,6 +21,11 @@ type Compiled struct {
 	language   string
 	root       *CompiledNode
 
+	// otherLanguages are the languages of the description's details other
+	// than language, in ascending order, nil where there are none
+	// ([Compiled.Languages]).
+	otherLanguages []string
+
 	// Indexes built once during compile. byPath maps each canonical
 	// AQL path string to the first node walked with that path; byNodeID
 	// groups nodes by archetype node id (at-code); byRMType groups
@@ -51,6 +56,20 @@ func (c *Compiled) UID() string { return c.uid }
 
 // Language returns the OPT's primary language code (ISO 639-1).
 func (c *Compiled) Language() string { return c.language }
+
+// Languages returns the languages the OPT is written in: its document
+// language ([Compiled.Language]) first, then the other languages of its
+// description's details, in ascending order and each once. Each call returns
+// a new slice, which the caller may change. A term in one of the other
+// languages comes from the OPT's ontologies, where they carry it
+// ([CompiledNode.Term]).
+func (c *Compiled) Languages() []string {
+	out := make([]string, 0, 1+len(c.otherLanguages))
+	if c.language != "" {
+		out = append(out, c.language)
+	}
+	return append(out, c.otherLanguages...)
+}
 
 // Root returns the root compiled node. Never nil after a successful
 // Compile.
@@ -135,9 +154,9 @@ func (c *Compiled) Term(code string) (template.ArchetypeTerm, bool) {
 }
 
 // TermLang resolves an at-code's term definition scoped to the
-// composition root archetype. The lang parameter is accepted for
-// forward compatibility but currently ignored: an ADL 1.4 OPT
-// carries a single document language; see [CompiledNode.Term].
+// composition root archetype, in the language lang, as
+// [CompiledNode.Term] reads it: the document-language term where lang is
+// empty, is the document language, or has no translation of the term.
 func (c *Compiled) TermLang(nodeID, lang string) (template.ArchetypeTerm, bool) {
 	if c.root == nil {
 		return template.ArchetypeTerm{}, false

@@ -453,6 +453,82 @@ func termsFromModel(defs []aom14.ArchetypeTerm) map[string]template.ArchetypeTer
 	return out
 }
 
+// termsByLanguage holds the term definitions of one archetype in languages
+// other than the document language: by language, then by code.
+type termsByLanguage map[string]map[string]template.ArchetypeTerm
+
+// translationsOf returns, for each archetype id an ontology of opt names,
+// the term definitions that ontology gives in each language other than
+// docLang, read as [termsFromModel] reads a root's own. The template's
+// ontology is its root archetype's and each of its component ontologies is
+// the archetype its archetype_id names; both are matched by that id alone.
+// An ontology with no archetype id, a group with no language or in docLang,
+// and a group with no term are left out, as is an archetype left with no
+// group, so the result is nil for a template whose ontologies hold the
+// document language alone. Where two groups give one archetype the same
+// language, a later term for a code replaces an earlier one.
+func translationsOf(opt *aom14.OperationalTemplate, docLang string) map[string]termsByLanguage {
+	var out map[string]termsByLanguage
+	add := func(o *aom14.FlatArchetypeOntology) {
+		archetypeID := trimmed(o.ArchetypeID)
+		if archetypeID == "" {
+			return
+		}
+		for _, set := range o.TermDefinitions {
+			lang := trimmed(set.Language)
+			if lang == "" || lang == docLang {
+				continue
+			}
+			terms := termsFromModel(set.Items)
+			if terms == nil {
+				continue
+			}
+			if out == nil {
+				out = map[string]termsByLanguage{}
+			}
+			byLang := out[archetypeID]
+			if byLang == nil {
+				byLang = termsByLanguage{}
+				out[archetypeID] = byLang
+			}
+			if kept := byLang[lang]; kept != nil {
+				maps.Copy(kept, terms)
+				continue
+			}
+			byLang[lang] = terms
+		}
+	}
+	if opt.Ontology != nil {
+		add(opt.Ontology)
+	}
+	for i := range opt.ComponentOntologies {
+		add(&opt.ComponentOntologies[i])
+	}
+	return out
+}
+
+// otherLanguagesOf returns the languages of the details of the description
+// d other than docLang, in ascending order and each once, nil where there
+// are none. A detail's language is the code string of its language, or the
+// key it is held under where that is blank.
+func otherLanguagesOf(d *rm.ResourceDescription, docLang string) []string {
+	if d == nil {
+		return nil
+	}
+	var out []string
+	for key, item := range d.Details {
+		lang := trimmed(item.Language.CodeString)
+		if lang == "" {
+			lang = trimmed(key)
+		}
+		if lang != "" && lang != docLang {
+			out = append(out, lang)
+		}
+	}
+	slices.Sort(out)
+	return slices.Clip(slices.Compact(out))
+}
+
 // termItems returns the items of a term with each key and text trimmed and
 // an item with a blank key left out. A key the model writes with white space
 // around it gives way to the same key written without, and of two such
