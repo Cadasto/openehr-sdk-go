@@ -1,5 +1,5 @@
-# compiled tree of reference/templates/openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0.opt
-template_id="openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0" concept="Group" language="en" uid="27bf0e9d-d46f-466b-afd0-aa2962eb3f4f" num_nodes=47
+# compiled tree of reference/templates/openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1.opt
+template_id="openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1" concept="Group" language="en" uid="6e43d79c-dd00-4ac9-98d2-d06c9e380ab4" num_nodes=47
 template_binding terminology="group-type" node_or_path="at0004" target_terminology="group-type" target_code="person"
 template_binding terminology="group-type" node_or_path="at0005" target_terminology="group-type" target_code="practitioner"
 template_binding terminology="group-type" node_or_path="at0006" target_terminology="group-type" target_code="device"

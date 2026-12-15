@@ -27,15 +27,15 @@
       <keywords>cohort</keywords>
       <keywords>team</keywords>
       <use>Use for a household, a patient cohort, a team that is not a care team, or a group of devices. The group holds no relationships: members record a membership of the group, and patients a care relationship to it, in their own parties.</use>
-      <misuse>Not for an organisation or a department with a legal or administrative standing: use the template openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1. Not for a care team: use openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.</misuse>
+      <misuse>Not for an organisation or a department with a legal or administrative standing: use the template openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v2. Not for a care team: use openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.</misuse>
       <copyright>© Cadasto</copyright>
     </details>
   </description>
   <uid>
-    <value>27bf0e9d-d46f-466b-afd0-aa2962eb3f4f</value>
+    <value>6e43d79c-dd00-4ac9-98d2-d06c9e380ab4</value>
   </uid>
   <template_id>
-    <value>openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0</value>
+    <value>openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1</value>
   </template_id>
   <concept>Group</concept>
   <definition>
