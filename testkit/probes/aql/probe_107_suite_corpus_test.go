@@ -36,7 +36,7 @@ type suiteTally struct {
 // pin and the PROBE-107 Status move together, deliberately.
 var probe107Pin = suiteTally{
 	classes: map[SuiteClass]int{
-		SuiteAnswered: 909, SuiteAnsweredEmpty: 31, SuiteRefused: 6, SuiteNotReady: 7, SuiteSkipped: 0,
+		SuiteAnswered: 911, SuiteAnsweredEmpty: 31, SuiteRefused: 6, SuiteNotReady: 7, SuiteSkipped: 0,
 	},
 	families: map[string]map[SuiteClass]int{
 		"AGGREGATE_FUNCTIONS": {SuiteAnswered: 73},
@@ -50,7 +50,7 @@ var probe107Pin = suiteTally{
 		"PARAMETER":           {SuiteAnswered: 10},
 		"SELECT":              {SuiteAnswered: 167, SuiteAnsweredEmpty: 10, SuiteRefused: 5},
 		"VERSION":             {SuiteAnswered: 31},
-		"WHERE":               {SuiteAnswered: 109, SuiteAnsweredEmpty: 16, SuiteRefused: 1},
+		"WHERE":               {SuiteAnswered: 111, SuiteAnsweredEmpty: 16, SuiteRefused: 1},
 	},
 	// The VERSION suites call Get Composition Time Committed (14 times) and
 	// Get EHR Status Time Committed (twice), whose query text lives in the
