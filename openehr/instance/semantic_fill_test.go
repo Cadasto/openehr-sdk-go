@@ -183,11 +183,10 @@ func elementTexts(t *testing.T, out any, archetype, name string) []string {
 // Full name of a PERSON is a person's name, neither the ELEMENT's name nor
 // the fallback, the bare Name of a GROUP is a group's name, read in the
 // context of the GROUP root, as the ORGANISATION's own is an organisation's
-// name, and the bare Name of the CLUSTER.person a PERSON or an ORGANISATION
-// holds is a person's name, read in the context the CLUSTER's concept,
-// person, names, and not an organisation's name, each differing across
-// seeds. Under ExampleFill each keeps its ELEMENT's name. The output
-// validates.
+// name, each differing across seeds. Under ExampleFill each keeps its
+// ELEMENT's name. The output validates. No reference template holds a
+// CLUSTER.person any more, so the context a party concept names is checked
+// in TestEnterRoot_partyKeepsItsContext only.
 //
 // Covers REQ-107
 func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
@@ -198,11 +197,9 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 		// the ELEMENT's name is read in.
 		template, archetype, root, element string
 	}{
-		{template: "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", root: "PERSON", element: "Full name"},
-		{template: "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0", root: "GROUP", element: "Name"},
-		{template: "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
-		{template: "openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", root: "ORGANISATION", element: "Name"},
-		{template: "openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", archetype: "openEHR-EHR-CLUSTER.person.v1", root: "PERSON", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-PERSON.t_patient.v2.0.0", root: "PERSON", element: "Full name"},
+		{template: "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1", root: "GROUP", element: "Name"},
+		{template: "openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v2.0.0", root: "ORGANISATION", element: "Name"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.template+"/"+tc.archetype+"/"+tc.element, func(t *testing.T) {
@@ -252,7 +249,7 @@ func TestREQ107_DemographicNamesTakePlausibleValues(t *testing.T) {
 // Covers REQ-107
 func TestREQ107_EqualSeedsGiveEqualRoots(t *testing.T) {
 	t.Parallel()
-	for _, id := range []string{"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0"} {
+	for _, id := range []string{"openEHR-DEMOGRAPHIC-PERSON.t_patient.v2.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1"} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
 			c := referenceTemplate(t, id)
@@ -479,7 +476,7 @@ func TestREQ107_RangedDateKeepsItsDraw(t *testing.T) {
 // Covers REQ-107
 func TestGenerateConcurrentRandomFillCallersClassifyAlike(t *testing.T) {
 	t.Parallel()
-	c := referenceTemplate(t, "openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0")
+	c := referenceTemplate(t, "openEHR-DEMOGRAPHIC-PERSON.t_patient.v2.0.0")
 	generate := func() ([]byte, error) {
 		opts := randomOptions(instance.Large, 3)
 		opts.UIDSource = instance.UIDsFrom(mrand.NewPCG(3, 9))
@@ -525,8 +522,8 @@ func TestGenerateConcurrentRandomFillCallersClassifyAlike(t *testing.T) {
 func TestREQ107_DemographicTemplatesValidateUnderRandomFill(t *testing.T) {
 	t.Parallel()
 	ids := []string{
-		"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0", "openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0",
-		"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0", "openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0", "openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0",
+		"openEHR-DEMOGRAPHIC-PERSON.t_patient.v2.0.0", "openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v2.0.0", "openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1", "openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0",
+		"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v2.0.0", "openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0", "openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0",
 	}
 	for _, id := range ids {
 		t.Run(id, func(t *testing.T) {

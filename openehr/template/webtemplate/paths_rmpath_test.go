@@ -78,10 +78,10 @@ var nonCompositionRoots = map[string]string{
 	"openEHR-EHR-FOLDER.t_folder.v1.0.0.opt":                     "FOLDER",
 	"openEHR-DEMOGRAPHIC-AGENT.t_agent.v1.0.0.opt":               "AGENT",
 	"openEHR-DEMOGRAPHIC-GROUP.t_care_team.v1.0.0.opt":           "GROUP",
-	"openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.0.opt":               "GROUP",
-	"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v1.0.0.opt": "ORGANISATION",
-	"openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v1.0.0.opt":      "PERSON",
-	"openEHR-DEMOGRAPHIC-PERSON.t_patient.v1.0.0.opt":            "PERSON",
+	"openEHR-DEMOGRAPHIC-GROUP.t_group.v1.0.1.opt":               "GROUP",
+	"openEHR-DEMOGRAPHIC-ORGANISATION.t_organisation.v2.0.0.opt": "ORGANISATION",
+	"openEHR-DEMOGRAPHIC-PERSON.t_care_provider.v2.0.0.opt":      "PERSON",
+	"openEHR-DEMOGRAPHIC-PERSON.t_patient.v2.0.0.opt":            "PERSON",
 	"openEHR-DEMOGRAPHIC-ROLE.t_role.v1.0.0.opt":                 "ROLE",
 }
 
