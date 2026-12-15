@@ -21,6 +21,6 @@
 # Edited by hand; fields are separated by spaces.
 # repository                 branch   commit
 ehrbase/openEHR_SDK          develop  e07110a2d969d6971ff157b93288f64ee30764af
-ehrbase/integration-tests    main     20812f77d98ee975ccbdb132602ecda96b58bb39
+ehrbase/integration-tests    main     e8183a7b3af439407b736395da36bda19ade87de
 ehrbase/ehrbase              develop  cdc925234e26f7df002def28c0c00debeb066f1a
 Cadasto/openehr-reference-content main 9d4bf1bbdee959cfcbf1e3170d7ee65d8156d816
