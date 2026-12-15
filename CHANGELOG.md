@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.59.1] - 2026-12-15
+
+First `v0.59` patch: the test corpus follows two upstream releases, with no change to the SDK's packages.
+
+### Changed
+
+- **`testkit/corpus`** re-pins reference content v0.5.0, whose patient, care provider and organisation templates move to v2.0.0 and group template to v1.0.1, and EHRbase integration tests at `e8183a7`, adding one AQL `WHERE` suite (PROBE-027, PROBE-107).
+
 ## [0.59.0] - 2026-12-14
 
 Fifty-ninth `v0.x` minor: canonical XML reads and writes the ITS-XML 2.0.0 namespace beside `/v1`, and an operational template's other languages reach the compiled template, the example generator and the web template. **Breaking:** canonical XML refuses a document that mixes the `/v1` and `/v2` namespaces, and `canxml.Marshal` and `MarshalIndent` take a trailing options list.
