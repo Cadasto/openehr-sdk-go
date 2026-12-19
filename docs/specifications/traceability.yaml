@@ -1146,6 +1146,7 @@ requirements:
     tests:
       - cadasto/admin/probes_test.go
       - cmd/probe-record/main_test.go
+      - openehr/client/demographic/contribution/contribution_test.go
       - openehr/client/ehr/contribution/contribution_test.go
       - openehr/client/resource_test.go
       - openehr/rm/character_test.go
@@ -1180,6 +1181,7 @@ requirements:
     probes: [PROBE-061, PROBE-065, PROBE-071]
     tests:
       - openehr/client/decode_error_test.go
+      - openehr/client/demographic/contribution/contribution_test.go
       - openehr/client/demographic/party_test.go
       - openehr/client/demographic/tags_test.go
       - openehr/client/ehr/composition/body_read_error_test.go
@@ -2056,6 +2058,9 @@ requirements:
     probes: [PROBE-084, PROBE-072, PROBE-113]
     tests:
       - cmd/probe-record/scenarios_contribution_test.go
+      - openehr/client/demographic/contribution/builder_test.go
+      - openehr/client/demographic/contribution/contribution_test.go
+      - openehr/client/demographic/contribution/submission_test.go
       - openehr/client/ehr/contribution/builder_test.go
       - openehr/client/ehr/contribution/contribution_test.go
       - openehr/client/ehr/contribution/submission_decode_test.go
@@ -2063,6 +2068,8 @@ requirements:
       - openehr/client/ehr/contribution/version_shadow_internal_test.go
       - openehr/client/ehr/contribution/version_test.go
       - testkit/probe/cassette_contribution_test.go
+      - testkit/probes/demographic/probe_113_demographic_contribution.go
+      - testkit/probes/demographic/probes_test.go
       - testkit/probes/versioned/probe_072_contribution_submission_shape.go
       - testkit/probes/versioned/probe_084_built_contribution_body.go
       - testkit/probes/versioned/probes_test.go
@@ -2172,6 +2179,7 @@ requirements:
       - openehr/client/definition/stored_query_test.go
       - openehr/client/definition/template_test.go
       - openehr/client/demographic/body_read_error_test.go
+      - openehr/client/demographic/contribution/contribution_test.go
       - openehr/client/demographic/decode_error_test.go
       - openehr/client/demographic/format_get_test.go
       - openehr/client/demographic/format_write_test.go
@@ -2523,6 +2531,7 @@ requirements:
     packages: [openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/ehrstatus, openehr/client/ehr/directory, openehr/client/demographic, openehr/client/ehr/contribution, openehr/client/demographic/contribution]
     probes: [PROBE-109, PROBE-092, PROBE-113]
     tests:
+      - openehr/client/demographic/contribution/contribution_test.go
       - openehr/client/demographic/party_test.go
       - openehr/client/demographic/versioned_format_test.go
       - openehr/client/demographic/versioned_test.go
@@ -2534,6 +2543,8 @@ requirements:
       - openehr/client/ehr/ehrstatus/versioned_test.go
       - openehr/client/ref_test.go
       - openehr/client/version_at_time_test.go
+      - testkit/probes/demographic/probe_113_demographic_contribution.go
+      - testkit/probes/demographic/probes_test.go
       - testkit/probes/versioned/probe_092_contribution_get.go
       - testkit/probes/versioned/probe_109_versioned_object_reads.go
       - testkit/probes/versioned/probes_test.go
