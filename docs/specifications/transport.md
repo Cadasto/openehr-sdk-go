@@ -170,7 +170,7 @@ Rules:
 - The SDK **MUST NOT** silently downgrade `representation` when the server omits the body.
 
 For the `WriteResult` family (`composition`, `directory`, `ehr_status`, `demographic`), `identifier` fills the identifier slot of `VersionMetadata` from the ITS-REST `Identifier` body (`{"uid": …}`) through `(*client.VersionMetadata).ResolveIdentifierBody`, after the version identifier [REQ-054](wire.md#req-054) selects.
-`contribution.Commit` decodes a `representation` body and never fills the identifier slot from a body.
+Each contribution leaf's `Commit` decodes a `representation` body and never fills the identifier slot from a body.
 
 **Absent resource on a successful write.** `minimal` and `identifier` **MUST** return a nil error and a zero resource.
 For a pointer resource type the zero value is a typed nil: `== nil` is the right test for a concrete `*T` return, but an interface return (`rm.Party`) can hold a typed-nil pointer, for which `== nil` is the wrong test.
@@ -290,7 +290,7 @@ When the body of a 2xx response cannot be used, the SDK **MUST** report it with 
 | After a 2xx | Error |
 |---|---|
 | The body could not be read: the connection dropped mid-body, the body did not match its `Content-Encoding`, it was longer than the [§ REQ-093](#req-093--openehr-error-envelope-mapping) *Bounded response reads* ceiling, or net/http refused what followed its last byte | `*transport.BodyReadError`, in every `Prefer` mode |
-| A write that sent `Prefer: return=representation`, through the `client.WriteResult` family or `contribution.Commit`, got an empty body or one that does not decode as the expected resource; or `ehr.Create` got an empty body | `*client.NoRepresentationError`, wrapping `transport.ErrInvalidShape` for an empty body and the decoder's error otherwise |
+| A write that sent `Prefer: return=representation`, through the `client.WriteResult` family or a contribution leaf's `Commit`, got an empty body or one that does not decode as the expected resource; or `ehr.Create` got an empty body | `*client.NoRepresentationError`, wrapping `transport.ErrInvalidShape` for an empty body and the decoder's error otherwise |
 | Any other body that does not decode as the requested representation, `ehr.Create`'s included | `*transport.DecodeError` |
 | An empty body where a representation was expected: on a read (`transport.Decode` and the reads that mirror it), or on `demographic.SetTags` under `return=representation`, a write that commits no version | an error wrapping `transport.ErrInvalidShape` |
 

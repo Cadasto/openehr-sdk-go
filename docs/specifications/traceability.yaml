@@ -2053,7 +2053,7 @@ requirements:
     status: draft
     implementation: landed
     packages: [openehr/client/ehr/contribution]
-    probes: [PROBE-084, PROBE-072]
+    probes: [PROBE-084, PROBE-072, PROBE-113]
     tests:
       - cmd/probe-record/scenarios_contribution_test.go
       - openehr/client/ehr/contribution/builder_test.go
@@ -2521,7 +2521,7 @@ requirements:
     status: draft
     implementation: landed
     packages: [openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/ehrstatus, openehr/client/ehr/directory, openehr/client/demographic, openehr/client/ehr/contribution]
-    probes: [PROBE-109, PROBE-092]
+    probes: [PROBE-109, PROBE-092, PROBE-113]
     tests:
       - openehr/client/demographic/party_test.go
       - openehr/client/demographic/versioned_format_test.go

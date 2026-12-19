@@ -74,6 +74,7 @@ No application-specific healthcare models live here.
 | `openehr/client/query/` | Query API — AQL executor (ad-hoc + stored, REQ-057). |
 | `openehr/client/definition/` | Definition API — ADL 1.4 templates, stored queries, example generation. |
 | `openehr/client/demographic/` | Demographic API — parties, relationships, identities (upstream Status: development). |
+| `openehr/client/demographic/contribution/` | Multi-version atomic commits of PARTY versions on `/demographic/contribution`, with a builder of its own over the five PARTY classes ([wire.md § REQ-130](wire.md#req-130--contribution-builder)); the commit audit, change types, version options and version wrappers are `openehr/client/ehr/contribution`'s. |
 | `openehr/client/admin/` | Admin API — EHR physical delete, administrative-lifecycle operations (upstream Status: development). Distinct from `cadasto/admin/` (Cadasto-platform admin). |
 | `smart/` | Application-level SMART launch context (`LaunchContext`: patient, EHR, episode, user and platform principal), built from a token response with ID-token validation (REQ-064). Distinct from `auth/smart` (OAuth2 flow). |
 | `smart/discovery/` | Service catalog resolver. |
@@ -155,6 +156,7 @@ testkit/  -. helpers for .-→ all of the above
 - `transport/` depends on `auth/`, never the reverse.
 - `openehr/client/*` depends on `transport/`, `openehr/rm/`, `openehr/serialize/`, never on `cadasto/…`.
   A leaf may import `openehr/client/`, which holds the types the leaves share and imports no leaf.
+  `openehr/client/demographic/contribution` also imports `openehr/client/ehr/contribution`, for the write-side types the two contribution leaves share; the EHR leaf imports no demographic package.
   `openehr/client/ehr/composition` also depends on `openehr/template/webtemplate/`, which its FLAT and STRUCTURED formats serialise against ([wire.md § REQ-173](wire.md#req-173--composition-and-party-representation-formats)); the template-side blocks never import a client ([§ REQ-013](#req-013--building-block-independence)), so the edge points down.
 - `openehr/rm/`'s generated marshal files import `openehr/serialize/canxml/` and `openehr/internal/xmlunmatched/`.
   That edge does not cycle: `canxml` imports only `openehr/rm/typereg/`, `openehr/serialize/internal/poly`, `openehr/internal/xmlunmatched/`, `internal/reportpath/`, `openehr/internal/xmlschema/`, which imports `typereg` and `xmlunmatched`, and `openehr/internal/decodeopts/` from this module, `xmlunmatched` imports only the standard library, `openehr/rm/typereg/` and `internal/reportpath/`, which imports only the standard library, whose imports reach neither `openehr/rm/` nor `canxml`, and `decodeopts` only the standard library ([ADR 0002](../adr/0002-bmm-codegen-decisions.md) D9).

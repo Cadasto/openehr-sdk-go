@@ -23,7 +23,7 @@ The SDK provides a typed leaf package per area under `openehr/client/`:
 | **EHR** | EHR + sub-resources: Composition, Contribution, Directory/Folder, EHR_STATUS, ItemTags | `openehr/client/ehr/` (+ sub-leaves) |
 | **Query** | ad-hoc AQL execution; stored-query invocation; `RESULT_SET` shape | `openehr/client/query/` |
 | **Definition** | ADL2/ADL1.4 archetypes, OPTs/templates, example generation, stored queries | `openehr/client/definition/` |
-| **Demographic** | parties, relationships, identities, ItemTags (upstream Status: development) | `openehr/client/demographic/` |
+| **Demographic** | parties, relationships, identities, ItemTags, Contribution (upstream Status: development) | `openehr/client/demographic/` (+ `contribution` sub-leaf) |
 | **Admin** | EHR physical delete, administrative lifecycle (upstream Status: development) | `openehr/client/admin/` |
 
 A consumer who needs only AQL imports `openehr/client/query/` without pulling in the EHR or Definition surface.
@@ -1763,7 +1763,7 @@ An empty or `null` 2xx body on any of these reads **MUST** fail with `ErrInvalid
 
 #### The contribution read
 
-The contribution leaf **MUST** also expose the read ITS-REST `contribution_get` defines, `GET /ehr/{ehr_id}/contribution/{contribution_uid}`, returning the persisted `CONTRIBUTION` decoded as the SDK's contribution type.
+Each contribution leaf of [§ REQ-130](#req-130--contribution-builder) **MUST** also expose the read ITS-REST `contribution_get` defines, returning the persisted `CONTRIBUTION` decoded as `rm.Contribution`: `GET /ehr/{ehr_id}/contribution/{contribution_uid}` on the EHR leaf and `GET /demographic/contribution/{contribution_uid}` on the demographic one.
 
 #### Version metadata
 
@@ -1778,7 +1778,7 @@ The version-at-time read **MUST** refuse a zero `time.Time` with `ErrInvalidConf
 
 #### Representation
 
-These reads, the contribution read included, **MUST** request canonical JSON (`Accept: application/json`, the pin's `Accept_canonical`), the `versioned_party` reads unless `WithGetFormat` names canonical XML.
+These reads, the contribution reads included, **MUST** request canonical JSON (`Accept: application/json`, the pin's `Accept_canonical`), the `versioned_party` reads unless `WithGetFormat` names canonical XML.
 Canonical XML and the simplified formats are out of scope here; the composition leaf's formats are [§ REQ-173](#req-173--composition-and-party-representation-formats)'s, and so are the canonical JSON and canonical XML of the `versioned_party` reads.
 
 #### The `version_at_time` value
@@ -1811,18 +1811,21 @@ Out of scope: bulk operations, async-job admin endpoints, ITS-REST capability ne
 
 ### REQ-130 — Contribution builder
 
-The contribution leaf **MUST** expose a builder that assembles a `Contribution_create` body, a `contribution.Submission`, from caller payloads without hand-wiring version wrappers, change-type codes, or write-side audit fields.
-It is named as SDK-provided by [scope.md § Synthetic data seeder](scope.md#synthetic-data-seeder).
-The builder introduces no wire shape of its own: what it emits is a `Submission` ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create)), with the one exception § *Deletion* names.
+Each contribution leaf **MUST** expose a builder that assembles a `Contribution_create` body, the leaf's `Submission`, from caller payloads without hand-wiring version wrappers, change-type codes, or write-side audit fields.
+The EHR API's leaf is `openehr/client/ehr/contribution` and the Demographic API's is `openehr/client/demographic/contribution`.
+The demographic leaf takes the commit audit, the change types, the version options and the version wrappers from the EHR leaf, so the rules of this § bind both builders alike.
+The leaves differ in their route (*Submission shapes*), their class set (*Builder contract*) and the decoder, which only the EHR leaf has (*Decoding a submission*).
+The builder is named as SDK-provided by [scope.md § Synthetic data seeder](scope.md#synthetic-data-seeder).
+The builder introduces no wire shape of its own: what it emits is a `Submission` ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create), [PROBE-113](conformance.md#probe-113--demographic-contribution-reaches-the-pinned-routes)), with the one exception § *Deletion* names.
 
 #### Submission shapes
 
 A submission's request body is shaped unlike its response, which is easy to miss because the RM ships only the persisted (response) form.
-- A contribution (`POST /ehr/{ehr_id}/contribution`) sends ITS-REST `Contribution_create`, each version carrying its payload inline, and gets back the persisted `CONTRIBUTION`, whose `versions[]` are `OBJECT_REF`s to versions the server assigned ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create)).
+- A contribution (`POST /ehr/{ehr_id}/contribution`, or `POST /demographic/contribution` from the demographic leaf, whose pin declares the same body) sends ITS-REST `Contribution_create`, each version carrying its payload inline, and gets back the persisted `CONTRIBUTION`, whose `versions[]` are `OBJECT_REF`s to versions the server assigned ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create)).
   A submission shaped like the persisted `CONTRIBUTION` is refused, because its `OBJECT_REF`s point at versions that do not exist yet.
   Its commit audit has the shape of the `UPDATE_AUDIT` DTO of SPECITS-95 ([ITS-REST PR 131](https://github.com/openEHR/specifications-ITS-REST/pull/131)), not of the persisted `AUDIT_DETAILS`; the `_type` it carries is *Audit*'s below.
 
-The SDK **MUST NOT** send the persisted shape on either submission path: a contribution sends a `contribution.Submission`, distinct from `rm.Contribution`, and a composition or directory write sends the bare RM type ([§ REQ-173](#req-173--composition-and-party-representation-formats) *Writes*).
+The SDK **MUST NOT** send the persisted shape on either submission path: a contribution sends its leaf's `Submission`, distinct from `rm.Contribution`, and a composition or directory write sends the bare RM type ([§ REQ-173](#req-173--composition-and-party-representation-formats) *Writes*).
 
 #### Change types
 
@@ -1885,16 +1888,20 @@ A caller-supplied `uid`, by contrast, **MUST** be emitted verbatim — the omiss
   It does not panic on any caller input ([REQ-025](idiom.md#errors-req-025)).
 - `Build` **MUST** be idempotent and return a submission independent of the builder, which mutating the builder afterwards does not change.
 - An accumulation error (an unsupported operation, a missing preceding uid) **MUST** be reported at `Build`, not swallowed and not panicked at the call that made it — a fluent chain has nowhere to return an error.
-- The builder **MUST** accept only the four versionable types the submission shape admits: `COMPOSITION`, `EHR_STATUS`, `FOLDER` and `EHR_ACCESS`.
+- Each leaf's builder and its `Submission.Validate` **MUST** accept only the classes its endpoint admits:
+  - the EHR leaf: `COMPOSITION`, `EHR_STATUS`, `FOLDER` and `EHR_ACCESS`;
+  - the demographic leaf: `PERSON`, `ORGANISATION`, `GROUP`, `AGENT` and `ROLE`, the classes of the demographic pin's `UVersionable`.
+
+  The builder's operations take the class set as a type constraint, so a payload of another class does not compile.
 - A builder holding no versions **MUST** fail at `Build`: the pin requires a non-empty `versions` array.
 
 #### Decoding a submission
 
 A caller who receives a contribution as one document, authored elsewhere, commits it as the batch it describes.
-`contribution.UnmarshalSubmission(data, opts...)` **MUST** decode a canonical-JSON `Contribution_create` body into a `*Submission`, the dual of `Submission.MarshalJSON`:
+The EHR leaf's `contribution.UnmarshalSubmission(data, opts...)` **MUST** decode a canonical-JSON `Contribution_create` body into a `*Submission`, the dual of `Submission.MarshalJSON`:
 
 - The batch `audit` and each version's `commit_audit` **MUST** decode as the write-side commit audit from a `_type` of `AUDIT_DETAILS` or `UPDATE_AUDIT`, or from an omitted `_type`, the three forms the pin asks a server to accept, and keep the audit type they were read with, so an omitted one encodes back as the default.
-- Each `versions[]` element **MUST** decode as the `ORIGINAL_VERSION` or `IMPORTED_VERSION` wrapper its `_type` names, its payload type chosen by the `_type` of its `data` (of `item.data` for an `IMPORTED_VERSION`) among the four of § *Builder contract*; an element with no `_type` **MAY** be read as an `ORIGINAL_VERSION`.
+- Each `versions[]` element **MUST** decode as the `ORIGINAL_VERSION` or `IMPORTED_VERSION` wrapper its `_type` names, its payload type chosen by the `_type` of its `data` (of `item.data` for an `IMPORTED_VERSION`) among the EHR leaf's four of § *Builder contract*; an element with no `_type` **MAY** be read as an `ORIGINAL_VERSION`.
   An element with no `data`, the deletion § *Deletion* builds, decodes with no payload.
 - The decoded submission **MUST** pass `Validate`, or the decode fails with its error.
   For a body in which `canjson.WithMissing` finds no missing member, its `MarshalJSON` encoding **MUST** be wire-equivalent ([conformance.md § Terms](conformance.md#terms)) to the body's expected form ([§ REQ-052](#req-052)), with the payload of an `IMPORTED_VERSION`'s `item` as the body writes it, less what a `Submission` has no place for:
@@ -1918,4 +1925,4 @@ A caller who receives a contribution as one document, authored elsewhere, commit
 
 #### Out of scope
 
-`IMPORTED_VERSION` authoring beyond the pass-through wrapper, multi-EHR batching, checkpoint/resume — the seeder's responsibility per [scope.md](scope.md#synthetic-data-seeder) — and decoding a canonical-XML submission.
+`IMPORTED_VERSION` authoring beyond the pass-through wrapper, multi-EHR batching, checkpoint/resume — the seeder's responsibility per [scope.md](scope.md#synthetic-data-seeder) — decoding a canonical-XML submission, and decoding a demographic submission.

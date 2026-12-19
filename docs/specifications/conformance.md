@@ -25,7 +25,7 @@ How probes are written, run and kept is [probe-harness.md](../probe-harness.md).
 
 A backend-facing probe runs in up to three modes: **Sandbox**, against the in-memory `sandbox/` transport; **Cassette**, against a replayed recording; and **Live**, against a reference openEHR deployment.
 An **in-repo** probe asserts a property over vendored inputs or over the SDK's own output and reaches no server in any mode.
-Each catalogue entry's **Modes** line says which applies: 37 of the 83 catalog entries are in-repo by construction.
+Each catalogue entry's **Modes** line says which applies: 37 of the 84 catalog entries are in-repo by construction.
 Today 8 entries declare all three modes.
 
 How the runner selects a mode, what a probe reports and each mode's working rules are in [probe-harness.md](../probe-harness.md).
@@ -1121,6 +1121,19 @@ The REST-binding probes check the openEHR REST 1.1.0 wire contract above `transp
 - **Modes:** Sandbox.
 - **Status:** Implemented (Sandbox).
 - **Satisfies:** REQ-177.
+
+#### PROBE-113 — Demographic contribution reaches the pinned routes
+
+- **Title:** A batch the demographic contribution leaf's builder assembles is committed on `POST /demographic/contribution` with its PARTY payloads inline, and the leaf's read issues `GET /demographic/contribution/{contribution_uid}` and decodes the persisted `CONTRIBUTION`.
+- **Preconditions:** One payload of each of the five PARTY classes, `PERSON`, `ORGANISATION`, `GROUP`, `AGENT` and `ROLE`, from the vendored ITS-REST corpus; a preceding-version uid for each operation other than a creation; a sandbox server accepting the commit and answering the read with a canonical-JSON `CONTRIBUTION`.
+- **Wire assertion:** The commit issues exactly one `POST` on `/demographic/contribution`, and its body satisfies per version the rules of [§ REQ-130](wire.md#req-130--contribution-builder) *Change types*, *Preceding version*, *Lifecycle state*, *Deletion* and *Server-assigned fields*, each `data` keeping the `_type` of its PARTY class.
+  No `time_committed` appears anywhere in the body (*Audit*).
+  The read issues exactly one `GET` on the route with the uid in place and `Accept: application/json`, and its 200 decodes to the contribution type with the `versions[]` references served (version metadata is **not** asserted, as in [PROBE-092](#probe-092--contribution-read-matches-contribution_get)).
+  Sentinel identity (`ErrInvalidConfig`, `ErrNotFound`, `ErrVersionConflict`) is pinned by the leaf's unit tests, not by this probe.
+- **Effect:** mutating — the Sandbox arm issues `POST /demographic/contribution` against the fake.
+- **Modes:** Sandbox.
+- **Status:** Implemented (Sandbox) — the Demographic API is Draft upstream (ITS-REST `x-status: DEVELOPMENT`).
+- **Satisfies:** REQ-130, REQ-174.
 
 ### RM model introspection
 
