@@ -115,6 +115,7 @@ requirements:
       - openehr/aql/verify_test.go
       - openehr/aql/version_internal_test.go
       - openehr/aql/version_test.go
+      - openehr/client/demographic/contribution/submission_test.go
       - openehr/client/demographic/party_test.go
       - openehr/client/demographic/tags_test.go
       - openehr/client/ehr/composition/composition_test.go

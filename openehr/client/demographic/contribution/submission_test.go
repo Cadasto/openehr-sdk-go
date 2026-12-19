@@ -225,3 +225,30 @@ func TestSubmissionMarshalJSONShape(t *testing.T) {
 		t.Errorf("canjson.Marshal = %s\nMarshalJSON     = %s", via, b)
 	}
 }
+
+// TestSubmissionNilReceiver — a nil *Submission, such as the result of a
+// Build whose error was ignored, is refused with an error by Validate and
+// by MarshalJSON, never a panic (idiom.md § No panics, REQ-025; REQ-130
+// § Builder contract).
+func TestSubmissionNilReceiver(t *testing.T) {
+	var sub *contribution.Submission
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"Validate", sub.Validate},
+		{"MarshalJSON", func() error { _, err := sub.MarshalJSON(); return err }},
+	}
+	for _, c := range calls {
+		t.Run(c.name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("%s panicked on a nil Submission: %v", c.name, r)
+				}
+			}()
+			if err := c.call(); err == nil || !strings.Contains(err.Error(), "nil Submission") {
+				t.Errorf("%s() = %v; want an error mentioning %q", c.name, err, "nil Submission")
+			}
+		})
+	}
+}

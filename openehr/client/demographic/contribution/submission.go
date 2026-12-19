@@ -46,12 +46,16 @@ var (
 // a wrapper of an EHR class is refused. It also refuses an empty Versions, a
 // nil or typed-nil element, a wrapper whose Version is nil, and a batch or
 // version audit whose committer is absent or held by value, the same
-// refusals as the EHR package's Submission.Validate.
+// refusals as the EHR package's Submission.Validate. A nil Submission is an
+// error too, not a panic.
 //
 // It is an explicit type switch over the ten wrapper instantiations, with no
 // reflection. MarshalJSON calls it; call it earlier to surface the error
 // without encoding.
 func (s *Submission) Validate() error {
+	if s == nil {
+		return contribcore.ErrNilSubmission
+	}
 	return contribcore.Validate(s.Audit.Committer, s.Versions, checkVersion)
 }
 

@@ -82,7 +82,7 @@ var (
 // version whose Version is nil is likewise rejected: the empty wrapper
 // and empty UpdateAudit [WrapOriginalVersion] / [WrapImportedVersion]
 // produce for nil caller input surface here as errors rather than as
-// panics.
+// panics, and so does a nil Submission.
 //
 // Implemented as an explicit type-switch over the 8 concrete generic
 // instantiations, with no reflection. Other types satisfying
@@ -91,6 +91,9 @@ var (
 // MarshalJSON; callers may invoke it earlier to surface a typed error
 // without paying for marshalling.
 func (s *Submission) Validate() error {
+	if s == nil {
+		return contribcore.ErrNilSubmission
+	}
 	return contribcore.Validate(s.Audit.Committer, s.Versions, checkVersion)
 }
 

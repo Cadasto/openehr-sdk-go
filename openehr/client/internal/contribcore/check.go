@@ -26,6 +26,11 @@ func CheckCommitter(c rm.PartyProxy) error {
 	}
 }
 
+// ErrNilSubmission is what each leaf's Submission.Validate returns for a nil
+// receiver, such as the result of a Build whose error was ignored, rather
+// than dereferencing it.
+var ErrNilSubmission = errors.New("contribution: nil Submission")
+
 // Validate checks the shape of a submission whose batch audit is committed
 // by committer: at least one version, a usable batch committer, and no
 // version that is nil or that check refuses. check is the leaf's own: it
