@@ -33,7 +33,9 @@ func updateAuditFromLike(a rm.AuditDetailsLike) UpdateAudit {
 // commit_audit as the [UpdateAudit] write DTO (no server-assigned
 // time_committed). Construct via [WrapOriginalVersion]. T is one of the
 // four versionable RM types (rm.Composition, rm.EHRStatus, rm.Folder,
-// rm.EHRAccess).
+// rm.EHRAccess), or one of the five PARTY classes (rm.Person,
+// rm.Organisation, rm.Group, rm.Agent, rm.Role) in a submission of the
+// demographic contribution package.
 type OriginalVersion[T any] struct {
 	// Version is the underlying RM version. Its CommitAudit is ignored on
 	// marshal in favour of the CommitAudit field below.

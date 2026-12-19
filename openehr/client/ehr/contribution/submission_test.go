@@ -501,3 +501,31 @@ func TestCommitVersionMethodSet(t *testing.T) {
 		t.Error("fakeNonVersion (both methods) does not satisfy CommitVersion; the method set is narrower than {MarshalJSONTo, BMMName}")
 	}
 }
+
+// TestSubmissionValidateRefusesPartyWrappers — the demographic contribution
+// package commits the five PARTY classes through this package's wrappers, but
+// an EHR submission admits only the four EHR classes, so a PARTY wrapper is
+// refused here. REQ-130.
+func TestSubmissionValidateRefusesPartyWrappers(t *testing.T) {
+	lifecycle := rm.DVCodedText{Value: "complete", DefiningCode: rm.CodePhrase{CodeString: "532"}}
+	cases := []struct {
+		name string
+		v    contribution.CommitVersion
+	}{
+		{"person", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Person]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Person{}})},
+		{"organisation", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Organisation]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Organisation{}})},
+		{"group", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Group]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Group{}})},
+		{"agent", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Agent]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Agent{}})},
+		{"role", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Role]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Role{}})},
+		{"imported person", contribution.WrapImportedVersion(&rm.ImportedVersion[rm.Person]{CommitAudit: newCommitAudit()})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{tc.v}}
+			err := sub.Validate()
+			if want := "for T in {Composition, EHRStatus, Folder, EHRAccess}"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Validate() = %v, want a refusal naming %q", err, want)
+			}
+		})
+	}
+}

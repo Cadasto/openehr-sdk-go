@@ -44,7 +44,8 @@ type Submission struct {
 
 // CommitVersion is the marker interface for Submission.Versions[i].
 // Closed type-set: *[OriginalVersion][T] and *[ImportedVersion][T] for the
-// four versionable T's. Other types satisfying this method set
+// four versionable T's, or, in a submission of the demographic contribution
+// package, for the five PARTY classes. Other types satisfying this method set
 // (json.MarshalerTo + BMMName() string) are detected at Submission.Validate
 // via the BMMName check.
 //

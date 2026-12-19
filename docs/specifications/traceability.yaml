@@ -2052,7 +2052,7 @@ requirements:
     canonical: docs/specifications/wire.md#req-130--contribution-builder
     status: draft
     implementation: landed
-    packages: [openehr/client/ehr/contribution]
+    packages: [openehr/client/ehr/contribution, openehr/client/demographic/contribution, openehr/client/internal/contribcore]
     probes: [PROBE-084, PROBE-072, PROBE-113]
     tests:
       - cmd/probe-record/scenarios_contribution_test.go
@@ -2520,7 +2520,7 @@ requirements:
     canonical: docs/specifications/wire.md#req-174--versioned-object-reads
     status: draft
     implementation: landed
-    packages: [openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/ehrstatus, openehr/client/ehr/directory, openehr/client/demographic, openehr/client/ehr/contribution]
+    packages: [openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/ehrstatus, openehr/client/ehr/directory, openehr/client/demographic, openehr/client/ehr/contribution, openehr/client/demographic/contribution]
     probes: [PROBE-109, PROBE-092, PROBE-113]
     tests:
       - openehr/client/demographic/party_test.go
