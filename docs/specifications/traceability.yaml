@@ -1176,7 +1176,7 @@ requirements:
     canonical: docs/specifications/transport.md#req-094--prefer-response-shape-negotiation
     status: draft
     implementation: landed
-    packages: [transport, openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/directory, openehr/client/ehr/ehrstatus, openehr/client/ehr/contribution, openehr/client/demographic]
+    packages: [transport, openehr/client, openehr/client/ehr, openehr/client/ehr/composition, openehr/client/ehr/directory, openehr/client/ehr/ehrstatus, openehr/client/ehr/contribution, openehr/client/demographic, openehr/client/demographic/contribution]
     probes: [PROBE-061, PROBE-065, PROBE-071]
     tests:
       - openehr/client/decode_error_test.go
@@ -2162,7 +2162,7 @@ requirements:
     canonical: docs/specifications/transport.md#req-151--typed-2xx-decode-failure
     status: draft
     implementation: landed
-    packages: [transport, openehr/client, openehr/client/definition, openehr/client/system, openehr/client/demographic, openehr/client/ehr, openehr/client/ehr/composition, testkit/probes/transport, openehr/client/ehr/contribution, openehr/client/query]
+    packages: [transport, openehr/client, openehr/client/definition, openehr/client/system, openehr/client/demographic, openehr/client/ehr, openehr/client/ehr/composition, testkit/probes/transport, openehr/client/ehr/contribution, openehr/client/query, openehr/client/demographic/contribution]
     probes: [PROBE-101]
     tests:
       - openehr/client/decode_error_test.go
