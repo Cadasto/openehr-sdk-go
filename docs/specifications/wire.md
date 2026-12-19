@@ -1768,7 +1768,7 @@ Each contribution leaf of [§ REQ-130](#req-130--contribution-builder) **MUST** 
 #### Version metadata
 
 Each read returns a `*VersionMetadata` filled from the response headers by [§ REQ-054](#req-054)'s version-identifier rule.
-The pin defines an `ETag` only on the version-at-time responses (`ETag_VERSION_of_COMPOSITION`, `ETag_VERSION`), and only `Content-Type` on the contribution read's `200_CONTRIBUTION` (`ETag` and `Location` belong to `201_CONTRIBUTION`), so the SDK **MUST NOT** require populated metadata on any other read.
+The pin defines an `ETag` only on the version-at-time responses (`ETag_VERSION_of_COMPOSITION`, `ETag_VERSION`), and only `Content-Type` on the contribution reads' `200_CONTRIBUTION` (`ETag` and `Location` belong to the commit's 201: `201_CONTRIBUTION`, and `201_demographic_CONTRIBUTION` in the demographic pin), so the SDK **MUST NOT** require populated metadata on any other read.
 
 #### Latest and at a time
 
