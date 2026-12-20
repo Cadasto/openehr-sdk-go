@@ -1813,7 +1813,7 @@ Out of scope: bulk operations, async-job admin endpoints, ITS-REST capability ne
 
 Each contribution leaf **MUST** expose a builder that assembles a `Contribution_create` body, the leaf's `Submission`, from caller payloads without hand-wiring version wrappers, change-type codes, or write-side audit fields.
 The EHR API's leaf is `openehr/client/ehr/contribution` and the Demographic API's is `openehr/client/demographic/contribution`.
-The demographic leaf takes the commit audit, the change types, the version options and the version wrappers from the EHR leaf, so the rules of this § bind both builders alike.
+The demographic leaf takes the commit audit, the change types, the version options and the `ORIGINAL_VERSION` wrapper from the EHR leaf, so the rules of this § bind both builders alike.
 The leaves differ in their route (*Submission shapes*), their class set (*Builder contract*) and the decoder, which only the EHR leaf has (*Decoding a submission*).
 Both builders are named as SDK-provided by [scope.md § Synthetic data seeder](scope.md#synthetic-data-seeder).
 The builder introduces no wire shape of its own: what it emits is a `Submission` ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create), [PROBE-113](conformance.md#probe-113--demographic-contribution-reaches-the-pinned-routes)), with the one exception § *Deletion* names.
@@ -1892,7 +1892,7 @@ A caller-supplied `uid`, by contrast, **MUST** be emitted verbatim — the omiss
 - An accumulation error (an unsupported operation, a missing preceding uid) **MUST** be reported at `Build`, not swallowed and not panicked at the call that made it — a fluent chain has nowhere to return an error.
 - Each leaf's builder and its `Submission.Validate` **MUST** accept only the classes its endpoint admits:
   - the EHR leaf: `COMPOSITION`, `EHR_STATUS`, `FOLDER` and `EHR_ACCESS`;
-  - the demographic leaf: `PERSON`, `ORGANISATION`, `GROUP`, `AGENT` and `ROLE`, the classes of the demographic pin's `UVersionable`.
+  - the demographic leaf: `PERSON`, `ORGANISATION`, `GROUP`, `AGENT` and `ROLE`, the classes of the demographic pin's `UVersionable`, each in an `ORIGINAL_VERSION`, as the pin's `UpdateVersion` carries the payload and lifecycle state on the version, not under an `IMPORTED_VERSION`'s `item`.
 
   The builder's operations take the class set as a type constraint, so a payload of another class does not compile.
 - A builder holding no versions **MUST** fail at `Build`: the pin requires a `versions` array, and an empty one would commit nothing.

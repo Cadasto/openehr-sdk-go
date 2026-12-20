@@ -74,7 +74,7 @@ No application-specific healthcare models live here.
 | `openehr/client/query/` | Query API — AQL executor (ad-hoc + stored, REQ-057). |
 | `openehr/client/definition/` | Definition API — ADL 1.4 templates, stored queries, example generation. |
 | `openehr/client/demographic/` | Demographic API — parties, relationships, identities (upstream Status: development). |
-| `openehr/client/demographic/contribution/` | Multi-version atomic commits of PARTY versions on `/demographic/contribution`, with a builder of its own over the five PARTY classes ([wire.md § REQ-130](wire.md#req-130--contribution-builder)); the commit audit, change types, version options and version wrappers are `openehr/client/ehr/contribution`'s. |
+| `openehr/client/demographic/contribution/` | Multi-version atomic commits of PARTY versions on `/demographic/contribution`, with a builder of its own over the five PARTY classes ([wire.md § REQ-130](wire.md#req-130--contribution-builder)); the commit audit, change types, version options and original-version wrapper are `openehr/client/ehr/contribution`'s; an imported version is refused. |
 | `openehr/client/admin/` | Admin API — EHR physical delete, administrative-lifecycle operations (upstream Status: development). Distinct from `cadasto/admin/` (Cadasto-platform admin). |
 | `smart/` | Application-level SMART launch context (`LaunchContext`: patient, EHR, episode, user and platform principal), built from a token response with ID-token validation (REQ-064). Distinct from `auth/smart` (OAuth2 flow). |
 | `smart/discovery/` | Service catalog resolver. |
