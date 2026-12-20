@@ -98,12 +98,13 @@ resolve_commit() {
 }
 
 # list_flat <commit> — print the conformance FLAT filenames at the given
-# commit, one per line, sorted.
+# commit, one per line, sorted in byte order so the manifest lists them in
+# the same order on every machine, whatever its locale.
 list_flat() {
   api "contents/$FLAT_PATH?ref=$1" \
     | jq -r '.[] | select(.type == "file") | .name' \
     | grep -E '\.json$' \
-    | sort \
+    | LC_ALL=C sort \
     || die "no '*.json' files found under $FLAT_PATH at $1"
 }
 
