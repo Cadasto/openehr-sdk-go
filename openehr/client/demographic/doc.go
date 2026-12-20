@@ -28,6 +28,10 @@
 // [WithTagTargetPath]. A returned tag is an [openehrclient.StoredItemTag], which names
 // the tagged object and its class.
 //
+// Each write here commits one party. To commit versions of several parties
+// as one atomic change, use the contribution client,
+// [github.com/cadasto/openehr-sdk-go/openehr/client/demographic/contribution].
+//
 // Every call travels in canonical JSON unless an option names canonical
 // XML: [WithFormat] on [Create] and [Update], [WithGetFormat] on [Get] and
 // the versioned_party reads. A canonical XML party is decoded as the class

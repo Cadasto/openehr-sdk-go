@@ -570,6 +570,20 @@ func TestBuilderRefusals(t *testing.T) {
 			builder: newBuilder().WithChangeType(contribution.ChangeType("999")).Add(contribution.Creation(&comp)),
 			want:    "audit-change-type code",
 		},
+		// A nil override fails rather than falling back to the batch
+		// committer, and an unusable one is joined with the batch's own
+		// refusals rather than left to Validate behind them.
+		{
+			name:    "nil version committer",
+			builder: newBuilder().Add(contribution.Creation(&comp, contribution.WithVersionCommitter(nil))),
+			want:    "WithVersionCommitter: committer is nil",
+		},
+		{
+			name: "version committer held by value, beside a missing change_type",
+			builder: contribution.NewBuilder().WithCommitterName("alice").
+				Add(contribution.Creation(&comp, contribution.WithVersionCommitter(rm.PartySelf{}))),
+			want: "WithVersionCommitter: committer is a non-pointer",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

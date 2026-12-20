@@ -3,9 +3,9 @@ package contribution
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	openehrclient "github.com/cadasto/openehr-sdk-go/openehr/client"
+	"github.com/cadasto/openehr-sdk-go/openehr/client/internal/contribcore"
 	"github.com/cadasto/openehr-sdk-go/openehr/rm"
 	"github.com/cadasto/openehr-sdk-go/openehr/terminology"
 )
@@ -70,29 +70,7 @@ func (c ChangeType) CodedText() rm.DVCodedText {
 	if !ok {
 		return rm.DVCodedText{}
 	}
-	return codedText(term, string(c))
-}
-
-// label names c in an error message: its pinned rubric, or the bare code
-// when c is not a group member. The four operation constructors all pass a
-// member, so the fallback is unreachable today — it is there so a message
-// can never come out blank.
-func (c ChangeType) label() string {
-	if rubric, ok := c.Rubric(); ok {
-		return rubric
-	}
-	return string(c)
-}
-
-// codedText builds an openEHR-terminology DV_CODED_TEXT.
-func codedText(value, code string) rm.DVCodedText {
-	return rm.DVCodedText{
-		Value: value,
-		DefiningCode: rm.CodePhrase{
-			TerminologyID: rm.TerminologyID{Value: terminology.ID},
-			CodeString:    code,
-		},
-	}
+	return contribcore.CodedText(term, string(c))
 }
 
 // Versionable is the closed set of RM types a CONTRIBUTION may commit:
@@ -111,23 +89,13 @@ type Versionable interface {
 // panicking at the call that made it, because a fluent chain has
 // nowhere to return one.
 type Change struct {
-	build func(batch UpdateAudit) (CommitVersion, error)
-	err   error
+	core contribcore.Change[UpdateAudit, CommitVersion]
 }
 
 // VersionOption refines one [Change]. Options that name a field of the
 // commit audit override what the version would otherwise inherit from the
 // batch audit.
-type VersionOption func(*versionConfig)
-
-type versionConfig struct {
-	lifecycle   openehrclient.LifecycleState
-	uid         string
-	committer   rm.PartyProxy
-	description rm.DVTextLike
-	systemID    string
-	hasSystemID bool
-}
+type VersionOption func(*contribcore.VersionConfig)
 
 // WithLifecycleState sets this version's `lifecycle_state`, replacing the
 // default: `complete` (532) for a [Creation], [Amendment] or [Modification],
@@ -135,32 +103,37 @@ type versionConfig struct {
 // the `openehr-version` header: the header is per-request and cannot express a
 // distinct state for each version of a multi-version contribution.
 func WithLifecycleState(s openehrclient.LifecycleState) VersionOption {
-	return func(c *versionConfig) { c.lifecycle = s }
+	return func(c *contribcore.VersionConfig) { c.Lifecycle = s }
 }
 
 // WithVersionUID sets this version's `uid`. The server assigns one at
 // commit, so an unset uid is omitted from the body rather than sent empty;
 // supply one only when the target deployment expects it.
 func WithVersionUID(uid string) VersionOption {
-	return func(c *versionConfig) { c.uid = uid }
+	return func(c *contribcore.VersionConfig) { c.UID = uid }
 }
 
-// WithVersionCommitter overrides the batch committer for this version.
+// WithVersionCommitter overrides the batch committer for this version. A nil
+// p, or one the batch committer would be refused for, makes Build fail
+// rather than fall back to the batch committer.
 func WithVersionCommitter(p rm.PartyProxy) VersionOption {
-	return func(c *versionConfig) { c.committer = p }
+	return func(c *contribcore.VersionConfig) {
+		c.Committer = p
+		c.HasCommitter = true
+	}
 }
 
 // WithVersionDescription overrides the batch audit description for this
 // version.
 func WithVersionDescription(text string) VersionOption {
-	return func(c *versionConfig) { c.description = &rm.DVText{Value: text} }
+	return func(c *contribcore.VersionConfig) { c.Description = &rm.DVText{Value: text} }
 }
 
 // WithVersionSystemID overrides the batch system id for this version.
 func WithVersionSystemID(id string) VersionOption {
-	return func(c *versionConfig) {
-		c.systemID = id
-		c.hasSystemID = true
+	return func(c *contribcore.VersionConfig) {
+		c.SystemID = id
+		c.HasSystemID = true
 	}
 }
 
@@ -210,73 +183,32 @@ func Deletion[T Versionable](precedingUID string, data *T, opts ...VersionOption
 // four generic Add* methods would still be a worse fluent surface than four
 // constructors plus Add.
 //
-// A nil payload is refused for every change type except a deletion, whose
-// version carries Void data (REQ-130 § Deletion). That exemption sits on the
-// payload guard only: a deletion with no payload still needs its preceding
-// uid and a valid lifecycle state, so the checks below run for it unchanged.
+// The checks and the assembly are the contribution core's, which the
+// demographic contribution leaf shares; this leaf supplies its wrapper and
+// its commit audit.
 func newChange[T Versionable](ct ChangeType, precedingUID string, data *T, opts ...VersionOption) Change {
-	if data == nil && ct != ChangeTypeDeleted {
-		return Change{err: fmt.Errorf("contribution: %s change has nil data", ct.label())}
-	}
-	if ct != ChangeTypeCreation && precedingUID == "" {
-		return Change{err: fmt.Errorf("contribution: %s change needs a preceding version uid", ct.label())}
-	}
-	// The default is `complete` for every operation but a deletion, whose
-	// default is `deleted`. It is chosen before the options run so that
-	// WithLifecycleState replaces it on every operation (REQ-130 § Lifecycle
-	// state). No other lifecycle state is derived from the change type.
-	cfg := versionConfig{lifecycle: openehrclient.LifecycleStateComplete}
-	if ct == ChangeTypeDeleted {
-		cfg.lifecycle = openehrclient.LifecycleStateDeleted
-	}
-	for _, o := range opts {
-		if o != nil {
-			o(&cfg)
-		}
-	}
-	if !cfg.lifecycle.IsValid() {
-		return Change{err: fmt.Errorf("contribution: %q is not an openEHR version-lifecycle-state code", string(cfg.lifecycle))}
-	}
-	// Membership was just checked, so the pin has a rubric for this code;
-	// it is read here rather than inside the closure so the discarded
-	// second return sits next to the guard that makes it safe (REQ-034).
-	lifecycleRubric, _ := cfg.lifecycle.Rubric()
-	return Change{build: func(batch UpdateAudit) (CommitVersion, error) {
-		ov := &rm.OriginalVersion[T]{
-			Data:           data,
-			LifecycleState: codedText(lifecycleRubric, string(cfg.lifecycle)),
-		}
-		if cfg.uid != "" {
-			ov.UID = rm.ObjectVersionID{Value: cfg.uid}
-		}
-		if precedingUID != "" {
-			ov.PrecedingVersionUID = &rm.ObjectVersionID{Value: precedingUID}
-		}
-		return &OriginalVersion[T]{Version: ov, CommitAudit: cfg.audit(batch, ct)}, nil
-	}}
+	return Change{core: contribcore.NewChange(ct, precedingUID, data, opts,
+		func(ov *rm.OriginalVersion[T], cfg contribcore.VersionConfig, batch UpdateAudit) CommitVersion {
+			return &OriginalVersion[T]{Version: ov, CommitAudit: versionAudit(cfg, batch, ct)}
+		})}
 }
 
-// audit resolves this version's commit_audit: the operation's change type,
-// over the batch audit's committer / system id / description / _type,
+// versionAudit resolves a version's commit_audit: the operation's change
+// type, over the batch audit's committer / system id / description / _type,
 // with any per-version override applied.
-func (c versionConfig) audit(batch UpdateAudit, ct ChangeType) UpdateAudit {
-	a := UpdateAudit{
-		ChangeType:  ct.CodedText(),
+func versionAudit(cfg contribcore.VersionConfig, batch UpdateAudit, ct ChangeType) UpdateAudit {
+	f := cfg.Resolve(contribcore.AuditFields{
 		Committer:   batch.Committer,
 		Description: batch.Description,
 		SystemID:    batch.SystemID,
+	})
+	return UpdateAudit{
+		ChangeType:  ct.CodedText(),
+		Committer:   f.Committer,
+		Description: f.Description,
+		SystemID:    f.SystemID,
 		Type:        batch.Type,
 	}
-	if c.committer != nil {
-		a.Committer = c.committer
-	}
-	if c.description != nil {
-		a.Description = c.description
-	}
-	if c.hasSystemID {
-		a.SystemID = c.systemID
-	}
-	return a
 }
 
 // Builder assembles a [Submission] (the ITS-REST `Contribution_create`
@@ -291,7 +223,7 @@ func (c versionConfig) audit(batch UpdateAudit, ct ChangeType) UpdateAudit {
 // goroutine.
 type Builder struct {
 	audit   UpdateAudit
-	changes []Change
+	changes []contribcore.Change[UpdateAudit, CommitVersion]
 	errs    []error
 }
 
@@ -395,34 +327,10 @@ func (b *Builder) Add(changes ...Change) *Builder {
 	if b == nil {
 		return b
 	}
-	b.changes = append(b.changes, changes...)
+	for _, ch := range changes {
+		b.changes = append(b.changes, ch.core)
+	}
 	return b
-}
-
-// validateBatchChangeType gates the batch audit's change_type at Build time,
-// so a wholesale [Builder.WithAudit] cannot slip a code past the bar
-// [Builder.WithChangeType] enforces. The openEHR AUDIT_DETAILS.Change_type_valid
-// invariant admits only members of the *audit change type* group under the
-// `openehr` terminology, so a code outside it — by whatever path it arrived —
-// is refused here rather than shipped as an RM-invalid audit, and a member
-// must carry the group's own rubric (REQ-034; wire.md § REQ-130). A caller who
-// genuinely needs an off-spec audit hand-wires a [Submission] directly.
-func validateBatchChangeType(ct rm.DVCodedText) error {
-	code := ct.DefiningCode.CodeString
-	if code == "" {
-		return errors.New("batch audit change_type is required — set it with WithChangeType")
-	}
-	if id := ct.DefiningCode.TerminologyID.Value; id != terminology.ID {
-		return fmt.Errorf("batch audit change_type %q is coded in terminology %q, not %q", code, id, terminology.ID)
-	}
-	rubric, ok := terminology.AuditChangeType.Rubric(code)
-	if !ok {
-		return fmt.Errorf("batch audit change_type %q is not a member of the openEHR audit-change-type group", code)
-	}
-	if ct.Value != rubric {
-		return fmt.Errorf("batch audit change_type %q must carry its pinned rubric %q, not %q", code, rubric, ct.Value)
-	}
-	return nil
 }
 
 // Build assembles the accumulated changes into a [Submission] that passes
@@ -434,44 +342,9 @@ func (b *Builder) Build() (*Submission, error) {
 	if b == nil {
 		return nil, errors.New("contribution: nil Builder")
 	}
-	// Clone rather than append onto b.errs: appending into its spare
-	// capacity would write through the shared backing array, so a second
-	// Build would be scribbling over the first one's working slice.
-	errs := slices.Clone(b.errs)
-	if len(b.changes) == 0 {
-		errs = append(errs, errors.New("contribution.Builder: no versions added (Contribution_create requires at least one)"))
-	}
-	// change_type and committer are both required on the pin's write-side
-	// audit DTO, and both are checked here so one Build reports both. The
-	// change type is the builder's own gate — an audit that reached
-	// Validate with an empty or non-group code would ship a body the pin
-	// rejects — and the committer is checked eagerly rather than left to
-	// Validate, which runs only after this error set is empty and would
-	// therefore defer a missing committer to a second Build.
-	if err := validateBatchChangeType(b.audit.ChangeType); err != nil {
-		errs = append(errs, fmt.Errorf("contribution.Builder: %w", err))
-	}
-	if err := checkCommitter(b.audit.Committer); err != nil {
-		errs = append(errs, fmt.Errorf("contribution.Builder: batch audit %w — set it with WithCommitter or WithCommitterName", err))
-	}
-	versions := make([]CommitVersion, 0, len(b.changes))
-	for i, ch := range b.changes {
-		switch {
-		case ch.err != nil:
-			errs = append(errs, fmt.Errorf("change %d: %w", i, ch.err))
-		case ch.build == nil:
-			errs = append(errs, fmt.Errorf("change %d: zero Change — construct it with Creation/Amendment/Modification/Deletion", i))
-		default:
-			v, err := ch.build(b.audit)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("change %d: %w", i, err))
-				continue
-			}
-			versions = append(versions, v)
-		}
-	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	versions, err := contribcore.Build(b.errs, b.changes, b.audit, b.audit.ChangeType, b.audit.Committer)
+	if err != nil {
+		return nil, err
 	}
 	sub := &Submission{Audit: b.audit, Versions: versions}
 	if err := sub.Validate(); err != nil {

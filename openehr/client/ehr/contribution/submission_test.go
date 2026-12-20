@@ -21,6 +21,10 @@ func (fakeNonVersion) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 func (fakeNonVersion) BMMName() string { return "WRONG_TYPE" }
 
+// embeddedNilVersion satisfies CommitVersion through an embedded interface
+// left nil, so calling any of its methods panics.
+type embeddedNilVersion struct{ contribution.CommitVersion }
+
 // newImportedVersion builds a minimal IMPORTED_VERSION<COMPOSITION> for
 // the closed-set tests. ImportedVersion wraps an OriginalVersion under
 // `Item`; both halves carry the spec-mandated discriminators.
@@ -113,7 +117,17 @@ func TestSubmissionValidate(t *testing.T) {
 				Audit:    newAudit(),
 				Versions: []contribution.CommitVersion{fakeNonVersion{}},
 			},
-			wantErr: `BMMName="WRONG_TYPE"`,
+			wantErr: "is contribution_test.fakeNonVersion;",
+		},
+		{
+			// Validate names the element by its type alone: calling its
+			// BMMName would panic.
+			name: "rejects a wrapper whose embedded CommitVersion is nil",
+			sub: &contribution.Submission{
+				Audit:    newAudit(),
+				Versions: []contribution.CommitVersion{embeddedNilVersion{}},
+			},
+			wantErr: "is contribution_test.embeddedNilVersion;",
 		},
 		{
 			name: "rejects OriginalVersion[T] with non-versionable T",
@@ -499,5 +513,152 @@ func TestCommitVersionMethodSet(t *testing.T) {
 	}
 	if _, ok := any(fakeNonVersion{}).(contribution.CommitVersion); !ok {
 		t.Error("fakeNonVersion (both methods) does not satisfy CommitVersion; the method set is narrower than {MarshalJSONTo, BMMName}")
+	}
+}
+
+// TestSubmissionValidateRefusesPartyWrappers — the demographic contribution
+// package commits the five PARTY classes through this package's wrappers, but
+// an EHR submission admits only the four EHR classes, so a PARTY wrapper is
+// refused here. REQ-130.
+func TestSubmissionValidateRefusesPartyWrappers(t *testing.T) {
+	lifecycle := rm.DVCodedText{Value: "complete", DefiningCode: rm.CodePhrase{CodeString: "532"}}
+	cases := []struct {
+		name string
+		v    contribution.CommitVersion
+	}{
+		{"person", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Person]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Person{}})},
+		{"organisation", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Organisation]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Organisation{}})},
+		{"group", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Group]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Group{}})},
+		{"agent", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Agent]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Agent{}})},
+		{"role", contribution.WrapOriginalVersion(&rm.OriginalVersion[rm.Role]{CommitAudit: newCommitAudit(), LifecycleState: lifecycle, Data: &rm.Role{}})},
+		{"imported person", contribution.WrapImportedVersion(&rm.ImportedVersion[rm.Person]{CommitAudit: newCommitAudit()})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{tc.v}}
+			err := sub.Validate()
+			if want := "for T in {Composition, EHRStatus, Folder, EHRAccess}"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Validate() = %v, want a refusal naming %q", err, want)
+			}
+		})
+	}
+}
+
+// TestSubmissionNilReceiver — a nil *Submission, such as the result of a
+// Build whose error was ignored, is refused with an error by Validate and
+// by MarshalJSON, never a panic (idiom.md § No panics, REQ-025; REQ-130
+// § Builder contract).
+func TestSubmissionNilReceiver(t *testing.T) {
+	var sub *contribution.Submission
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"Validate", sub.Validate},
+		{"MarshalJSON", func() error { _, err := sub.MarshalJSON(); return err }},
+	}
+	for _, c := range calls {
+		t.Run(c.name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("%s panicked on a nil Submission: %v", c.name, r)
+				}
+			}()
+			if err := c.call(); err == nil || !strings.Contains(err.Error(), "nil Submission") {
+				t.Errorf("%s() = %v; want an error mentioning %q", c.name, err, "nil Submission")
+			}
+		})
+	}
+}
+
+// TestSubmissionValidateChecksImportedItemClass — an IMPORTED_VERSION's
+// class is its item's payload, so Validate checks that payload against the
+// class the wrapper is declared for: a COMPOSITION wrapper carrying a
+// PERSON is refused, in Go form and as the JSON text the decoder holds, and
+// a payload whose class cannot be read is refused too. REQ-130.
+func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
+	cases := []struct {
+		name    string
+		data    any
+		wantErr string
+	}{
+		{name: "no payload", data: nil},
+		{name: "a composition value", data: rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "a composition pointer", data: &rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "composition JSON text", data: jsontext.Value(`{"archetype_node_id":"openEHR-EHR-COMPOSITION.report.v1","_type":"COMPOSITION"}`)},
+		{name: "a person pointer", data: &rm.Person{}, wantErr: "item.data is *rm.Person; want COMPOSITION"},
+		{name: "person JSON text", data: jsontext.Value(`{"_type":"PERSON"}`), wantErr: "item.data has `_type` \"PERSON\"; want \"COMPOSITION\""},
+		{name: "JSON text with no _type", data: jsontext.Value(`{"name":{"value":"x"}}`), wantErr: "item.data has `_type` \"\""},
+		{name: "JSON text that is no object", data: jsontext.Value(`[1]`), wantErr: "item.data is not a JSON object"},
+		{name: "a decoded composition map", data: map[string]any{"_type": "COMPOSITION"}},
+		{name: "a decoded person map", data: map[string]any{"_type": "PERSON"}, wantErr: "item.data has `_type` \"PERSON\"; want \"COMPOSITION\""},
+		{name: "a map with no _type", data: map[string]any{"name": "x"}, wantErr: "item.data has `_type` \"\""},
+		{name: "a value of no readable class", data: []any{1}, wantErr: "item.data is []interface {}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			iv := newImportedVersion()
+			if tc.data != nil {
+				d := tc.data
+				iv.Version.Item.Data = &d
+			}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{iv}}
+			err := sub.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// TestSubmissionValidateAdmitsADecodedImportedVersion — an
+// rm.ImportedVersion read with canjson.Unmarshal holds its item's payload as
+// the map a decode into any yields. Wrapped, it passes Validate when the
+// map's `_type` is the wrapper's class, and is refused when it is not.
+// REQ-130.
+func TestSubmissionValidateAdmitsADecodedImportedVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload any
+		wantErr string
+	}{
+		{name: "a composition", payload: &rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "a person", payload: &rm.Person{}, wantErr: "want \"COMPOSITION\""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := newImportedVersion().Version
+			src.Item.Data = &tc.payload
+			raw, err := canjson.Marshal(src)
+			if err != nil {
+				t.Fatalf("marshal the imported version: %v", err)
+			}
+			var decoded rm.ImportedVersion[rm.Composition]
+			if err := canjson.Unmarshal(raw, &decoded); err != nil {
+				t.Fatalf("decode the imported version: %v", err)
+			}
+			if decoded.Item.Data == nil {
+				t.Fatal("decoded item has no data")
+			}
+			if _, ok := (*decoded.Item.Data).(map[string]any); !ok {
+				t.Fatalf("decoded item.data is %T, want the map[string]any this test is about", *decoded.Item.Data)
+			}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{contribution.WrapImportedVersion(&decoded)}}
+			err = sub.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			}
+		})
 	}
 }

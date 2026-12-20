@@ -2,9 +2,9 @@ package contribution
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
+	"github.com/cadasto/openehr-sdk-go/openehr/client/internal/contribcore"
 	"github.com/cadasto/openehr-sdk-go/openehr/rm"
 )
 
@@ -75,30 +75,11 @@ type updateAuditJSON struct {
 	Description rm.DVTextLike  `json:"description,omitempty"`
 }
 
-// checkCommitter reports why c cannot serve as a write-side committer, or
-// nil if it can. Bare-nil and typed-nil pointers count as absent. A concrete
-// held by value is rejected so the committer carries the same shape the
-// decoder yields: the type registry always constructs PartyProxy concretes as
-// pointers (its constructors return `&Concrete{}`), so a committer built by
-// hand and one read back round-trip identically only when both are pointers.
-// Messages name no field path; callers prefix their own.
-func checkCommitter(c rm.PartyProxy) error {
-	if c == nil || rm.IsTypedNil(c) {
-		return errors.New("committer is nil")
-	}
-	switch c.(type) {
-	case *rm.PartyIdentified, *rm.PartyRelated, *rm.PartySelf:
-		return nil
-	default:
-		return fmt.Errorf("committer is a non-pointer %T; PartyProxy concretes must be pointers, matching the shape the decoder yields", c)
-	}
-}
-
 // MarshalJSON emits the ITS-REST write-side audit shape. `_type` is the
 // resolved [AuditType] (default AuditTypeAuditDetails); time_committed is
 // never emitted (server-assigned).
 func (a UpdateAudit) MarshalJSON() ([]byte, error) {
-	if err := checkCommitter(a.Committer); err != nil {
+	if err := contribcore.CheckCommitter(a.Committer); err != nil {
 		return nil, fmt.Errorf("contribution.UpdateAudit: %w", err)
 	}
 	t := a.Type

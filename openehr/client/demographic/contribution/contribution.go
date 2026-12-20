@@ -1,0 +1,146 @@
+package contribution
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	openehrclient "github.com/cadasto/openehr-sdk-go/openehr/client"
+	"github.com/cadasto/openehr-sdk-go/openehr/rm"
+	"github.com/cadasto/openehr-sdk-go/openehr/serialize/canjson"
+	"github.com/cadasto/openehr-sdk-go/transport"
+)
+
+const (
+	routeCommit = "/demographic/contribution"
+	routeGet    = "/demographic/contribution/{contribution_uid}"
+)
+
+// commitConfig is the resolved option set for [Commit].
+type commitConfig struct {
+	prefer transport.Prefer
+}
+
+// CommitOption mutates [Commit]'s request shape.
+type CommitOption func(*commitConfig)
+
+// WithPrefer overrides the response-shape preference. The default is
+// [transport.PreferMinimal]. With PreferRepresentation the server returns the
+// persisted Contribution, which is decoded into the returned
+// [*rm.Contribution]; an empty or undecodable 2xx body is a
+// [*openehrclient.NoRepresentationError], not a silent metadata-only
+// success. PreferIdentifier is metadata-only: its body is not decoded.
+func WithPrefer(p transport.Prefer) CommitOption {
+	return func(c *commitConfig) { c.prefer = p }
+}
+
+// Commit posts a multi-version demographic Contribution. The commit audit is
+// carried inside the [Submission] body; there is no separate
+// `openehr-audit-details` header.
+//
+// Wire: POST /demographic/contribution. The request body is the
+// Contribution_create shape, each version carrying its PARTY inline; the
+// response is the persisted `rm.Contribution`, returned under
+// `Prefer: return=representation`. After a 2xx with PreferRepresentation, an
+// empty, null or undecodable body is a [*openehrclient.NoRepresentationError]
+// that carries the commit metadata; a non-2xx stays a [*transport.WireError].
+// A successful minimal or identifier write returns a nil `*rm.Contribution`.
+//
+// A nil batch, or one [Submission.Validate] refuses, fails with
+// [transport.ErrInvalidConfig] before any request is issued. A concurrency
+// failure within the batch surfaces as [transport.ErrVersionConflict].
+func Commit(ctx context.Context, c *transport.Client, batch *Submission, opts ...CommitOption) (*rm.Contribution, *openehrclient.VersionMetadata, error) {
+	if batch == nil {
+		return nil, nil, fmt.Errorf("contribution.Commit: %w: nil Submission", transport.ErrInvalidConfig)
+	}
+	if err := batch.Validate(); err != nil {
+		return nil, nil, fmt.Errorf("contribution.Commit: %w: %w", transport.ErrInvalidConfig, err)
+	}
+	cfg := commitConfig{prefer: transport.PreferMinimal}
+	for _, o := range opts {
+		if o != nil {
+			o(&cfg)
+		}
+	}
+	body, err := canjson.Marshal(batch)
+	if err != nil {
+		return nil, nil, fmt.Errorf("contribution.Commit: marshal body: %w", err)
+	}
+	req := &transport.Request{
+		Method: http.MethodPost,
+		Path:   routeCommit,
+		Route:  routeCommit,
+		Body:   body,
+		Prefer: cfg.prefer,
+	}
+	resp, err := c.Do(ctx, req)
+	if err != nil {
+		if resp != nil {
+			return nil, openehrclient.NewVersionMetadata(resp.Metadata), err
+		}
+		return nil, nil, err
+	}
+	meta := openehrclient.NewVersionMetadata(resp.Metadata)
+	if cfg.prefer != transport.PreferRepresentation {
+		return nil, meta, nil
+	}
+	// JSON null decodes into rm.Contribution as a nil-error no-op, so it is
+	// classified as empty (REQ-094), as the EHR leaf's Commit does.
+	if transport.IsNoRepresentationBody(resp.Body) {
+		return nil, meta, &openehrclient.NoRepresentationError{
+			Meta:  meta,
+			Cause: fmt.Errorf("contribution.Commit: %w: Prefer=return=representation but response body is empty or null", transport.ErrInvalidShape),
+		}
+	}
+	var out rm.Contribution
+	if err := canjson.Unmarshal(resp.Body, &out); err != nil {
+		return nil, meta, &openehrclient.NoRepresentationError{
+			Meta:  meta,
+			Cause: fmt.Errorf("contribution.Commit: decode response: %w", err),
+		}
+	}
+	return &out, meta, nil
+}
+
+// Get reads a persisted demographic contribution by uid.
+//
+// Wire: GET /demographic/contribution/{contribution_uid}. The response
+// decodes as the persisted `*rm.Contribution`, whose versions are
+// references, not the [Submission] shape [Commit] sends. The returned
+// [*openehrclient.VersionMetadata] carries whatever headers the server sent;
+// a read need not populate it.
+//
+// An empty contributionUID fails with [transport.ErrInvalidConfig] before
+// any request is issued; a 404 maps to [transport.ErrNotFound]. Only
+// canonical JSON is requested.
+func Get(ctx context.Context, c *transport.Client, contributionUID string) (*rm.Contribution, *openehrclient.VersionMetadata, error) {
+	if contributionUID == "" {
+		return nil, nil, fmt.Errorf("contribution.Get: %w: empty contributionUID", transport.ErrInvalidConfig)
+	}
+	req := &transport.Request{
+		Method: http.MethodGet,
+		Path:   "/demographic/contribution/" + contributionUID,
+		Route:  routeGet,
+	}
+	out, meta, err := transport.Decode[rm.Contribution](ctx, c, req)
+	return out, openehrclient.NewVersionMetadata(meta), err
+}
+
+// Repository mirrors the package functions as a dependency-injection seam.
+type Repository interface {
+	Commit(ctx context.Context, batch *Submission, opts ...CommitOption) (*rm.Contribution, *openehrclient.VersionMetadata, error)
+	Get(ctx context.Context, contributionUID string) (*rm.Contribution, *openehrclient.VersionMetadata, error)
+}
+
+// NewRepository binds c to a Repository.
+func NewRepository(c *transport.Client) Repository { return &repository{c: c} }
+
+type repository struct{ c *transport.Client }
+
+func (r *repository) Commit(ctx context.Context, batch *Submission, opts ...CommitOption) (*rm.Contribution, *openehrclient.VersionMetadata, error) {
+	return Commit(ctx, r.c, batch, opts...)
+}
+
+func (r *repository) Get(ctx context.Context, contributionUID string) (*rm.Contribution, *openehrclient.VersionMetadata, error) {
+	return Get(ctx, r.c, contributionUID)
+}

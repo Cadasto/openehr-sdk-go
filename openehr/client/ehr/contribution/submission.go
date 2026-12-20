@@ -2,9 +2,9 @@ package contribution
 
 import (
 	jsonv2 "encoding/json/v2"
-	"errors"
 	"fmt"
 
+	"github.com/cadasto/openehr-sdk-go/openehr/client/internal/contribcore"
 	"github.com/cadasto/openehr-sdk-go/openehr/rm"
 	"github.com/cadasto/openehr-sdk-go/openehr/rm/typereg"
 )
@@ -44,9 +44,10 @@ type Submission struct {
 
 // CommitVersion is the marker interface for Submission.Versions[i].
 // Closed type-set: *[OriginalVersion][T] and *[ImportedVersion][T] for the
-// four versionable T's. Other types satisfying this method set
-// (json.MarshalerTo + BMMName() string) are detected at Submission.Validate
-// via the BMMName check.
+// four versionable T's, or, in a submission of the demographic contribution
+// package, for the five PARTY classes. Other types satisfying this method set
+// (json.MarshalerTo + BMMName() string) are refused by Submission.Validate,
+// which names them by their Go type.
 //
 // The write-side wrappers marshal through the encoding/json/v2 streaming
 // pair, so the constraint is [jsonv2.MarshalerTo], not the v1
@@ -81,44 +82,45 @@ var (
 // version whose Version is nil is likewise rejected: the empty wrapper
 // and empty UpdateAudit [WrapOriginalVersion] / [WrapImportedVersion]
 // produce for nil caller input surface here as errors rather than as
-// panics.
+// panics, and so does a nil Submission. An *[ImportedVersion][T] whose
+// item carries a payload must carry one of class T: a T, a *T, or a JSON
+// object whose `_type` names T's class, as JSON text or as the map a generic
+// decode yields.
 //
 // Implemented as an explicit type-switch over the 8 concrete generic
 // instantiations, with no reflection. Other types satisfying
-// the CommitVersion method set are rejected with a typed error naming
-// the BMMName for caller diagnostics. Called automatically by
-// MarshalJSON; callers may invoke it earlier to surface a typed error
+// the CommitVersion method set are rejected with an error naming their Go
+// type, without calling their methods. Called automatically by
+// MarshalJSON; callers may invoke it earlier to surface the error
 // without paying for marshalling.
 func (s *Submission) Validate() error {
-	if len(s.Versions) == 0 {
-		return errors.New("Submission.Versions: empty (Contribution_create requires at least one version)")
+	if s == nil {
+		return contribcore.ErrNilSubmission
 	}
-	if err := validateBatchAudit(s.Audit); err != nil {
-		return err
+	return contribcore.Validate(s.Audit.Committer, s.Versions, checkVersion)
+}
+
+// checkVersion admits the eight wrapper instantiations of this leaf's class
+// set and checks each through writeSideVersion; anything else is refused.
+func checkVersion(i int, v CommitVersion) error {
+	switch v.(type) {
+	case *OriginalVersion[rm.Composition],
+		*OriginalVersion[rm.EHRStatus],
+		*OriginalVersion[rm.Folder],
+		*OriginalVersion[rm.EHRAccess],
+		*ImportedVersion[rm.Composition],
+		*ImportedVersion[rm.EHRStatus],
+		*ImportedVersion[rm.Folder],
+		*ImportedVersion[rm.EHRAccess]:
+		// The assertion cannot fail: every type in this case list is a
+		// wrapper, and both wrappers implement writeSideVersion.
+		return v.(writeSideVersion).validateWrite(i)
+	default:
+		// The type alone names the element: calling one of its methods
+		// could panic, as on a struct whose embedded CommitVersion is nil
+		// (REQ-025).
+		return fmt.Errorf("Submission.Versions[%d] is %T; want *OriginalVersion[T] or *ImportedVersion[T] for T in {Composition, EHRStatus, Folder, EHRAccess}", i, v)
 	}
-	for i, v := range s.Versions {
-		if v == nil {
-			return fmt.Errorf("Submission.Versions[%d] is nil", i)
-		}
-		switch v.(type) {
-		case *OriginalVersion[rm.Composition],
-			*OriginalVersion[rm.EHRStatus],
-			*OriginalVersion[rm.Folder],
-			*OriginalVersion[rm.EHRAccess],
-			*ImportedVersion[rm.Composition],
-			*ImportedVersion[rm.EHRStatus],
-			*ImportedVersion[rm.Folder],
-			*ImportedVersion[rm.EHRAccess]:
-			// The assertion cannot fail: every type in this case list is a
-			// wrapper, and both wrappers implement writeSideVersion.
-			if err := v.(writeSideVersion).validateWrite(i); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("Submission.Versions[%d] is %T (BMMName=%q); want *OriginalVersion[T] or *ImportedVersion[T] for T in {Composition, EHRStatus, Folder, EHRAccess}", i, v, v.BMMName())
-		}
-	}
-	return nil
 }
 
 // writeSideVersion is the unexported inspection seam Validate uses to
@@ -131,36 +133,19 @@ type writeSideVersion interface {
 
 func (v *OriginalVersion[T]) validateWrite(index int) error {
 	if v == nil {
-		return fmt.Errorf("Submission.Versions[%d] is a typed-nil %T", index, v)
+		return contribcore.TypedNilVersion(index, v)
 	}
-	if v.Version == nil {
-		return fmt.Errorf("Submission.Versions[%d]: Version is nil", index)
-	}
-	return validateWriteAudit(index, v.CommitAudit)
+	return contribcore.CheckVersion(index, v.Version == nil, v.CommitAudit.Committer)
 }
 
 func (v *ImportedVersion[T]) validateWrite(index int) error {
 	if v == nil {
-		return fmt.Errorf("Submission.Versions[%d] is a typed-nil %T", index, v)
+		return contribcore.TypedNilVersion(index, v)
 	}
-	if v.Version == nil {
-		return fmt.Errorf("Submission.Versions[%d]: Version is nil", index)
+	if err := contribcore.CheckVersion(index, v.Version == nil, v.CommitAudit.Committer); err != nil {
+		return err
 	}
-	return validateWriteAudit(index, v.CommitAudit)
-}
-
-func validateBatchAudit(a UpdateAudit) error {
-	if err := checkCommitter(a.Committer); err != nil {
-		return fmt.Errorf("Submission.Audit: %w", err)
-	}
-	return nil
-}
-
-func validateWriteAudit(index int, a UpdateAudit) error {
-	if err := checkCommitter(a.Committer); err != nil {
-		return fmt.Errorf("Submission.Versions[%d]: commit_audit.%w", index, err)
-	}
-	return nil
+	return contribcore.CheckImportedData[T](index, v.Version.Item.Data)
 }
 
 // submissionJSON is the on-the-wire shape — no `_type` envelope because
