@@ -4,8 +4,8 @@
 # hand, so this pins only the upstream commit — NOT a per-file sha256 lock.
 source_repo: ehrbase/integration-tests
 source_path: tests/robot/_resources/test_data_sets
-commit: e8183a7b3af439407b736395da36bda19ade87de
-commit_date: 2026-12-14T15:23:55+02:00
-recorded_utc: 2026-12-15
-source_tree: https://github.com/ehrbase/integration-tests/tree/e8183a7b3af439407b736395da36bda19ade87de/tests/robot/_resources/test_data_sets
+commit: 71960e84fb6e1a9737f70636934f2f57e34fefdb
+commit_date: 2026-12-16T09:45:43+02:00
+recorded_utc: 2026-12-20
+source_tree: https://github.com/ehrbase/integration-tests/tree/71960e84fb6e1a9737f70636934f2f57e34fefdb/tests/robot/_resources/test_data_sets
 license: Apache-2.0 (see THIRD_PARTY_LICENSES.md)

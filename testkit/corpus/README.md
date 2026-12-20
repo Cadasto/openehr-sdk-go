@@ -201,7 +201,7 @@ Two OPTs in this table are not CODE24's. `alternative_types.en.v1` is byte-ident
 
 ### ehrbase (openEHR_SDK)
 
-**License:** Apache 2.0 — [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) (pin `e07110a2d969d6971ff157b93288f64ee30764af`, the `ehrbase/openEHR_SDK` line of [`UPSTREAM_PINS.txt`](UPSTREAM_PINS.txt)).
+**License:** Apache 2.0 — [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) (pin `53675f9390e9de8e2e3ea06bddf72dac54c28c91`, the `ehrbase/openEHR_SDK` line of [`UPSTREAM_PINS.txt`](UPSTREAM_PINS.txt)).
 
 **RM-only** (`rm/`, no OPT):
 
@@ -224,7 +224,7 @@ Two OPTs in this table are not CODE24's. `alternative_types.en.v1` is byte-ident
 | `IDCR - Laboratory Test Report.v0` | yes | — | yes | XML round-trip |
 | `IDCR -  Adverse Reaction List.v1` | yes | — | yes | XML round-trip (upstream double space in id) |
 
-**WebTemplate oracles** (`webtemplate/`, from commit `e07110a2d969d6971ff157b93288f64ee30764af`, the openEHR_SDK line of [`UPSTREAM_PINS.txt`](UPSTREAM_PINS.txt), as [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) records; file stems match `template_id`, and each OPT sits beside its reference WebTemplate golden except `test_all_types.en.v1`'s, which the cross-format set already vendors):
+**WebTemplate oracles** (`webtemplate/`, from commit `53675f9390e9de8e2e3ea06bddf72dac54c28c91`, the openEHR_SDK line of [`UPSTREAM_PINS.txt`](UPSTREAM_PINS.txt), as [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) records; file stems match `template_id`, and each OPT sits beside its reference WebTemplate golden except `test_all_types.en.v1`'s, which the cross-format set already vendors):
 
 | Template id | Role | Size (OPT + golden) |
 |---|---|---|
