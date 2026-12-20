@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-20
+
+Sixtieth `v0.x` minor: the Demographic API gains a contribution client, which commits several parties in one atomic contribution and reads one back. **Breaking:** a contribution builder fails on a nil or unusable per-version committer, and the EHR contribution's `Validate` refuses an imported version whose item holds another class than its wrapper.
+
+### Added
+
+- **`openehr/client/demographic/contribution`** commits PERSON, ORGANISATION, GROUP, AGENT and ROLE versions in one atomic contribution through `Commit` and a `Builder` of its own, refusing an imported version, and reads a contribution back through `Get` (REQ-130, REQ-174).
+- **`testkit/probes`** adds PROBE-113, a Sandbox probe of the demographic contribution routes' wire, and PROBE-091 now checks the demographic `Get`'s path segment.
+
+### Changed
+
+- **Breaking: contribution builders** fail `Build` on a nil or unusable `WithVersionCommitter` instead of falling back to the batch committer, and the EHR `Submission.Validate` refuses an imported version whose item's payload class differs from its wrapper's (REQ-130).
+- **Contribution `Submission.Validate`** refuses a nil `Submission` instead of panicking, and names a version of a foreign type by its Go type without calling its methods (REQ-130).
+- **`testkit/corpus`** re-pins EHRbase's openEHR_SDK after its 2.37.0 release, its integration tests, and its server after the 2.39.0 and 2.40.0 releases, with no vendored file changed.
+
 ## [0.59.1] - 2026-12-15
 
 First `v0.59` patch: the test corpus follows two upstream releases, with no change to the SDK's packages.

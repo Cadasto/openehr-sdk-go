@@ -186,7 +186,7 @@ openEHR REST deployment.
 ## Quick start
 
 ```bash
-go get github.com/cadasto/openehr-sdk-go@v0.59.1
+go get github.com/cadasto/openehr-sdk-go@v0.60.0
 ```
 
 ```go
