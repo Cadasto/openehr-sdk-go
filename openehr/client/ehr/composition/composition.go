@@ -550,6 +550,11 @@ func Update(ctx context.Context, c *transport.Client, ehrID ehr.EHRID, voID open
 // the metadata returned beside the error; 404 (unknown EHR or version) →
 // [transport.ErrNotFound]. A 400 (for example, already deleted) has no
 // sentinel and surfaces as a bare [transport.WireError].
+//
+// On success the returned metadata carries the ETag and Location the
+// server sent, if any. Servers differ in the version they name there:
+// the version the deletion wrote, or the one it deleted. Read the
+// versioned composition when the deletion's own version uid matters.
 func Delete(ctx context.Context, c *transport.Client, ehrID ehr.EHRID, versionUID openehrclient.VersionUID, opts ...DeleteOption) (*openehrclient.VersionMetadata, error) {
 	if ehrID == "" {
 		return nil, fmt.Errorf("composition.Delete: %w: empty EHRID", transport.ErrInvalidConfig)

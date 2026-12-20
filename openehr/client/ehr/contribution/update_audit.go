@@ -49,11 +49,13 @@ type UpdateAudit struct {
 	// the commit audit as the RM AUDIT_DETAILS, EHRbase among them, refuses a
 	// commit without a non-empty system id on the batch audit and on every
 	// version's commit_audit; [Builder.WithSystemID] sets the batch one and
-	// the builder copies it into each version. EHRbase accepts any non-empty
-	// value and records its own system id on the stored audit, so the
-	// system_id of the EHR being written to ([rm.EHR.SystemID], which
-	// `ehr.Create` and `ehr.Get` return) is a natural value. The SDK cannot
-	// pick one itself. A refusal for a missing system id is fixed by setting
+	// the builder copies it into each version. EHRbase 2.40.0 and earlier
+	// accept any non-empty value and record their own system id on the
+	// stored audit; the release after 2.40.0 refuses, by default, any value
+	// other than its own system id. The system_id of the EHR being written
+	// to ([rm.EHR.SystemID], which `ehr.Create` and `ehr.Get` return) is
+	// that id on EHRbase, so it is the value to send. The SDK cannot pick
+	// one itself. A refusal for a missing system id is fixed by setting
 	// one, not by switching [UpdateAudit.Type] to [AuditTypeUpdateAudit]:
 	// EHRbase does not resolve that type and refuses it with or without a
 	// system id.

@@ -131,11 +131,11 @@ func coreLiveEntries(id ehr.EHRID) []probe.Entry {
 					// "Options and Conformance" operation (system-validation.openapi.yaml,
 					// SHOULD-level). A 404 is that endpoint being absent, so it is
 					// an unmet precondition (REQ-082 skip), not a failed assertion.
-					// EHRbase 2.35.1 does not implement it — an accepted deployment
+					// EHRbase before 2.39.0 does not implement it — an accepted deployment
 					// deviation recorded in probe-harness.md § Live mode. The
 					// probe passes against a deployment that serves it.
 					if errors.Is(err, transport.ErrNotFound) {
-						return probe.Result{Status: probe.StatusSkip, Detail: "precondition absent: deployment does not expose the System capabilities endpoint (OPTIONS /) — spec-defined, EHRbase 2.35.1 does not implement it (accepted deviation)"}, nil
+						return probe.Result{Status: probe.StatusSkip, Detail: "precondition absent: deployment does not expose the System capabilities endpoint (OPTIONS /) — spec-defined, EHRbase before 2.39.0 does not implement it (accepted deviation)"}, nil
 					}
 					return liveFail(err), nil
 				}

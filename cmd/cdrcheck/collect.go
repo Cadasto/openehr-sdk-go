@@ -15,9 +15,9 @@ import (
 	"strings"
 )
 
-// utf8BOM is the UTF-8 byte-order mark. EHRbase refuses an OPT that starts
-// with one ("Content is not allowed in prolog"), so the run strips it before
-// every upload, and before it reads or rewrites an OPT.
+// utf8BOM is the UTF-8 byte-order mark. EHRbase before 2.40.0 refuses an
+// OPT that starts with one ("Content is not allowed in prolog"), so the run
+// strips it before every upload, and before it reads or rewrites an OPT.
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 func stripBOM(b []byte) []byte { return bytes.TrimPrefix(b, utf8BOM) }

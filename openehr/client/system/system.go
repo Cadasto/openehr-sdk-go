@@ -165,10 +165,13 @@ const (
 //
 // openEHR REST 1.1.0 defines the System API's single operation
 // as `OPTIONS /` (operationId `options`). Call this once at startup to
-// confirm the deployment's declared spec version matches the ITS-REST
-// version the SDK targets. Capabilities respects the transport's
-// configured auth path; anonymous calls are possible by
-// constructing a separate transport.Client with auth.AnonymousTokenSource.
+// read the ITS-REST version the deployment declares. A deployment may
+// declare an earlier release than some of the operations it serves
+// (EHRbase 2.39.0 declares 1.0.3), so a version other than the one the
+// SDK targets is information, not proof that a call will fail.
+// Capabilities respects the transport's configured auth path; anonymous
+// calls are possible by constructing a separate transport.Client with
+// auth.AnonymousTokenSource.
 func Capabilities(ctx context.Context, c *transport.Client) (*ServiceCapabilities, *transport.Metadata, error) {
 	req := &transport.Request{
 		Method: http.MethodOptions,
