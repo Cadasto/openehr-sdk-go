@@ -1884,7 +1884,7 @@ A caller-supplied `uid`, by contrast, **MUST** be emitted verbatim — the omiss
 
 #### Builder contract
 
-- `Build` **MUST** return a `*Submission` that passes `Validate`, or a typed error and no submission — never a partially populated one.
+- `Build` **MUST** return a `*Submission` that passes `Validate`, or an error and no submission — never a partially populated one.
   It does not panic on any caller input ([REQ-025](idiom.md#errors-req-025)).
 - `Build` **MUST** be idempotent and return a submission independent of the builder, which mutating the builder afterwards does not change.
 - An accumulation error (an unsupported operation, a missing preceding uid) **MUST** be reported at `Build`, not swallowed and not panicked at the call that made it — a fluent chain has nowhere to return an error.
