@@ -11,6 +11,7 @@ import (
 	"github.com/cadasto/openehr-sdk-go/openehr/client/admin"
 	"github.com/cadasto/openehr-sdk-go/openehr/client/definition"
 	"github.com/cadasto/openehr-sdk-go/openehr/client/demographic"
+	demographiccontribution "github.com/cadasto/openehr-sdk-go/openehr/client/demographic/contribution"
 	"github.com/cadasto/openehr-sdk-go/openehr/client/ehr"
 	"github.com/cadasto/openehr-sdk-go/openehr/client/ehr/composition"
 	"github.com/cadasto/openehr-sdk-go/openehr/client/ehr/contribution"
@@ -59,6 +60,7 @@ const (
 //   - query.RunStored              — /query/{qualified_query_name}
 //   - definition.GetOperationalTemplate — /definition/template/{format}/{template_id}
 //   - demographic.GetVersionedParty — /demographic/versioned_party/{uid}
+//   - demographic/contribution.Get — /demographic/contribution/{contribution_uid}
 //   - admin.DeleteEHR              — /admin/ehr/{ehr_id}
 //
 // Not driven, deliberately: `itemtags` builds no transport.Request of its
@@ -211,6 +213,13 @@ func hostileLeaves() []hostileLeaf {
 		}},
 		{"demographic.GetVersionedParty", func(ctx context.Context, c *transport.Client, id string) error {
 			_, _, err := demographic.GetVersionedParty(ctx, c, openehrclient.VersionedObjectID(id))
+			return err
+		}},
+		{"demographic/contribution.Get", func(ctx context.Context, c *transport.Client, id string) error {
+			// The demographic contribution leaf's one interpolation site; its
+			// Commit posts to a fixed path. Get refuses only an empty uid, so a
+			// refusal here can only come from the transport.
+			_, _, err := demographiccontribution.Get(ctx, c, id)
 			return err
 		}},
 		{"admin.DeleteEHR", func(ctx context.Context, c *transport.Client, id string) error {
