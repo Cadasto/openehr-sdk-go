@@ -8,14 +8,16 @@
 // write paths share: the commit audit ([ehrcontribution.UpdateAudit] and
 // [ehrcontribution.AuditType]), the change types ([ehrcontribution.ChangeType]),
 // the version options ([ehrcontribution.VersionOption], such as
-// [ehrcontribution.WithLifecycleState]), the version wrappers
-// ([ehrcontribution.OriginalVersion] and [ehrcontribution.ImportedVersion]) and
-// their marker [ehrcontribution.CommitVersion]. The rules of that package's
+// [ehrcontribution.WithLifecycleState]), the version wrapper
+// ([ehrcontribution.OriginalVersion]) and its marker
+// [ehrcontribution.CommitVersion]. The rules of that package's
 // [ehrcontribution.Builder] hold here unchanged.
 //
 // What is this package's own is its class set and its route. [Builder] and
 // [Submission.Validate] admit the five PARTY classes the Demographic API
-// versions (PERSON, ORGANISATION, GROUP, AGENT and ROLE) and nothing else:
+// versions (PERSON, ORGANISATION, GROUP, AGENT and ROLE), each as an original
+// version, and nothing else; an imported version is refused, as the
+// Demographic API describes no way to commit one.
 // [Creation], [Amendment], [Modification] and [Deletion] take the class as a
 // type constraint, so a payload of another class does not compile, and a
 // [Change] built for an EHR contribution cannot be added to this builder.

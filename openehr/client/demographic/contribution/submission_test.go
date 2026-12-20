@@ -73,8 +73,8 @@ func (fakeNonVersion) BMMName() string { return "WRONG_TYPE" }
 // left nil, so calling any of its methods panics.
 type embeddedNilVersion struct{ ehrcontribution.CommitVersion }
 
-// TestSubmissionValidateAdmitsThePartyClasses — both wrappers of each of the
-// five PARTY classes pass Validate. REQ-130.
+// TestSubmissionValidateAdmitsThePartyClasses — the original-version wrapper
+// of each of the five PARTY classes passes Validate. REQ-130.
 func TestSubmissionValidateAdmitsThePartyClasses(t *testing.T) {
 	cases := []struct {
 		name string
@@ -85,11 +85,6 @@ func TestSubmissionValidateAdmitsThePartyClasses(t *testing.T) {
 		{"original group", original(party[rm.Group](t, "group.json"))},
 		{"original agent", original(party[rm.Agent](t, "agent.json"))},
 		{"original role", original(party[rm.Role](t, "role.json"))},
-		{"imported person", imported[rm.Person]()},
-		{"imported organisation", imported[rm.Organisation]()},
-		{"imported group", imported[rm.Group]()},
-		{"imported agent", imported[rm.Agent]()},
-		{"imported role", imported[rm.Role]()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,7 +152,7 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 			name: "a wrapper with a nil Version at the second index",
 			sub: &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{
 				original(person),
-				ehrcontribution.WrapImportedVersion[rm.Role](nil),
+				ehrcontribution.WrapOriginalVersion[rm.Role](nil),
 			}},
 			wantErr: "Submission.Versions[1]: Version is nil",
 		},
@@ -265,56 +260,41 @@ func TestSubmissionNilReceiver(t *testing.T) {
 	}
 }
 
-// TestSubmissionValidateChecksImportedItemClass — an IMPORTED_VERSION's
-// class is its item's payload, so a PERSON wrapper carrying a COMPOSITION,
-// a class the demographic endpoint does not admit, is refused, in Go form
-// and as JSON text, as is a payload whose class cannot be read. REQ-130.
-func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
+// TestSubmissionValidateRefusesImportedVersions — the Demographic API's
+// UpdateVersion carries the payload and lifecycle state on the version
+// itself, which an IMPORTED_VERSION holds under item, so an imported version
+// of every PARTY class is refused, built by hand or read with
+// canjson.Unmarshal and wrapped, and MarshalJSON encodes none. REQ-130.
+func TestSubmissionValidateRefusesImportedVersions(t *testing.T) {
 	cases := []struct {
-		name    string
-		data    any
-		wantErr string
+		name string
+		v    ehrcontribution.CommitVersion
 	}{
-		{name: "no payload", data: nil},
-		{name: "a person value", data: rm.Person{}},
-		{name: "a person pointer", data: &rm.Person{}},
-		{name: "person JSON text", data: jsontext.Value(`{"name":{"value":"x"},"_type":"PERSON"}`)},
-		{name: "a composition pointer", data: &rm.Composition{}, wantErr: "item.data is *rm.Composition; want PERSON"},
-		{name: "composition JSON text", data: jsontext.Value(`{"_type":"COMPOSITION"}`), wantErr: "item.data has `_type` \"COMPOSITION\"; want \"PERSON\""},
-		{name: "organisation JSON text", data: jsontext.Value(`{"_type":"ORGANISATION"}`), wantErr: "want \"PERSON\""},
-		{name: "a decoded person map", data: map[string]any{"_type": "PERSON"}},
-		{name: "a decoded composition map", data: map[string]any{"_type": "COMPOSITION"}, wantErr: "item.data has `_type` \"COMPOSITION\"; want \"PERSON\""},
-		{name: "a value of no readable class", data: []any{1}, wantErr: "item.data is []interface {}"},
+		{"imported person", imported[rm.Person]()},
+		{"imported organisation", imported[rm.Organisation]()},
+		{"imported group", imported[rm.Group]()},
+		{"imported agent", imported[rm.Agent]()},
+		{"imported role", imported[rm.Role]()},
+		{"decoded imported person", decodedImportedPerson(t)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			iv := imported[rm.Person]()
-			if tc.data != nil {
-				d := tc.data
-				iv.Version.Item.Data = &d
-			}
-			sub := &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{iv}}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{tc.v}}
 			err := sub.Validate()
-			if tc.wantErr == "" {
-				if err != nil {
-					t.Errorf("Validate() = %v, want nil", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			if err == nil || !strings.Contains(err.Error(), "commits original versions only") {
+				t.Errorf("Validate() = %v, want the refusal of an imported version", err)
 			}
 			if _, mErr := sub.MarshalJSON(); mErr == nil {
-				t.Error("MarshalJSON encoded a submission Validate refuses")
+				t.Error("MarshalJSON encoded an imported version")
 			}
 		})
 	}
 }
 
-// TestSubmissionValidateAdmitsADecodedImportedVersion — an imported PERSON
-// read with canjson.Unmarshal, whose item payload is the map a decode into
-// any yields, passes Validate once wrapped. REQ-130.
-func TestSubmissionValidateAdmitsADecodedImportedVersion(t *testing.T) {
+// decodedImportedPerson is an imported PERSON as a caller reads one with
+// canjson.Unmarshal and wraps it.
+func decodedImportedPerson(t *testing.T) ehrcontribution.CommitVersion {
+	t.Helper()
 	src := imported[rm.Person]().Version
 	var payload any = &rm.Person{}
 	src.Item.Data = &payload
@@ -326,14 +306,5 @@ func TestSubmissionValidateAdmitsADecodedImportedVersion(t *testing.T) {
 	if err := canjson.Unmarshal(raw, &decoded); err != nil {
 		t.Fatalf("decode the imported version: %v", err)
 	}
-	if decoded.Item.Data == nil {
-		t.Fatal("decoded item has no data")
-	}
-	if _, ok := (*decoded.Item.Data).(map[string]any); !ok {
-		t.Fatalf("decoded item.data is %T, want the map[string]any this test is about", *decoded.Item.Data)
-	}
-	sub := &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{ehrcontribution.WrapImportedVersion(&decoded)}}
-	if err := sub.Validate(); err != nil {
-		t.Errorf("Validate() = %v, want nil", err)
-	}
+	return ehrcontribution.WrapImportedVersion(&decoded)
 }

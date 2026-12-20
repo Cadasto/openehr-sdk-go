@@ -20,10 +20,9 @@ type Submission struct {
 	// carried inside the body.
 	Audit ehrcontribution.UpdateAudit
 	// Versions are the versions to commit. Each element must be an
-	// *[ehrcontribution.OriginalVersion][T] or
-	// *[ehrcontribution.ImportedVersion][T] for T in {rm.Person,
+	// *[ehrcontribution.OriginalVersion][T] for T in {rm.Person,
 	// rm.Organisation, rm.Group, rm.Agent, rm.Role}; [Submission.Validate]
-	// refuses anything else.
+	// refuses anything else, an imported version included.
 	Versions []ehrcontribution.CommitVersion
 }
 
@@ -33,24 +32,19 @@ var (
 	_ ehrcontribution.CommitVersion = (*ehrcontribution.OriginalVersion[rm.Group])(nil)
 	_ ehrcontribution.CommitVersion = (*ehrcontribution.OriginalVersion[rm.Agent])(nil)
 	_ ehrcontribution.CommitVersion = (*ehrcontribution.OriginalVersion[rm.Role])(nil)
-	_ ehrcontribution.CommitVersion = (*ehrcontribution.ImportedVersion[rm.Person])(nil)
-	_ ehrcontribution.CommitVersion = (*ehrcontribution.ImportedVersion[rm.Organisation])(nil)
-	_ ehrcontribution.CommitVersion = (*ehrcontribution.ImportedVersion[rm.Group])(nil)
-	_ ehrcontribution.CommitVersion = (*ehrcontribution.ImportedVersion[rm.Agent])(nil)
-	_ ehrcontribution.CommitVersion = (*ehrcontribution.ImportedVersion[rm.Role])(nil)
 )
 
 // Validate enforces the closed class set: each element of Versions must be
-// an *[ehrcontribution.OriginalVersion][T] or
-// *[ehrcontribution.ImportedVersion][T] for one of the five PARTY classes, so
-// a wrapper of an EHR class is refused. It also refuses an empty Versions, a
-// nil or typed-nil element, a wrapper whose Version is nil, and a batch or
-// version audit whose committer is absent or held by value, the same
-// refusals as the EHR package's Submission.Validate, and an imported version
-// whose item payload is not of its wrapper's class. A nil Submission is an
-// error too, not a panic.
+// an *[ehrcontribution.OriginalVersion][T] for one of the five PARTY classes,
+// so a wrapper of an EHR class is refused. An imported version is refused
+// too: the Demographic API describes a committed version as an original one,
+// with its payload and lifecycle state on the version itself. Validate also
+// refuses an empty Versions, a nil or typed-nil element, a wrapper whose
+// Version is nil, and a batch or version audit whose committer is absent or
+// held by value, the same refusals as the EHR package's Submission.Validate.
+// A nil Submission is an error too, not a panic.
 //
-// It is an explicit type switch over the ten wrapper instantiations, with no
+// It is an explicit type switch over the wrapper instantiations, with no
 // reflection. MarshalJSON calls it; call it earlier to surface the error
 // without encoding.
 func (s *Submission) Validate() error {
@@ -60,8 +54,9 @@ func (s *Submission) Validate() error {
 	return contribcore.Validate(s.Audit.Committer, s.Versions, checkVersion)
 }
 
-// checkVersion admits the ten wrapper instantiations of this leaf's class
-// set and refuses anything else, the EHR classes included (REQ-130 § Builder
+// checkVersion admits the five original-version wrappers of this leaf's
+// class set and refuses anything else: the EHR classes, and an imported
+// version, which the pin's UpdateVersion does not describe (REQ-130 § Builder
 // contract).
 func checkVersion(i int, v ehrcontribution.CommitVersion) error {
 	switch w := v.(type) {
@@ -75,21 +70,17 @@ func checkVersion(i int, v ehrcontribution.CommitVersion) error {
 		return checkOriginal(i, w)
 	case *ehrcontribution.OriginalVersion[rm.Role]:
 		return checkOriginal(i, w)
-	case *ehrcontribution.ImportedVersion[rm.Person]:
-		return checkImported(i, w)
-	case *ehrcontribution.ImportedVersion[rm.Organisation]:
-		return checkImported(i, w)
-	case *ehrcontribution.ImportedVersion[rm.Group]:
-		return checkImported(i, w)
-	case *ehrcontribution.ImportedVersion[rm.Agent]:
-		return checkImported(i, w)
-	case *ehrcontribution.ImportedVersion[rm.Role]:
-		return checkImported(i, w)
+	case *ehrcontribution.ImportedVersion[rm.Person],
+		*ehrcontribution.ImportedVersion[rm.Organisation],
+		*ehrcontribution.ImportedVersion[rm.Group],
+		*ehrcontribution.ImportedVersion[rm.Agent],
+		*ehrcontribution.ImportedVersion[rm.Role]:
+		return fmt.Errorf("Submission.Versions[%d] is an imported version, %T; a demographic contribution commits original versions only", i, v)
 	default:
 		// The type alone names the element: calling one of its methods
 		// could panic, as on a struct whose embedded CommitVersion is nil
 		// (REQ-025).
-		return fmt.Errorf("Submission.Versions[%d] is %T; want *OriginalVersion[T] or *ImportedVersion[T] for T in {Person, Organisation, Group, Agent, Role}", i, v)
+		return fmt.Errorf("Submission.Versions[%d] is %T; want *OriginalVersion[T] for T in {Person, Organisation, Group, Agent, Role}", i, v)
 	}
 }
 
@@ -98,16 +89,6 @@ func checkOriginal[T any](i int, v *ehrcontribution.OriginalVersion[T]) error {
 		return contribcore.TypedNilVersion(i, v)
 	}
 	return contribcore.CheckVersion(i, v.Version == nil, v.CommitAudit.Committer)
-}
-
-func checkImported[T any](i int, v *ehrcontribution.ImportedVersion[T]) error {
-	if v == nil {
-		return contribcore.TypedNilVersion(i, v)
-	}
-	if err := contribcore.CheckVersion(i, v.Version == nil, v.CommitAudit.Committer); err != nil {
-		return err
-	}
-	return contribcore.CheckImportedData[T](i, v.Version.Item.Data)
 }
 
 // submissionJSON is the wire shape: no `_type` envelope, as the body is a
