@@ -21,6 +21,10 @@ func (fakeNonVersion) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 func (fakeNonVersion) BMMName() string { return "WRONG_TYPE" }
 
+// embeddedNilVersion satisfies CommitVersion through an embedded interface
+// left nil, so calling any of its methods panics.
+type embeddedNilVersion struct{ contribution.CommitVersion }
+
 // newImportedVersion builds a minimal IMPORTED_VERSION<COMPOSITION> for
 // the closed-set tests. ImportedVersion wraps an OriginalVersion under
 // `Item`; both halves carry the spec-mandated discriminators.
@@ -113,7 +117,17 @@ func TestSubmissionValidate(t *testing.T) {
 				Audit:    newAudit(),
 				Versions: []contribution.CommitVersion{fakeNonVersion{}},
 			},
-			wantErr: `BMMName="WRONG_TYPE"`,
+			wantErr: "is contribution_test.fakeNonVersion;",
+		},
+		{
+			// Validate names the element by its type alone: calling its
+			// BMMName would panic.
+			name: "rejects a wrapper whose embedded CommitVersion is nil",
+			sub: &contribution.Submission{
+				Audit:    newAudit(),
+				Versions: []contribution.CommitVersion{embeddedNilVersion{}},
+			},
+			wantErr: "is contribution_test.embeddedNilVersion;",
 		},
 		{
 			name: "rejects OriginalVersion[T] with non-versionable T",
@@ -552,6 +566,49 @@ func TestSubmissionNilReceiver(t *testing.T) {
 			}()
 			if err := c.call(); err == nil || !strings.Contains(err.Error(), "nil Submission") {
 				t.Errorf("%s() = %v; want an error mentioning %q", c.name, err, "nil Submission")
+			}
+		})
+	}
+}
+
+// TestSubmissionValidateChecksImportedItemClass — an IMPORTED_VERSION's
+// class is its item's payload, so Validate checks that payload against the
+// class the wrapper is declared for: a COMPOSITION wrapper carrying a
+// PERSON is refused, in Go form and as the JSON text the decoder holds, and
+// a payload whose class cannot be read is refused too. REQ-130.
+func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
+	cases := []struct {
+		name    string
+		data    any
+		wantErr string
+	}{
+		{name: "no payload", data: nil},
+		{name: "a composition value", data: rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "a composition pointer", data: &rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "composition JSON text", data: jsontext.Value(`{"archetype_node_id":"openEHR-EHR-COMPOSITION.report.v1","_type":"COMPOSITION"}`)},
+		{name: "a person pointer", data: &rm.Person{}, wantErr: "item.data is *rm.Person; want COMPOSITION"},
+		{name: "person JSON text", data: jsontext.Value(`{"_type":"PERSON"}`), wantErr: "item.data has `_type` \"PERSON\"; want \"COMPOSITION\""},
+		{name: "JSON text with no _type", data: jsontext.Value(`{"name":{"value":"x"}}`), wantErr: "item.data has `_type` \"\""},
+		{name: "JSON text that is no object", data: jsontext.Value(`[1]`), wantErr: "item.data is not a JSON object"},
+		{name: "a generic map", data: map[string]any{"_type": "COMPOSITION"}, wantErr: "item.data is map[string]interface {}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			iv := newImportedVersion()
+			if tc.data != nil {
+				d := tc.data
+				iv.Version.Item.Data = &d
+			}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{iv}}
+			err := sub.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
 			}
 		})
 	}

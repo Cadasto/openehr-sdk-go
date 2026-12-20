@@ -46,7 +46,8 @@ var (
 // a wrapper of an EHR class is refused. It also refuses an empty Versions, a
 // nil or typed-nil element, a wrapper whose Version is nil, and a batch or
 // version audit whose committer is absent or held by value, the same
-// refusals as the EHR package's Submission.Validate. A nil Submission is an
+// refusals as the EHR package's Submission.Validate, and an imported version
+// whose item payload is not of its wrapper's class. A nil Submission is an
 // error too, not a panic.
 //
 // It is an explicit type switch over the ten wrapper instantiations, with no
@@ -85,7 +86,10 @@ func checkVersion(i int, v ehrcontribution.CommitVersion) error {
 	case *ehrcontribution.ImportedVersion[rm.Role]:
 		return checkImported(i, w)
 	default:
-		return fmt.Errorf("Submission.Versions[%d] is %T (BMMName=%q); want *OriginalVersion[T] or *ImportedVersion[T] for T in {Person, Organisation, Group, Agent, Role}", i, v, v.BMMName())
+		// The type alone names the element: calling one of its methods
+		// could panic, as on a struct whose embedded CommitVersion is nil
+		// (REQ-025).
+		return fmt.Errorf("Submission.Versions[%d] is %T; want *OriginalVersion[T] or *ImportedVersion[T] for T in {Person, Organisation, Group, Agent, Role}", i, v)
 	}
 }
 
@@ -100,7 +104,10 @@ func checkImported[T any](i int, v *ehrcontribution.ImportedVersion[T]) error {
 	if v == nil {
 		return contribcore.TypedNilVersion(i, v)
 	}
-	return contribcore.CheckVersion(i, v.Version == nil, v.CommitAudit.Committer)
+	if err := contribcore.CheckVersion(i, v.Version == nil, v.CommitAudit.Committer); err != nil {
+		return err
+	}
+	return contribcore.CheckImportedData[T](i, v.Version.Item.Data)
 }
 
 // submissionJSON is the wire shape: no `_type` envelope, as the body is a

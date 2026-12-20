@@ -26,8 +26,11 @@ type VersionConfig struct {
 	Lifecycle openehrclient.LifecycleState
 	// UID is the version's uid; an empty one is left out of the body.
 	UID string
-	// Committer, when not nil, replaces the batch committer.
+	// Committer replaces the batch committer when HasCommitter is set.
 	Committer rm.PartyProxy
+	// HasCommitter reports that Committer was set, a nil one included, so
+	// that a nil override is refused rather than read as no override.
+	HasCommitter bool
 	// Description, when not nil, replaces the batch description.
 	Description rm.DVTextLike
 	// SystemID replaces the batch system id when HasSystemID is set.
@@ -47,7 +50,7 @@ type AuditFields struct {
 // Resolve returns batch with this version's own committer, description and
 // system id in place of the batch's, where the version sets them.
 func (c VersionConfig) Resolve(batch AuditFields) AuditFields {
-	if c.Committer != nil {
+	if c.HasCommitter {
 		batch.Committer = c.Committer
 	}
 	if c.Description != nil {
@@ -79,7 +82,8 @@ type Change[A, V any] struct {
 // empty preceding uid unless it is a creation (249). The lifecycle state
 // defaults to complete, or to deleted for a deletion, before the options
 // run, and must then be a member of the openEHR version lifecycle state
-// group. A refusal is not returned here: the Change carries it to Build,
+// group. A committer the options set must be usable, as [CheckCommitter]
+// judges it. A refusal is not returned here: the Change carries it to Build,
 // because a fluent chain has nowhere to return it.
 func NewChange[T any, CT ~string, O ~func(*VersionConfig), A, V any](
 	ct CT, precedingUID string, data *T, opts []O,
@@ -112,6 +116,15 @@ func NewChange[T any, CT ~string, O ~func(*VersionConfig), A, V any](
 	}
 	if !cfg.Lifecycle.IsValid() {
 		return Change[A, V]{err: fmt.Errorf("contribution: %q is not an openEHR version-lifecycle-state code", string(cfg.Lifecycle))}
+	}
+	// A per-version committer is checked here, with the change's other
+	// refusals, so Build joins it with them rather than leaving it to
+	// Validate, which runs only once they are fixed; a nil one fails rather
+	// than inheriting the batch committer (REQ-130 § Builder contract).
+	if cfg.HasCommitter {
+		if err := CheckCommitter(cfg.Committer); err != nil {
+			return Change[A, V]{err: fmt.Errorf("contribution: WithVersionCommitter: %w", err)}
+		}
 	}
 	// Membership was just checked, so the pin has a rubric for this code;
 	// it is read here rather than inside the closure so the discarded

@@ -362,6 +362,17 @@ func TestBuilderRefusals(t *testing.T) {
 			builder: newBuilder().Add(contribution.Change{}),
 			want:    "zero Change",
 		},
+		{
+			name:    "nil version committer",
+			builder: newBuilder().Add(contribution.Creation(person, ehrcontribution.WithVersionCommitter(nil))),
+			want:    "WithVersionCommitter: committer is nil",
+		},
+		{
+			name: "version committer held by value, beside a missing change_type",
+			builder: contribution.NewBuilder().WithCommitterName("alice").
+				Add(contribution.Creation(person, ehrcontribution.WithVersionCommitter(rm.PartySelf{}))),
+			want: "WithVersionCommitter: committer is a non-pointer",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

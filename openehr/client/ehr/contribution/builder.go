@@ -113,9 +113,14 @@ func WithVersionUID(uid string) VersionOption {
 	return func(c *contribcore.VersionConfig) { c.UID = uid }
 }
 
-// WithVersionCommitter overrides the batch committer for this version.
+// WithVersionCommitter overrides the batch committer for this version. A nil
+// p, or one the batch committer would be refused for, makes Build fail
+// rather than fall back to the batch committer.
 func WithVersionCommitter(p rm.PartyProxy) VersionOption {
-	return func(c *contribcore.VersionConfig) { c.Committer = p }
+	return func(c *contribcore.VersionConfig) {
+		c.Committer = p
+		c.HasCommitter = true
+	}
 }
 
 // WithVersionDescription overrides the batch audit description for this

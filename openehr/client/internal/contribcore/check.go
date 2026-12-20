@@ -1,6 +1,8 @@
 package contribcore
 
 import (
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -71,4 +73,43 @@ func CheckVersion(index int, versionIsNil bool, committer rm.PartyProxy) error {
 		return fmt.Errorf("Submission.Versions[%d]: commit_audit.%w", index, err)
 	}
 	return nil
+}
+
+// CheckImportedData reports why the payload of the imported item at index,
+// data, is not of the class T its wrapper is declared for, or nil. An absent
+// payload passes, as does a T or *T, and JSON text, the [jsontext.Value] the
+// decoder holds, whose `_type` names T's class. Any other value is refused,
+// as its class cannot be read; so the class a leaf admits for the wrapper is
+// the class it sends.
+func CheckImportedData[T any](index int, data *any) error {
+	if data == nil || *data == nil {
+		return nil
+	}
+	want := className[T]()
+	switch d := (*data).(type) {
+	case T, *T:
+		return nil
+	case jsontext.Value:
+		var head struct {
+			Type string `json:"_type"`
+		}
+		if err := jsonv2.Unmarshal(d, &head); err != nil {
+			return fmt.Errorf("Submission.Versions[%d]: item.data is not a JSON object with a `_type`: %w", index, err)
+		}
+		if head.Type != want {
+			return fmt.Errorf("Submission.Versions[%d]: item.data has `_type` %q; want %q", index, head.Type, want)
+		}
+		return nil
+	default:
+		return fmt.Errorf("Submission.Versions[%d]: item.data is %T; want %s as *%T or JSON text", index, d, want, *new(T))
+	}
+}
+
+// className is the RM class name of T, which every versionable RM type
+// reports through BMMName on its pointer, or T's Go type where it does not.
+func className[T any]() string {
+	if n, ok := any(new(T)).(interface{ BMMName() string }); ok {
+		return n.BMMName()
+	}
+	return fmt.Sprintf("%T", *new(T))
 }

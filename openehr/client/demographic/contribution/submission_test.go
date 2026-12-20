@@ -69,6 +69,10 @@ func (fakeNonVersion) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 func (fakeNonVersion) BMMName() string { return "WRONG_TYPE" }
 
+// embeddedNilVersion satisfies CommitVersion through an embedded interface
+// left nil, so calling any of its methods panics.
+type embeddedNilVersion struct{ ehrcontribution.CommitVersion }
+
 // TestSubmissionValidateAdmitsThePartyClasses — both wrappers of each of the
 // five PARTY classes pass Validate. REQ-130.
 func TestSubmissionValidateAdmitsThePartyClasses(t *testing.T) {
@@ -126,7 +130,15 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 			sub: &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{
 				fakeNonVersion{},
 			}},
-			wantErr: `BMMName="WRONG_TYPE"`,
+			wantErr: "is contribution_test.fakeNonVersion;",
+		},
+		{
+			// Named by its type alone: calling its BMMName would panic.
+			name: "a wrapper whose embedded CommitVersion is nil",
+			sub: &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{
+				embeddedNilVersion{},
+			}},
+			wantErr: "is contribution_test.embeddedNilVersion;",
 		},
 		{name: "no versions", sub: &contribution.Submission{Audit: newAudit()}, wantErr: "empty"},
 		{
@@ -248,6 +260,50 @@ func TestSubmissionNilReceiver(t *testing.T) {
 			}()
 			if err := c.call(); err == nil || !strings.Contains(err.Error(), "nil Submission") {
 				t.Errorf("%s() = %v; want an error mentioning %q", c.name, err, "nil Submission")
+			}
+		})
+	}
+}
+
+// TestSubmissionValidateChecksImportedItemClass — an IMPORTED_VERSION's
+// class is its item's payload, so a PERSON wrapper carrying a COMPOSITION,
+// a class the demographic endpoint does not admit, is refused, in Go form
+// and as JSON text, as is a payload whose class cannot be read. REQ-130.
+func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
+	cases := []struct {
+		name    string
+		data    any
+		wantErr string
+	}{
+		{name: "no payload", data: nil},
+		{name: "a person value", data: rm.Person{}},
+		{name: "a person pointer", data: &rm.Person{}},
+		{name: "person JSON text", data: jsontext.Value(`{"name":{"value":"x"},"_type":"PERSON"}`)},
+		{name: "a composition pointer", data: &rm.Composition{}, wantErr: "item.data is *rm.Composition; want PERSON"},
+		{name: "composition JSON text", data: jsontext.Value(`{"_type":"COMPOSITION"}`), wantErr: "item.data has `_type` \"COMPOSITION\"; want \"PERSON\""},
+		{name: "organisation JSON text", data: jsontext.Value(`{"_type":"ORGANISATION"}`), wantErr: "want \"PERSON\""},
+		{name: "a generic map", data: map[string]any{"_type": "PERSON"}, wantErr: "item.data is map[string]interface {}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			iv := imported[rm.Person]()
+			if tc.data != nil {
+				d := tc.data
+				iv.Version.Item.Data = &d
+			}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{iv}}
+			err := sub.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			}
+			if _, mErr := sub.MarshalJSON(); mErr == nil {
+				t.Error("MarshalJSON encoded a submission Validate refuses")
 			}
 		})
 	}

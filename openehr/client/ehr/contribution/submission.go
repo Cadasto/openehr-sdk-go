@@ -82,13 +82,15 @@ var (
 // version whose Version is nil is likewise rejected: the empty wrapper
 // and empty UpdateAudit [WrapOriginalVersion] / [WrapImportedVersion]
 // produce for nil caller input surface here as errors rather than as
-// panics, and so does a nil Submission.
+// panics, and so does a nil Submission. An *[ImportedVersion][T] whose
+// item carries a payload must carry one of class T: a T, a *T, or JSON text
+// whose `_type` names T's class.
 //
 // Implemented as an explicit type-switch over the 8 concrete generic
 // instantiations, with no reflection. Other types satisfying
-// the CommitVersion method set are rejected with a typed error naming
-// the BMMName for caller diagnostics. Called automatically by
-// MarshalJSON; callers may invoke it earlier to surface a typed error
+// the CommitVersion method set are rejected with an error naming their Go
+// type, without calling their methods. Called automatically by
+// MarshalJSON; callers may invoke it earlier to surface the error
 // without paying for marshalling.
 func (s *Submission) Validate() error {
 	if s == nil {
@@ -113,7 +115,10 @@ func checkVersion(i int, v CommitVersion) error {
 		// wrapper, and both wrappers implement writeSideVersion.
 		return v.(writeSideVersion).validateWrite(i)
 	default:
-		return fmt.Errorf("Submission.Versions[%d] is %T (BMMName=%q); want *OriginalVersion[T] or *ImportedVersion[T] for T in {Composition, EHRStatus, Folder, EHRAccess}", i, v, v.BMMName())
+		// The type alone names the element: calling one of its methods
+		// could panic, as on a struct whose embedded CommitVersion is nil
+		// (REQ-025).
+		return fmt.Errorf("Submission.Versions[%d] is %T; want *OriginalVersion[T] or *ImportedVersion[T] for T in {Composition, EHRStatus, Folder, EHRAccess}", i, v)
 	}
 }
 
@@ -136,7 +141,10 @@ func (v *ImportedVersion[T]) validateWrite(index int) error {
 	if v == nil {
 		return contribcore.TypedNilVersion(index, v)
 	}
-	return contribcore.CheckVersion(index, v.Version == nil, v.CommitAudit.Committer)
+	if err := contribcore.CheckVersion(index, v.Version == nil, v.CommitAudit.Committer); err != nil {
+		return err
+	}
+	return contribcore.CheckImportedData[T](index, v.Version.Item.Data)
 }
 
 // submissionJSON is the on-the-wire shape — no `_type` envelope because
