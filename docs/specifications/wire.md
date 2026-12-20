@@ -1815,13 +1815,15 @@ Each contribution leaf **MUST** expose a builder that assembles a `Contribution_
 The EHR API's leaf is `openehr/client/ehr/contribution` and the Demographic API's is `openehr/client/demographic/contribution`.
 The demographic leaf takes the commit audit, the change types, the version options and the version wrappers from the EHR leaf, so the rules of this § bind both builders alike.
 The leaves differ in their route (*Submission shapes*), their class set (*Builder contract*) and the decoder, which only the EHR leaf has (*Decoding a submission*).
-The builder is named as SDK-provided by [scope.md § Synthetic data seeder](scope.md#synthetic-data-seeder).
+Both builders are named as SDK-provided by [scope.md § Synthetic data seeder](scope.md#synthetic-data-seeder).
 The builder introduces no wire shape of its own: what it emits is a `Submission` ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create), [PROBE-113](conformance.md#probe-113--demographic-contribution-reaches-the-pinned-routes)), with the one exception § *Deletion* names.
 
 #### Submission shapes
 
 A submission's request body is shaped unlike its response, which is easy to miss because the RM ships only the persisted (response) form.
-- A contribution (`POST /ehr/{ehr_id}/contribution`, or `POST /demographic/contribution` from the demographic leaf, whose pin declares the same body) sends ITS-REST `Contribution_create`, each version carrying its payload inline, and gets back the persisted `CONTRIBUTION`, whose `versions[]` are `OBJECT_REF`s to versions the server assigned ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create)).
+- A contribution (`POST /ehr/{ehr_id}/contribution`, or `POST /demographic/contribution` from the demographic leaf) sends ITS-REST `Contribution_create`, each version carrying its payload inline.
+  The two pins declare the same envelope, and each admits its own endpoint's payload classes (*Builder contract*).
+  Asked with `Prefer: return=representation`, the server answers with the persisted `CONTRIBUTION`, whose `versions[]` are `OBJECT_REF`s to versions the server assigned ([PROBE-072](conformance.md#probe-072--contribution-submission-body-matches-contribution_create)).
   A submission shaped like the persisted `CONTRIBUTION` is refused, because its `OBJECT_REF`s point at versions that do not exist yet.
   Its commit audit has the shape of the `UPDATE_AUDIT` DTO of SPECITS-95 ([ITS-REST PR 131](https://github.com/openEHR/specifications-ITS-REST/pull/131)), not of the persisted `AUDIT_DETAILS`; the `_type` it carries is *Audit*'s below.
 
@@ -1893,7 +1895,7 @@ A caller-supplied `uid`, by contrast, **MUST** be emitted verbatim — the omiss
   - the demographic leaf: `PERSON`, `ORGANISATION`, `GROUP`, `AGENT` and `ROLE`, the classes of the demographic pin's `UVersionable`.
 
   The builder's operations take the class set as a type constraint, so a payload of another class does not compile.
-- A builder holding no versions **MUST** fail at `Build`: the pin requires a non-empty `versions` array.
+- A builder holding no versions **MUST** fail at `Build`: the pin requires a `versions` array, and an empty one would commit nothing.
 
 #### Decoding a submission
 
@@ -1916,7 +1918,7 @@ The EHR leaf's `contribution.UnmarshalSubmission(data, opts...)` **MUST** decode
   - a version `_type` other than the two;
   - an audit `_type` other than the three (an empty `_type` on either reads as an omitted one);
   - an `IMPORTED_VERSION` whose `item` is absent, null or not an object;
-  - a `data` whose `_type` is absent or empty or names a type outside the four.
+  - a `data` whose `_type` is absent or empty or names a type outside the EHR leaf's four.
 
   The absent `item` is the one missing member this decoder refuses, an exception to [§ REQ-175](#req-175--missing-members-on-decode): the wrapper holds the item by value and would write one the body never held.
 - The `canjson` decode options `opts` **SHOULD** govern the audits and versions the decoder reads, an `ORIGINAL_VERSION`'s payload included, with pointers from the root of the body ([§ REQ-170](#req-170--unmatched-content-on-decode), [§ REQ-175](#req-175--missing-members-on-decode)).
