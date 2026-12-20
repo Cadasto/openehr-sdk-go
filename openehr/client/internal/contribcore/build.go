@@ -29,7 +29,7 @@ func Build[A, V any](errs []error, changes []Change[A, V], batch A, changeType r
 	// would be scribbling over the first one's working slice.
 	all := slices.Clone(errs)
 	if len(changes) == 0 {
-		all = append(all, errors.New("contribution.Builder: no versions added (Contribution_create requires at least one)"))
+		all = append(all, errors.New("contribution.Builder: no versions added (a contribution commits at least one)"))
 	}
 	// change_type and committer are both required on the pin's write-side
 	// audit DTO, and both are checked here so one Build reports both. The

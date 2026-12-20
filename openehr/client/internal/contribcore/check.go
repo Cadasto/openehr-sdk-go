@@ -40,7 +40,7 @@ var ErrNilSubmission = errors.New("contribution: nil Submission")
 // the first failure.
 func Validate[V any](committer rm.PartyProxy, versions []V, check func(index int, v V) error) error {
 	if len(versions) == 0 {
-		return errors.New("Submission.Versions: empty (Contribution_create requires at least one version)")
+		return errors.New("Submission.Versions: empty (a contribution commits at least one version)")
 	}
 	if err := CheckCommitter(committer); err != nil {
 		return fmt.Errorf("Submission.Audit: %w", err)
