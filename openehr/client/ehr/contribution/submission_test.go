@@ -590,7 +590,10 @@ func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
 		{name: "person JSON text", data: jsontext.Value(`{"_type":"PERSON"}`), wantErr: "item.data has `_type` \"PERSON\"; want \"COMPOSITION\""},
 		{name: "JSON text with no _type", data: jsontext.Value(`{"name":{"value":"x"}}`), wantErr: "item.data has `_type` \"\""},
 		{name: "JSON text that is no object", data: jsontext.Value(`[1]`), wantErr: "item.data is not a JSON object"},
-		{name: "a generic map", data: map[string]any{"_type": "COMPOSITION"}, wantErr: "item.data is map[string]interface {}"},
+		{name: "a decoded composition map", data: map[string]any{"_type": "COMPOSITION"}},
+		{name: "a decoded person map", data: map[string]any{"_type": "PERSON"}, wantErr: "item.data has `_type` \"PERSON\"; want \"COMPOSITION\""},
+		{name: "a map with no _type", data: map[string]any{"name": "x"}, wantErr: "item.data has `_type` \"\""},
+		{name: "a value of no readable class", data: []any{1}, wantErr: "item.data is []interface {}"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -601,6 +604,52 @@ func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
 			}
 			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{iv}}
 			err := sub.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// TestSubmissionValidateAdmitsADecodedImportedVersion — an
+// rm.ImportedVersion read with canjson.Unmarshal holds its item's payload as
+// the map a decode into any yields. Wrapped, it passes Validate when the
+// map's `_type` is the wrapper's class, and is refused when it is not.
+// REQ-130.
+func TestSubmissionValidateAdmitsADecodedImportedVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload any
+		wantErr string
+	}{
+		{name: "a composition", payload: &rm.Composition{ArchetypeNodeID: "openEHR-EHR-COMPOSITION.report.v1"}},
+		{name: "a person", payload: &rm.Person{}, wantErr: "want \"COMPOSITION\""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := newImportedVersion().Version
+			src.Item.Data = &tc.payload
+			raw, err := canjson.Marshal(src)
+			if err != nil {
+				t.Fatalf("marshal the imported version: %v", err)
+			}
+			var decoded rm.ImportedVersion[rm.Composition]
+			if err := canjson.Unmarshal(raw, &decoded); err != nil {
+				t.Fatalf("decode the imported version: %v", err)
+			}
+			if decoded.Item.Data == nil {
+				t.Fatal("decoded item has no data")
+			}
+			if _, ok := (*decoded.Item.Data).(map[string]any); !ok {
+				t.Fatalf("decoded item.data is %T, want the map[string]any this test is about", *decoded.Item.Data)
+			}
+			sub := &contribution.Submission{Audit: newAudit(), Versions: []contribution.CommitVersion{contribution.WrapImportedVersion(&decoded)}}
+			err = sub.Validate()
 			if tc.wantErr == "" {
 				if err != nil {
 					t.Errorf("Validate() = %v, want nil", err)

@@ -77,10 +77,11 @@ func CheckVersion(index int, versionIsNil bool, committer rm.PartyProxy) error {
 
 // CheckImportedData reports why the payload of the imported item at index,
 // data, is not of the class T its wrapper is declared for, or nil. An absent
-// payload passes, as does a T or *T, and JSON text, the [jsontext.Value] the
-// decoder holds, whose `_type` names T's class. Any other value is refused,
-// as its class cannot be read; so the class a leaf admits for the wrapper is
-// the class it sends.
+// payload passes, as does a T or *T, and a JSON object whose `_type` names
+// T's class: JSON text, the [jsontext.Value] the submission decoder holds, or
+// the map[string]any a generic decode of the item yields. Any other value is
+// refused, as its class cannot be read; so the class a leaf admits for the
+// wrapper is the class it sends.
 func CheckImportedData[T any](index int, data *any) error {
 	if data == nil || *data == nil {
 		return nil
@@ -96,13 +97,23 @@ func CheckImportedData[T any](index int, data *any) error {
 		if err := jsonv2.Unmarshal(d, &head); err != nil {
 			return fmt.Errorf("Submission.Versions[%d]: item.data is not a JSON object with a `_type`: %w", index, err)
 		}
-		if head.Type != want {
-			return fmt.Errorf("Submission.Versions[%d]: item.data has `_type` %q; want %q", index, head.Type, want)
-		}
-		return nil
+		return checkDataType(index, head.Type, want)
+	case map[string]any:
+		// What canjson.Unmarshal yields for the item of an
+		// rm.ImportedVersion, whose data is an `any`.
+		got, _ := d["_type"].(string)
+		return checkDataType(index, got, want)
 	default:
-		return fmt.Errorf("Submission.Versions[%d]: item.data is %T; want %s as *%T or JSON text", index, d, want, *new(T))
+		return fmt.Errorf("Submission.Versions[%d]: item.data is %T; want %s as *%T or a JSON object", index, d, want, *new(T))
 	}
+}
+
+// checkDataType reports a JSON payload whose `_type`, got, is not want.
+func checkDataType(index int, got, want string) error {
+	if got != want {
+		return fmt.Errorf("Submission.Versions[%d]: item.data has `_type` %q; want %q", index, got, want)
+	}
+	return nil
 }
 
 // className is the RM class name of T, which every versionable RM type

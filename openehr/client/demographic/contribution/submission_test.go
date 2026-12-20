@@ -282,7 +282,9 @@ func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
 		{name: "a composition pointer", data: &rm.Composition{}, wantErr: "item.data is *rm.Composition; want PERSON"},
 		{name: "composition JSON text", data: jsontext.Value(`{"_type":"COMPOSITION"}`), wantErr: "item.data has `_type` \"COMPOSITION\"; want \"PERSON\""},
 		{name: "organisation JSON text", data: jsontext.Value(`{"_type":"ORGANISATION"}`), wantErr: "want \"PERSON\""},
-		{name: "a generic map", data: map[string]any{"_type": "PERSON"}, wantErr: "item.data is map[string]interface {}"},
+		{name: "a decoded person map", data: map[string]any{"_type": "PERSON"}},
+		{name: "a decoded composition map", data: map[string]any{"_type": "COMPOSITION"}, wantErr: "item.data has `_type` \"COMPOSITION\"; want \"PERSON\""},
+		{name: "a value of no readable class", data: []any{1}, wantErr: "item.data is []interface {}"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -306,5 +308,32 @@ func TestSubmissionValidateChecksImportedItemClass(t *testing.T) {
 				t.Error("MarshalJSON encoded a submission Validate refuses")
 			}
 		})
+	}
+}
+
+// TestSubmissionValidateAdmitsADecodedImportedVersion — an imported PERSON
+// read with canjson.Unmarshal, whose item payload is the map a decode into
+// any yields, passes Validate once wrapped. REQ-130.
+func TestSubmissionValidateAdmitsADecodedImportedVersion(t *testing.T) {
+	src := imported[rm.Person]().Version
+	var payload any = &rm.Person{}
+	src.Item.Data = &payload
+	raw, err := canjson.Marshal(src)
+	if err != nil {
+		t.Fatalf("marshal the imported version: %v", err)
+	}
+	var decoded rm.ImportedVersion[rm.Person]
+	if err := canjson.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("decode the imported version: %v", err)
+	}
+	if decoded.Item.Data == nil {
+		t.Fatal("decoded item has no data")
+	}
+	if _, ok := (*decoded.Item.Data).(map[string]any); !ok {
+		t.Fatalf("decoded item.data is %T, want the map[string]any this test is about", *decoded.Item.Data)
+	}
+	sub := &contribution.Submission{Audit: newAudit(), Versions: []ehrcontribution.CommitVersion{ehrcontribution.WrapImportedVersion(&decoded)}}
+	if err := sub.Validate(); err != nil {
+		t.Errorf("Validate() = %v, want nil", err)
 	}
 }

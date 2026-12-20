@@ -46,8 +46,8 @@ type Submission struct {
 // Closed type-set: *[OriginalVersion][T] and *[ImportedVersion][T] for the
 // four versionable T's, or, in a submission of the demographic contribution
 // package, for the five PARTY classes. Other types satisfying this method set
-// (json.MarshalerTo + BMMName() string) are detected at Submission.Validate
-// via the BMMName check.
+// (json.MarshalerTo + BMMName() string) are refused by Submission.Validate,
+// which names them by their Go type.
 //
 // The write-side wrappers marshal through the encoding/json/v2 streaming
 // pair, so the constraint is [jsonv2.MarshalerTo], not the v1
@@ -83,8 +83,9 @@ var (
 // and empty UpdateAudit [WrapOriginalVersion] / [WrapImportedVersion]
 // produce for nil caller input surface here as errors rather than as
 // panics, and so does a nil Submission. An *[ImportedVersion][T] whose
-// item carries a payload must carry one of class T: a T, a *T, or JSON text
-// whose `_type` names T's class.
+// item carries a payload must carry one of class T: a T, a *T, or a JSON
+// object whose `_type` names T's class, as JSON text or as the map a generic
+// decode yields.
 //
 // Implemented as an explicit type-switch over the 8 concrete generic
 // instantiations, with no reflection. Other types satisfying
