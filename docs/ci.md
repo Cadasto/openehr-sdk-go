@@ -27,7 +27,7 @@ How `openehr-sdk-go` is checked on GitHub and how to reproduce those checks loca
 | **Verify** | `fmt-check`, `mod-tidy-check`, `codegen-check`, `aqlgen-check`, `termgen-check`, `vet`, `spec-check`, `bmm-check`, `its-xml-check`, `flat-check`, `corpus-pins-check`, `terminology-check`, `build` | Static checks and compile-all without running tests |
 | **Test** | `test` | Unit tests; `test` already depends on `codegen-check`, `aqlgen-check` and `termgen-check` |
 | **Test (fused multiply-add)** | `test-fused` | The unit tests again with `GOAMD64=v3`, so the compiler fuses a multiply and an add into one rounding as it always does on arm64 (Apple Silicon). A result whose last bits differ there, such as a seeded random draw, fails here instead of only on a contributor's Mac |
-| **Lint** | (via `golangci-lint-action@v9` running golangci-lint v2.16.0, config [`.golangci.yml`](../.golangci.yml)) | Same rules as `make lint` |
+| **Lint** | (via `golangci-lint-action@v10` running golangci-lint v2.16.0, config [`.golangci.yml`](../.golangci.yml)) | Same rules as `make lint` |
 | **Race** | `test-race` | Runs on a push to `main` that changes code, and on `workflow_dispatch`. Catches data races in `typereg` and codecs. The runner has a C compiler, so the race run uses the host `go` |
 
 Pull requests do not run the **Race** job. A merge that changes code runs it on the push to `main`.
